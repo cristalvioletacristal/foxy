@@ -53,3 +53,10 @@ export {
 } from "./timevar.js";
 
 export {Player, player} from "./player.js";
+
+export {
+  createSuperdoughSink,
+  cpsToBpm,
+  eventToSuperdough,
+  syncClockBpm,
+} from "./sinks/superdough.js";

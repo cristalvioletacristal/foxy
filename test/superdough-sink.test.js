@@ -1,0 +1,190 @@
+import {describe, it} from "node:test";
+import assert from "node:assert/strict";
+
+import {Clock, Player, Scheduler} from "../src/index.js";
+import {createSuperdoughSink, cpsToBpm, eventToSuperdough, syncClockBpm} from "../src/sinks/superdough.js";
+
+describe("superdough sink", () => {
+  it("maps play events to superdough sample values", () => {
+    const event = {
+      synth: "play",
+      degree: "x",
+      sample: 2,
+      rate: 2,
+      amp: 0.7,
+      pan: -0.2,
+      dur: 0.5,
+      sus: 0.25,
+      seconds: 0,
+      delay: 0,
+      beat: 0,
+    };
+    const value = eventToSuperdough(event);
+    assert.deepEqual(value, {s: "x", n: 2, speed: 2, gain: 0.7, pan: -0.2});
+  });
+
+  it("maps pitched events to note values", () => {
+    const event = {
+      synth: "pads",
+      degree: 0,
+      midinote: 60,
+      freq: 261.625,
+      amp: 0.8,
+      dur: 1,
+      sus: 1,
+      seconds: 0,
+      delay: 0,
+      beat: 0,
+    };
+    const value = eventToSuperdough(event);
+    assert.deepEqual(value, {s: "pads", note: "C4", gain: 0.8});
+  });
+
+  it("schedules through superdough using clock-origin seconds", () => {
+    const clock = new Clock({bpm: 120, meter: [4, 4], time: () => 0});
+    const calls = [];
+    const sink = createSuperdoughSink({
+      superdough: (...args) => calls.push(args),
+      getTime: () => 10,
+      clock,
+      latency: 0.05,
+      cps: 0.5,
+    });
+
+    sink({
+      synth: "play",
+      degree: "x",
+      sample: 0,
+      amp: 1,
+      dur: 0.5,
+      sus: 0.5,
+      seconds: 0.5, // 1 beat at 120bpm
+      delay: 0,
+      beat: 1,
+    });
+
+    assert.equal(calls.length, 1);
+    const [value, deadline, duration, cps, begin] = calls[0];
+    assert.deepEqual(value, {s: "x", n: 0, gain: 1});
+    assert.equal(deadline, 10 + 0.5 + 0.05);
+    assert.ok(Math.abs(duration - 0.25) < 1e-9);
+    assert.equal(cps, 0.5);
+    assert.equal(begin, 0.25); // beat 1 / 4 beats-per-cycle
+  });
+
+  it("applies FoxDot-style delay as a beat offset", () => {
+    const clock = new Clock({bpm: 120, meter: [4, 4], time: () => 0});
+    const calls = [];
+    const sink = createSuperdoughSink({
+      superdough: (...args) => calls.push(args),
+      getTime: () => 0,
+      clock,
+      latency: 0,
+    });
+
+    sink({
+      synth: "pads",
+      midinote: 64,
+      amp: 1,
+      dur: 1,
+      sus: 1,
+      seconds: 1,
+      delay: 0.5, // half beat
+      beat: 2,
+    });
+
+    const [, deadline] = calls[0];
+    assert.ok(Math.abs(deadline - 1.25) < 1e-9);
+  });
+
+  it("passes through extra effect options but not Foxy internals", () => {
+    const value = eventToSuperdough({
+      synth: "play",
+      degree: "x",
+      sample: 0,
+      amp: 1,
+      pan: 0,
+      dur: 1,
+      sus: 1,
+      seconds: 0,
+      delay: 0,
+      beat: 0,
+      room: 0.4,
+      lpf: 800,
+      player: "bd",
+      step: 0,
+      scale: [0, 2, 4],
+    });
+    assert.equal(value.room, 0.4);
+    assert.equal(value.lpf, 800);
+    assert.equal(value.player, undefined);
+    assert.equal(value.step, undefined);
+    assert.equal(value.scale, undefined);
+    assert.equal(value.delay, undefined);
+  });
+
+  it("integrates with Scheduler/Player as a sink", () => {
+    const clock = new Clock({bpm: 120, meter: [4, 4], time: () => 0});
+    const calls = [];
+    const sink = createSuperdoughSink({
+      superdough: (value, deadline, duration, cps, begin) =>
+        calls.push({value, deadline, duration, cps, begin}),
+      getTime: () => 100,
+      clock,
+      latency: 0,
+      cps: 0.5,
+    });
+    const scheduler = new Scheduler({clock, sink});
+    const p = new Player("bd", {clock, scheduler});
+    p.play("play", "x", {dur: 1});
+
+    scheduler.tick(0);
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].value.s, "x");
+    assert.equal(calls[0].deadline, 100);
+  });
+
+  it("supports live cps functions for webdron/strudel tempo sync", () => {
+    const clock = new Clock({bpm: 120, meter: [4, 4], time: () => 0});
+    let cps = 0.5;
+    const calls = [];
+    const sink = createSuperdoughSink({
+      superdough: (...args) => calls.push(args),
+      getTime: () => 0,
+      clock,
+      cps: () => cps,
+    });
+
+    sink({synth: "play", degree: "x", seconds: 0, dur: 1, sus: 1, beat: 4, delay: 0});
+    cps = 1;
+    sink({synth: "play", degree: "x", seconds: 0, dur: 1, sus: 1, beat: 8, delay: 0});
+
+    assert.deepEqual(calls.map((c) => c[3]), [0.5, 1]);
+    assert.deepEqual(calls.map((c) => c[4]), [1, 2]);
+  });
+
+  it("converts cps to bpm and syncs a Foxy clock", () => {
+    assert.equal(cpsToBpm(0.5, 4), 120);
+    const clock = new Clock({bpm: 100});
+    assert.equal(syncClockBpm(clock, 1, 4), 240);
+    assert.equal(clock.bpm, 240);
+  });
+
+  it("surfaces async superdough errors to onError", async () => {
+    const clock = new Clock({bpm: 120, meter: [4, 4], time: () => 0});
+    const errors = [];
+    const sink = createSuperdoughSink({
+      superdough: async () => {
+        throw new Error("boom");
+      },
+      getTime: () => 0,
+      clock,
+      onError: (err) => errors.push(err),
+    });
+
+    sink({synth: "play", degree: "x", seconds: 0, dur: 1, sus: 1, beat: 0, delay: 0});
+    await new Promise((r) => setTimeout(r, 0));
+    assert.equal(errors.length, 1);
+    assert.match(String(errors[0].message ?? errors[0]), /boom/);
+  });
+});
