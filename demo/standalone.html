@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Foxy standalone audio test</title>
+  <style>
+    body { font: 14px/1.45 system-ui, sans-serif; max-width: 760px; margin: 2rem auto; padding: 0 1rem; }
+    button { margin: 0.25rem 0.35rem 0.25rem 0; padding: 0.45rem 0.8rem; }
+    pre { background: #f5f5f5; padding: 0.75rem; overflow: auto; min-height: 4rem; }
+    .muted { color: #555; }
+    code { background: #f2f2f2; padding: 0 0.2rem; }
+  </style>
+</head>
+<body>
+  <h1>Foxy + superdough (real audio test)</h1>
+  <p class="muted">Standalone test: Foxy schedules FoxDot-style events, sink plays them through superdough. Use headphones/speakers at low volume.</p>
+  <p>
+    <button id="start">1. Start audio + load samples</button>
+    <button id="play" disabled>2. Play Foxy pattern</button>
+    <button id="change" disabled>Change pattern</button>
+    <button id="stop" disabled>Stop</button>
+  </p>
+  <p id="status">Status: idle</p>
+  <p class="muted">Expected after Play: a repeating kick/snare/rest pattern (<code>x-o-</code>).</p>
+  <pre id="log"></pre>
+  <script type="module">
+    import { Clock, Scheduler, Player, createSuperdoughSink } from "../src/index.js";
+    import { superdough, initAudioOnFirstClick, getAudioContext, samples } from "https://esm.sh/superdough@1.3.0?bundle";
+
+    const status = document.getElementById('status');
+    const logEl = document.getElementById('log');
+    const log = (...args) => { const msg = args.join(' '); logEl.textContent += msg + "\n"; console.log(...args); };
+    const setStatus = (s) => { status.textContent = 'Status: ' + s; };
+
+    let scheduler;
+    let bd;
+    let clock;
+
+    document.getElementById('start').onclick = async () => {
+      try {
+        setStatus('initializing audio...');
+        await initAudioOnFirstClick();
+        const ac = getAudioContext();
+        log('AudioContext state:', ac.state, 'time:', ac.currentTime.toFixed(3));
+
+        setStatus('loading samples...');
+        // Dirt-Samples provides bd/hh/sd etc used by FoxDot-style play strings.
+        await samples('github:tidalcycles/Dirt-Samples/master');
+        log('Samples loaded (Dirt-Samples).');
+
+        clock = new Clock({ bpm: 120, time: () => ac.currentTime });
+        scheduler = new Scheduler({
+          clock,
+          sink: createSuperdoughSink({
+            superdough,
+            getTime: () => ac.currentTime,
+            clock,
+            latency: 0.1,
+            cps: clock.bpm / 60 / 4, // 1 cycle = 4 beats
+            onError: (err, event) => log('sink error:', err?.message || err, 'synth=', event?.synth, 'degree=', event?.degree),
+          }),
+          lookahead: 0.1,
+        });
+
+        bd = new Player('bd', { clock, scheduler });
+        window.foxyTest = { clock, scheduler, bd, ac, superdough }; // for console tinkering
+        document.getElementById('play').disabled = false;
+        document.getElementById('change').disabled = false;
+        document.getElementById('stop').disabled = false;
+        setStatus('ready. Press Play.');
+      } catch (err) {
+        setStatus('error (see log)');
+        log('init error:', err?.stack || err);
+      }
+    };
+
+    document.getElementById('play').onclick = () => {
+      try {
+        bd.stop();
+        bd.play('play', 'x-o-', { dur: 1/2 });
+        scheduler.start();
+        setStatus('playing: bd.play("play", "x-o-", { dur: 1/2 })');
+        log('playing x-o-');
+      } catch (err) {
+        log('play error:', err?.stack || err);
+      }
+    };
+
+    document.getElementById('change').onclick = () => {
+      try {
+        bd.play('play', 'x[--]o(=[--])', { dur: 1/4, amp: 0.8 });
+        setStatus('playing changed pattern');
+        log('changed pattern to x[--]o(=[--]) dur 1/4');
+      } catch (err) {
+        log('change error:', err?.stack || err);
+      }
+    };
+
+    document.getElementById('stop').onclick = () => {
+      bd?.stop();
+      scheduler?.stop();
+      setStatus('stopped');
+      log('stopped');
+    };
+  </script>
+</body>
+</html>
