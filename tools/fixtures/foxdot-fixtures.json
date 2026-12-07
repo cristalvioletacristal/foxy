@@ -1,0 +1,1278 @@
+{
+  "methods": {
+    "every": {
+      "data": {
+        "data": [
+          0,
+          1,
+          2,
+          3,
+          1,
+          2,
+          3,
+          0
+        ],
+        "type": "Pattern"
+      },
+      "len": 8,
+      "values": [
+        0,
+        1,
+        2,
+        3,
+        1,
+        2,
+        3,
+        0
+      ]
+    },
+    "loop": {
+      "data": {
+        "data": [
+          0,
+          1,
+          0,
+          1,
+          0,
+          1,
+          0,
+          1
+        ],
+        "type": "Pattern"
+      },
+      "len": 8,
+      "values": [
+        0,
+        1,
+        0,
+        1,
+        0,
+        1,
+        0,
+        1
+      ]
+    },
+    "mirror": {
+      "data": {
+        "data": [
+          3,
+          2,
+          1,
+          0
+        ],
+        "type": "Pattern"
+      },
+      "len": 4,
+      "values": [
+        3,
+        2,
+        1,
+        0,
+        3,
+        2,
+        1,
+        0
+      ]
+    },
+    "palindrome": {
+      "data": {
+        "data": [
+          0,
+          1,
+          2,
+          2,
+          1,
+          0
+        ],
+        "type": "Pattern"
+      },
+      "len": 6,
+      "values": [
+        0,
+        1,
+        2,
+        2,
+        1,
+        0,
+        0,
+        1
+      ]
+    },
+    "palindrome_trim": {
+      "data": {
+        "data": [
+          0,
+          1,
+          2,
+          3,
+          2,
+          1,
+          0
+        ],
+        "type": "Pattern"
+      },
+      "len": 7,
+      "values": [
+        0,
+        1,
+        2,
+        3,
+        2,
+        1,
+        0,
+        0
+      ]
+    },
+    "pipe": {
+      "data": {
+        "data": [
+          0,
+          1,
+          2,
+          10,
+          20
+        ],
+        "type": "Pattern"
+      },
+      "len": 5,
+      "values": [
+        0,
+        1,
+        2,
+        10,
+        20,
+        0,
+        1,
+        2
+      ]
+    },
+    "rotate": {
+      "data": {
+        "data": [
+          1,
+          2,
+          3,
+          0
+        ],
+        "type": "Pattern"
+      },
+      "len": 4,
+      "values": [
+        1,
+        2,
+        3,
+        0,
+        1,
+        2,
+        3,
+        0
+      ]
+    },
+    "stutter": {
+      "data": {
+        "data": [
+          0,
+          0,
+          1,
+          1,
+          2,
+          2
+        ],
+        "type": "Pattern"
+      },
+      "len": 6,
+      "values": [
+        0,
+        0,
+        1,
+        1,
+        2,
+        2,
+        0,
+        0
+      ]
+    },
+    "stutter_list": {
+      "data": {
+        "data": [
+          0,
+          1,
+          1,
+          1,
+          2,
+          3,
+          3,
+          3
+        ],
+        "type": "Pattern"
+      },
+      "len": 8,
+      "values": [
+        0,
+        1,
+        1,
+        1,
+        2,
+        3,
+        3,
+        3
+      ]
+    },
+    "trim": {
+      "data": {
+        "data": [
+          0,
+          1
+        ],
+        "type": "Pattern"
+      },
+      "len": 2,
+      "values": [
+        0,
+        1,
+        0,
+        1,
+        0,
+        1,
+        0,
+        1
+      ]
+    },
+    "zip": {
+      "data": {
+        "data": [
+          {
+            "data": [
+              0,
+              10
+            ],
+            "type": "PGroup"
+          },
+          {
+            "data": [
+              1,
+              20
+            ],
+            "type": "PGroup"
+          },
+          {
+            "data": [
+              2,
+              10
+            ],
+            "type": "PGroup"
+          },
+          {
+            "data": [
+              0,
+              20
+            ],
+            "type": "PGroup"
+          },
+          {
+            "data": [
+              1,
+              10
+            ],
+            "type": "PGroup"
+          },
+          {
+            "data": [
+              2,
+              20
+            ],
+            "type": "PGroup"
+          }
+        ],
+        "type": "Pattern"
+      },
+      "len": 6,
+      "values": [
+        {
+          "data": [
+            0,
+            10
+          ],
+          "type": "PGroup"
+        },
+        {
+          "data": [
+            1,
+            20
+          ],
+          "type": "PGroup"
+        },
+        {
+          "data": [
+            2,
+            10
+          ],
+          "type": "PGroup"
+        },
+        {
+          "data": [
+            0,
+            20
+          ],
+          "type": "PGroup"
+        },
+        {
+          "data": [
+            1,
+            10
+          ],
+          "type": "PGroup"
+        },
+        {
+          "data": [
+            2,
+            20
+          ],
+          "type": "PGroup"
+        },
+        {
+          "data": [
+            0,
+            10
+          ],
+          "type": "PGroup"
+        },
+        {
+          "data": [
+            1,
+            20
+          ],
+          "type": "PGroup"
+        }
+      ]
+    }
+  },
+  "operations": {
+    "add": {
+      "data": {
+        "data": [
+          10,
+          21,
+          12,
+          20,
+          11,
+          22
+        ],
+        "type": "Pattern"
+      },
+      "len": 6,
+      "values": [
+        10,
+        21,
+        12,
+        20,
+        11,
+        22
+      ]
+    },
+    "div_zero": {
+      "data": {
+        "data": [
+          0,
+          0,
+          0
+        ],
+        "type": "Pattern"
+      },
+      "len": 3,
+      "values": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "group_add": {
+      "data": {
+        "data": [
+          10,
+          12,
+          14
+        ],
+        "type": "PGroup"
+      },
+      "len": 3,
+      "values": [
+        10,
+        12,
+        14,
+        10,
+        12,
+        14
+      ]
+    },
+    "mul": {
+      "data": {
+        "data": [
+          2,
+          4,
+          6
+        ],
+        "type": "Pattern"
+      },
+      "len": 3,
+      "values": [
+        2,
+        4,
+        6,
+        2,
+        4,
+        6
+      ]
+    },
+    "radd": {
+      "data": {
+        "data": [
+          10,
+          11,
+          12
+        ],
+        "type": "Pattern"
+      },
+      "len": 3,
+      "values": [
+        10,
+        11,
+        12,
+        10,
+        11,
+        12
+      ]
+    }
+  },
+  "patterns": {
+    "chars": {
+      "data": {
+        "data": [
+          "x",
+          "-",
+          "o",
+          "-"
+        ],
+        "type": "Pattern"
+      },
+      "len": 4,
+      "values": [
+        "x",
+        "-",
+        "o",
+        "-",
+        "x",
+        "-",
+        "o",
+        "-"
+      ]
+    },
+    "cycle": {
+      "data": {
+        "data": [
+          0,
+          1,
+          2
+        ],
+        "type": "Pattern"
+      },
+      "len": 3,
+      "values": [
+        0,
+        1,
+        2,
+        0,
+        1,
+        2,
+        0,
+        1
+      ]
+    },
+    "empty": {
+      "data": {
+        "data": [],
+        "type": "Pattern"
+      },
+      "len": 0,
+      "values": []
+    },
+    "group": {
+      "data": {
+        "data": [
+          0,
+          2,
+          4
+        ],
+        "type": "PGroup"
+      },
+      "len": 3,
+      "values": [
+        0,
+        2,
+        4,
+        0,
+        2,
+        4,
+        0,
+        2
+      ]
+    },
+    "group_in_pattern": {
+      "data": {
+        "data": [
+          0,
+          {
+            "data": [
+              1,
+              2
+            ],
+            "type": "PGroup"
+          },
+          3
+        ],
+        "type": "Pattern"
+      },
+      "len": 3,
+      "values": [
+        0,
+        {
+          "data": [
+            1,
+            2
+          ],
+          "type": "PGroup"
+        },
+        3,
+        0,
+        {
+          "data": [
+            1,
+            2
+          ],
+          "type": "PGroup"
+        },
+        3,
+        0,
+        {
+          "data": [
+            1,
+            2
+          ],
+          "type": "PGroup"
+        }
+      ]
+    },
+    "negative": {
+      "data": {
+        "data": [
+          0,
+          1,
+          2
+        ],
+        "type": "Pattern"
+      },
+      "len": 3,
+      "values": [
+        2,
+        0,
+        1,
+        2,
+        0,
+        1,
+        2,
+        0
+      ]
+    },
+    "nested_lace": {
+      "data": {
+        "data": [
+          0,
+          1,
+          2,
+          {
+            "data": [
+              3,
+              4
+            ],
+            "type": "Pattern"
+          }
+        ],
+        "type": "Pattern"
+      },
+      "len": 8,
+      "values": [
+        0,
+        1,
+        2,
+        3,
+        0,
+        1,
+        2,
+        4
+      ]
+    },
+    "scalar": {
+      "data": {
+        "data": [
+          5
+        ],
+        "type": "Pattern"
+      },
+      "len": 1,
+      "values": [
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5
+      ]
+    },
+    "square": {
+      "data": {
+        "data": [
+          "x",
+          {
+            "data": [
+              "-",
+              "-"
+            ],
+            "kind": "PGroupPlus",
+            "type": "PGroupPrime"
+          },
+          "o",
+          "-"
+        ],
+        "type": "Pattern"
+      },
+      "len": 4,
+      "values": [
+        "x",
+        {
+          "data": [
+            "-",
+            "-"
+          ],
+          "kind": "PGroupPlus",
+          "type": "PGroupPrime"
+        },
+        "o",
+        "-",
+        "x",
+        {
+          "data": [
+            "-",
+            "-"
+          ],
+          "kind": "PGroupPlus",
+          "type": "PGroupPrime"
+        },
+        "o",
+        "-"
+      ]
+    }
+  },
+  "playstrings": {
+    "angle": {
+      "pattern": {
+        "data": [
+          "x",
+          {
+            "data": [
+              "x",
+              "o"
+            ],
+            "type": "Pattern"
+          },
+          "-"
+        ],
+        "type": "Pattern"
+      },
+      "raw": {
+        "repr": "['x', P['x', 'o'], '-']",
+        "type": "list"
+      },
+      "values": [
+        "x",
+        "x",
+        "-",
+        "x",
+        "o",
+        "-",
+        "x",
+        "x"
+      ]
+    },
+    "angle_context": {
+      "pattern": {
+        "data": [
+          "a",
+          {
+            "data": [
+              "x",
+              " ",
+              "o"
+            ],
+            "type": "Pattern"
+          },
+          "b"
+        ],
+        "type": "Pattern"
+      },
+      "raw": {
+        "repr": "['a', P['x', ' ', 'o'], 'b']",
+        "type": "list"
+      },
+      "values": [
+        "a",
+        "x",
+        "b",
+        "a",
+        " ",
+        "b",
+        "a",
+        "o"
+      ]
+    },
+    "curly": {
+      "pattern": {
+        "data": [
+          "x",
+          {
+            "data": [
+              "-",
+              "o"
+            ],
+            "type": "PRand"
+          }
+        ],
+        "type": "Pattern"
+      },
+      "raw": {
+        "repr": "['x', PRand(P['-', 'o'])]",
+        "type": "list"
+      },
+      "values": [
+        "x",
+        "-",
+        "x",
+        "o",
+        "x",
+        "-",
+        "x",
+        "-"
+      ]
+    },
+    "layered_angles": {
+      "pattern": {
+        "data": [
+          {
+            "data": [
+              "x",
+              "o"
+            ],
+            "type": "PGroup"
+          }
+        ],
+        "type": "Pattern"
+      },
+      "raw": {
+        "repr": "[P[P('x', 'o')]]",
+        "type": "list"
+      },
+      "values": [
+        {
+          "data": [
+            "x",
+            "o"
+          ],
+          "type": "PGroup"
+        },
+        {
+          "data": [
+            "x",
+            "o"
+          ],
+          "type": "PGroup"
+        },
+        {
+          "data": [
+            "x",
+            "o"
+          ],
+          "type": "PGroup"
+        },
+        {
+          "data": [
+            "x",
+            "o"
+          ],
+          "type": "PGroup"
+        },
+        {
+          "data": [
+            "x",
+            "o"
+          ],
+          "type": "PGroup"
+        },
+        {
+          "data": [
+            "x",
+            "o"
+          ],
+          "type": "PGroup"
+        },
+        {
+          "data": [
+            "x",
+            "o"
+          ],
+          "type": "PGroup"
+        },
+        {
+          "data": [
+            "x",
+            "o"
+          ],
+          "type": "PGroup"
+        }
+      ]
+    },
+    "layered_complex": {
+      "pattern": {
+        "data": [
+          {
+            "data": [
+              "x",
+              " ",
+              " "
+            ],
+            "type": "PGroup"
+          },
+          {
+            "data": [
+              " ",
+              " ",
+              "-"
+            ],
+            "type": "PGroup"
+          },
+          {
+            "data": [
+              "x",
+              "o",
+              "-"
+            ],
+            "type": "PGroup"
+          },
+          {
+            "data": [
+              " ",
+              {
+                "data": [
+                  " ",
+                  "o"
+                ],
+                "kind": "PGroupPlus",
+                "type": "PGroupPrime"
+              },
+              " "
+            ],
+            "type": "PGroup"
+          },
+          {
+            "data": [
+              "x",
+              " ",
+              "-"
+            ],
+            "type": "PGroup"
+          },
+          {
+            "data": [
+              " ",
+              " ",
+              "="
+            ],
+            "type": "PGroup"
+          },
+          {
+            "data": [
+              "x",
+              "o",
+              " "
+            ],
+            "type": "PGroup"
+          },
+          {
+            "data": [
+              " ",
+              {
+                "data": [
+                  " ",
+                  "o"
+                ],
+                "kind": "PGroupPlus",
+                "type": "PGroupPrime"
+              },
+              "-"
+            ],
+            "type": "PGroup"
+          },
+          {
+            "data": [
+              "x",
+              " ",
+              "-"
+            ],
+            "type": "PGroup"
+          },
+          {
+            "data": [
+              " ",
+              " ",
+              " "
+            ],
+            "type": "PGroup"
+          },
+          {
+            "data": [
+              "x",
+              "o",
+              "-"
+            ],
+            "type": "PGroup"
+          },
+          {
+            "data": [
+              " ",
+              {
+                "data": [
+                  " ",
+                  "o"
+                ],
+                "kind": "PGroupPlus",
+                "type": "PGroupPrime"
+              },
+              "="
+            ],
+            "type": "PGroup"
+          }
+        ],
+        "type": "Pattern"
+      },
+      "raw": {
+        "repr": "[P[P('x', ' ', ' '), P(' ', ' ', '-'), P('x', 'o', '-'), P(' ', P+(' ', 'o'), ' '), P('x', ' ', '-'), P(' ', ' ', '='), P('x', 'o', ' '), P(' ', P+(' ', 'o'), '-'), P('x', ' ', '-'), P(' ', ' ', ' '), P('x', 'o', '-'), P(' ', P+(' ', 'o'), '=')]]",
+        "type": "list"
+      },
+      "values": [
+        {
+          "data": [
+            "x",
+            " ",
+            " "
+          ],
+          "type": "PGroup"
+        },
+        {
+          "data": [
+            " ",
+            " ",
+            "-"
+          ],
+          "type": "PGroup"
+        },
+        {
+          "data": [
+            "x",
+            "o",
+            "-"
+          ],
+          "type": "PGroup"
+        },
+        {
+          "data": [
+            " ",
+            {
+              "data": [
+                " ",
+                "o"
+              ],
+              "kind": "PGroupPlus",
+              "type": "PGroupPrime"
+            },
+            " "
+          ],
+          "type": "PGroup"
+        },
+        {
+          "data": [
+            "x",
+            " ",
+            "-"
+          ],
+          "type": "PGroup"
+        },
+        {
+          "data": [
+            " ",
+            " ",
+            "="
+          ],
+          "type": "PGroup"
+        },
+        {
+          "data": [
+            "x",
+            "o",
+            " "
+          ],
+          "type": "PGroup"
+        },
+        {
+          "data": [
+            " ",
+            {
+              "data": [
+                " ",
+                "o"
+              ],
+              "kind": "PGroupPlus",
+              "type": "PGroupPrime"
+            },
+            "-"
+          ],
+          "type": "PGroup"
+        }
+      ]
+    },
+    "nested": {
+      "pattern": {
+        "data": [
+          "x",
+          {
+            "data": [
+              "x",
+              "o"
+            ],
+            "type": "Pattern"
+          },
+          "-"
+        ],
+        "type": "Pattern"
+      },
+      "raw": {
+        "repr": "['x', ['x', 'o'], '-']",
+        "type": "list"
+      },
+      "values": [
+        "x",
+        "x",
+        "-",
+        "x",
+        "o",
+        "-",
+        "x",
+        "x"
+      ]
+    },
+    "plain": {
+      "pattern": {
+        "data": [
+          "x",
+          "-",
+          "o",
+          "-"
+        ],
+        "type": "Pattern"
+      },
+      "raw": {
+        "repr": "['x', '-', 'o', '-']",
+        "type": "list"
+      },
+      "values": [
+        "x",
+        "-",
+        "o",
+        "-",
+        "x",
+        "-",
+        "o",
+        "-"
+      ]
+    },
+    "sole_angle": {
+      "pattern": {
+        "data": [
+          "x",
+          "o"
+        ],
+        "type": "Pattern"
+      },
+      "raw": {
+        "repr": "[P['x', 'o']]",
+        "type": "list"
+      },
+      "values": [
+        "x",
+        "o",
+        "x",
+        "o",
+        "x",
+        "o",
+        "x",
+        "o"
+      ]
+    },
+    "sole_round": {
+      "pattern": {
+        "data": [
+          "x",
+          "o"
+        ],
+        "type": "Pattern"
+      },
+      "raw": {
+        "repr": "[['x', 'o']]",
+        "type": "list"
+      },
+      "values": [
+        "x",
+        "o",
+        "x",
+        "o",
+        "x",
+        "o",
+        "x",
+        "o"
+      ]
+    },
+    "square": {
+      "pattern": {
+        "data": [
+          "x",
+          {
+            "data": [
+              "-",
+              "-"
+            ],
+            "kind": "PGroupPlus",
+            "type": "PGroupPrime"
+          },
+          "o",
+          "-"
+        ],
+        "type": "Pattern"
+      },
+      "raw": {
+        "repr": "['x', P+('-', '-'), 'o', '-']",
+        "type": "list"
+      },
+      "values": [
+        "x",
+        {
+          "data": [
+            "-",
+            "-"
+          ],
+          "kind": "PGroupPlus",
+          "type": "PGroupPrime"
+        },
+        "o",
+        "-",
+        "x",
+        {
+          "data": [
+            "-",
+            "-"
+          ],
+          "kind": "PGroupPlus",
+          "type": "PGroupPrime"
+        },
+        "o",
+        "-"
+      ]
+    }
+  },
+  "scale": {
+    "chromatic_oct4_deg3": 51.0,
+    "definitions": {
+      "chromatic": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11
+      ],
+      "major": [
+        0,
+        2,
+        4,
+        5,
+        7,
+        9,
+        11
+      ],
+      "majorPentatonic": [
+        0,
+        2,
+        4,
+        7,
+        9
+      ],
+      "minor": [
+        0,
+        2,
+        3,
+        5,
+        7,
+        8,
+        10
+      ],
+      "minorPentatonic": [
+        0,
+        3,
+        5,
+        7,
+        10
+      ]
+    },
+    "freq": {
+      "midiToFreq60": 261.6255653005986,
+      "midiToFreq69": 440.0
+    },
+    "major_oct5_deg0": 60.0,
+    "major_oct5_deg1_5": 63.0,
+    "major_oct5_deg7": 72.0,
+    "major_root_d": 62.0,
+    "minor_oct4_deg0": 48.0,
+    "roots": {
+      "A": 9,
+      "Ab": 8,
+      "B": 11,
+      "Bb": 10,
+      "C": 0,
+      "C#": 1,
+      "D": 2,
+      "Db": 1,
+      "E": 4,
+      "Eb": 3,
+      "F": 5,
+      "F#": 6,
+      "G": 7
+    }
+  }
+}

@@ -1,0 +1,294 @@
+/**
+ * A FoxDot-style player.
+ *
+ * `p1.play("pads", [0, 2, 4], {dur: 0.5})` replaces `p1 >> pads([0,2,4], dur=0.5)`.
+ * The player owns the pattern cursor and emits plain event objects to a sink.
+ * It never touches WebAudio or the network.
+ */
+
+import {GeneratorPattern, Pattern, PGroup, asPattern} from "./patterns/pattern.js";
+import {parsePlayString, SampleRef, SubSequence} from "./patterns/playstring.js";
+import {Scale, midi, midiToFreq, rootToMidi} from "./scale.js";
+import {getDefaultClock} from "./clock.js";
+import {TimeVar} from "./timevar.js";
+
+const EPSILON = 1e-9;
+
+function isPattern(value) {
+    return value instanceof Pattern || value instanceof GeneratorPattern;
+}
+
+function resolve(value, step, beat) {
+    if (value instanceof TimeVar) return value.now(beat);
+    // A PGroup is already the whole simultaneity; indexing it would drop notes.
+    if (value instanceof PGroup) return value;
+    if (isPattern(value)) {
+        const picked = value.getitem(step);
+        return picked instanceof TimeVar ? picked.now(beat) : picked;
+    }
+    return value;
+}
+
+function asOption(value, {arrayAsPattern = true} = {}) {
+    if (value instanceof Pattern || value instanceof TimeVar) return value;
+    if (Array.isArray(value) && arrayAsPattern) return new Pattern(value);
+    return value;
+}
+
+function asDefaultDuration(synth) {
+    return synth === "play" ? 0.5 : 1;
+}
+
+function asDefaultSustain(synth) {
+    return synth === "play" ? 0.5 : 1;
+}
+
+const CORE_OPTIONS = new Set([
+    "dur",
+    "sus",
+    "amp",
+    "oct",
+    "root",
+    "scale",
+    "rate",
+    "pan",
+    "sample",
+    "delay",
+]);
+
+export class Player {
+    constructor(name = "p1", {clock = getDefaultClock(), scheduler = null} = {}) {
+        this.name = String(name);
+        this.clock = clock;
+        this.scheduler = scheduler;
+        this.synth = null;
+        this.value = null;
+        this.options = {};
+        this.step = 0;
+        this.nextBeat = 0;
+        this.playing = false;
+        this.stopping = false;
+        this.eventsPlayed = 0;
+        if (scheduler) scheduler.add(this);
+    }
+
+    /**
+     * Start or update this player.
+     *
+     * @param {string} synth  synth/sample-player name, e.g. "pads" or "play"
+     * @param {*} value       number, array, Pattern, PGroup, or play string
+     * @param {object} options dur/sus/amp/oct/root/scale/rate/pan/sample/delay
+     */
+    play(synth, value = 0, options = {}) {
+        if (typeof synth !== "string" || synth.length === 0) {
+            throw new TypeError("Player.play() needs a non-empty synth name");
+        }
+        this.synth = synth;
+        this.value =
+            synth === "play" && typeof value === "string"
+                ? parsePlayString(value)
+                : asPattern(value);
+        this.options = {};
+        for (const [key, option] of Object.entries(options)) {
+            this.options[key] = asOption(option, {arrayAsPattern: key !== "scale"});
+        }
+        this.step = 0;
+        this.nextBeat = this.clock.now();
+        this.playing = true;
+        this.stopping = false;
+        this.eventsPlayed = 0;
+        if (this.scheduler && !this.scheduler.players.has(this)) this.scheduler.add(this);
+        return this;
+    }
+
+    /** Stop before the next step is emitted. */
+    stop() {
+        if (!this.playing) return this;
+        this.stopping = true;
+        return this;
+    }
+
+    reset() {
+        this.synth = null;
+        this.value = null;
+        this.options = {};
+        this.step = 0;
+        this.nextBeat = this.clock.now();
+        this.playing = false;
+        this.stopping = false;
+        this.eventsPlayed = 0;
+        return this;
+    }
+
+    _option(name, step, beat, fallback) {
+        const value = this.options[name];
+        if (value === undefined || value === null) return fallback;
+        const resolved = resolve(value, step, beat);
+        return resolved === undefined || resolved === null ? fallback : resolved;
+    }
+
+    _duration(step, beat) {
+        const fallback = asDefaultDuration(this.synth);
+        const value = Number(this._option("dur", step, beat, fallback));
+        return Number.isFinite(value) && value > 0 ? value : fallback;
+    }
+
+    _scale(step, beat) {
+        const value = this._option("scale", step, beat, Scale.default);
+        return Scale.get(value).values();
+    }
+
+    _root(step, beat) {
+        const value = this._option("root", step, beat, 0);
+        return typeof value === "string" ? rootToMidi(value) : Number(value) || 0;
+    }
+
+    _baseEvent(beat, step) {
+        const dur = this._duration(step, beat);
+        const sus = Number(this._option("sus", step, beat, asDefaultSustain(this.synth)));
+        const scale = this._scale(step, beat);
+        const root = this._root(step, beat);
+        const oct = Number(this._option("oct", step, beat, 5));
+        const delay = Number(this._option("delay", step, beat, 0)) || 0;
+        const event = {
+            player: this.name,
+            synth: this.synth,
+            beat,
+            seconds: this.clock.beatsToSeconds(beat),
+            dur,
+            sus: Number.isFinite(sus) && sus > 0 ? sus : asDefaultSustain(this.synth),
+            amp: Number(this._option("amp", step, beat, 1)),
+            degree: 0,
+            oct,
+            root,
+            scale,
+            midinote: null,
+            freq: null,
+            rate: Number(this._option("rate", step, beat, 1)),
+            pan: Number(this._option("pan", step, beat, 0)),
+            sample: Number(this._option("sample", step, beat, 0)) || 0,
+            delay,
+            step,
+        };
+        // Effects and other backend options are passed through, resolved per
+        // event, so a sink can interpret `room`, `verb`, `lpf`, and friends.
+        for (const [key, value] of Object.entries(this.options)) {
+            if (CORE_OPTIONS.has(key)) continue;
+            event[key] = resolve(value, step, beat);
+        }
+        return event;
+    }
+
+    _withPitch(event, degree) {
+        if (this.synth === "play") {
+            event.degree = degree;
+            event.midinote = null;
+            event.freq = null;
+            return event;
+        }
+        event.degree = degree;
+        if (typeof degree === "number" && Number.isFinite(degree)) {
+            event.midinote = midi(event.scale, event.oct, degree, event.root);
+            event.freq = midiToFreq(event.midinote);
+        }
+        return event;
+    }
+
+    _expand(value, template, beat, out) {
+        if (value instanceof SampleRef) {
+            const event = {...template};
+            event.sample = value.sample;
+            out.push(this._withPitch(event, value.char));
+            return;
+        }
+
+        if (value instanceof SubSequence) {
+            // `[]` packs several hits into one step; spread them over `sus`.
+            const parts = value.data;
+            const span = template.sus / Math.max(1, parts.length);
+            parts.forEach((part, index) => {
+                const event = {...template};
+                event.delay = template.delay + index * span;
+                event.dur = span;
+                event.sus = span;
+                event.seconds = this.clock.beatsToSeconds(event.beat + event.delay);
+                this._expand(part, event, beat, out);
+            });
+            return;
+        }
+
+        if (value instanceof PGroup) {
+            for (const part of value.data) {
+                if (part instanceof SampleRef) {
+                    const event = {...template, sample: part.sample};
+                    out.push(this._withPitch(event, part.char));
+                } else if (part instanceof PGroup || part instanceof SubSequence) {
+                    this._expand(part, {...template}, beat, out);
+                } else if (part instanceof GeneratorPattern) {
+                    this._expand(part.getitem(), {...template}, beat, out);
+                } else {
+                    out.push(this._withPitch({...template}, part));
+                }
+            }
+            return;
+        }
+
+        if (value instanceof GeneratorPattern) {
+            this._expand(value.getitem(), template, beat, out);
+            return;
+        }
+
+        out.push(this._withPitch({...template}, value));
+    }
+
+    /** Build the event(s) for one pattern step. */
+    eventsFor(beat, step) {
+        const template = this._baseEvent(beat, step);
+        const value = resolve(this.value, step, beat);
+        const out = [];
+        this._expand(value, template, beat, out);
+        return out;
+    }
+
+    /**
+     * Emit every step whose beat is at or before `horizonBeat`.
+     * Called by Scheduler. Steps older than `notBefore` are skipped so a late
+     * scheduler never replays musical history.
+     */
+    advanceUntil(horizonBeat, sink, notBefore = -Infinity) {
+        if (!this.playing) return this;
+        if (this.stopping) {
+            this.playing = false;
+            this.stopping = false;
+            return this;
+        }
+
+        const skipPast = this.eventsPlayed === 0;
+        let guard = 0;
+        while (this.playing && this.nextBeat <= horizonBeat + EPSILON) {
+            const dur = this._duration(this.step, this.nextBeat);
+            if (skipPast && this.nextBeat < notBefore - EPSILON) {
+                this.nextBeat += dur;
+                this.step += 1;
+                guard += 1;
+                if (guard > 100_000) throw new Error(`Player ${this.name} scheduled too many events`);
+                continue;
+            }
+            const events = this.eventsFor(this.nextBeat, this.step);
+            for (const event of events) {
+                sink(event);
+                this.eventsPlayed += 1;
+            }
+            this.nextBeat += dur;
+            this.step += 1;
+            guard += 1;
+            if (guard > 100_000) throw new Error(`Player ${this.name} scheduled too many events`);
+        }
+        return this;
+    }
+}
+
+/** Create a named player and optionally attach it to a scheduler. */
+export function player(name, options) {
+    return new Player(name, options);
+}

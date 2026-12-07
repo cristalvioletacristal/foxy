@@ -14,9 +14,7 @@ Use for code, design, architecture, reviews, and AI-generated changes. "State-of
 - **Secure/correct by default:** handle edge cases; validate untrusted input; enforce authz at the resource boundary; protect secrets/PII; fail safely with actionable errors.
 - **Proven over hype:** prefer stdlib/platform and existing project patterns; add dependencies only when mature, maintained, licensed appropriately, and clearly worth the cost.
 - **Verified:** run relevant checks. If a check cannot run, state exactly what was skipped and the residual risk.
-- **Ground claims:** verify behavior/APIs against existing code or official docs. Never invent APIs, flags, config keys, file paths, or dependencies.
 - **Research when needed:** for unfamiliar APIs, version-specific behavior, or “best practice/state-of-the-art” claims, consult current primary docs/standards (use web search/fetch when local context is insufficient). Prefer official/standards sources over secondary blogs, and state the evidence/basis for the choice.
-- **Smallest sound change:** meet acceptance criteria with minimal blast radius. No speculative abstractions, drive-by refactors, or unrelated formatting churn.
 
 ## Workflow
 1. **Clarify** - capture goal, non-goals, acceptance criteria, and constraints (compatibility, security, performance, UX, timeline). Make the smallest safe assumption when ambiguous and state it.

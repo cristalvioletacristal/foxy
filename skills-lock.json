@@ -1,0 +1,61 @@
+{
+  "skills": {
+    "ai-code-reviewer": {
+      "commit": "261957ab0af2b5d5b5b61e6945426a1054ee03ee",
+      "computedHash": "b372d6385a4a832721c4ce39948fa57e56c3696f1a52b48369eb0c4da1023eb7",
+      "skillPath": "free-skills/ai-code-reviewer/SKILL.md",
+      "source": "Hahaknight/claude-skills-pro",
+      "sourceType": "github"
+    },
+    "bug-hunter": {
+      "commit": "261957ab0af2b5d5b5b61e6945426a1054ee03ee",
+      "computedHash": "cd12af99d82d7c799bc827016e64bfecd95cad211045ea5cbc87ed8e55160f37",
+      "skillPath": "free-skills/bug-hunter/SKILL.md",
+      "source": "Hahaknight/claude-skills-pro",
+      "sourceType": "github"
+    },
+    "changelog-release": {
+      "commit": "261957ab0af2b5d5b5b61e6945426a1054ee03ee",
+      "computedHash": "a16e23ccf54d549f979bb779fc928b3bd2ce5e4f00826c213b7da513d1b4378e",
+      "skillPath": "free-skills/changelog-release/SKILL.md",
+      "source": "Hahaknight/claude-skills-pro",
+      "sourceType": "github"
+    },
+    "commit-craft": {
+      "commit": "261957ab0af2b5d5b5b61e6945426a1054ee03ee",
+      "computedHash": "dfa72b7c4a4fe897f3f870f741609bd6bb5d2b0ba8adcecb0d70a435641e3907",
+      "skillPath": "free-skills/commit-craft/SKILL.md",
+      "source": "Hahaknight/claude-skills-pro",
+      "sourceType": "github"
+    },
+    "feature-spec": {
+      "commit": "261957ab0af2b5d5b5b61e6945426a1054ee03ee",
+      "computedHash": "0e8a5c2427ff3caca7125ac78f87767c75003ff31c765fb3ed9fc6ad0e15d443",
+      "skillPath": "free-skills/feature-spec/SKILL.md",
+      "source": "Hahaknight/claude-skills-pro",
+      "sourceType": "github"
+    },
+    "geo-audit": {
+      "commit": "261957ab0af2b5d5b5b61e6945426a1054ee03ee",
+      "computedHash": "7fba0e98c908a8a8bfd46627f43bfb046e980fb4a3bbbd27165f78dde1f56839",
+      "skillPath": "free-skills/geo-audit/SKILL.md",
+      "source": "Hahaknight/claude-skills-pro",
+      "sourceType": "github"
+    },
+    "pr-reviewer": {
+      "commit": "261957ab0af2b5d5b5b61e6945426a1054ee03ee",
+      "computedHash": "fed2e7a304ffd1a7773b7af737489f9043d897860712ca62fab8f843ba05077a",
+      "skillPath": "free-skills/pr-reviewer/SKILL.md",
+      "source": "Hahaknight/claude-skills-pro",
+      "sourceType": "github"
+    },
+    "test-forge": {
+      "commit": "261957ab0af2b5d5b5b61e6945426a1054ee03ee",
+      "computedHash": "cfb75c1428df66e786435f26bd92573f3872789a3455bf76863544a511e846cd",
+      "skillPath": "free-skills/test-forge/SKILL.md",
+      "source": "Hahaknight/claude-skills-pro",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

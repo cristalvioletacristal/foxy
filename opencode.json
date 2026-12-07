@@ -1,0 +1,11 @@
+{
+  "permission": {
+    "bash": {
+      "*": "allow",
+      "rm -rf /*": "deny",
+      "rm -rf ~*": "deny",
+      "git push*": "ask",
+      "git reset --hard*": "ask"
+    }
+  }
+}
