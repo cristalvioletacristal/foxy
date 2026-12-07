@@ -42,6 +42,7 @@
         setStatus('initializing audio...');
         await initAudioOnFirstClick();
         const ac = getAudioContext();
+        if (ac.state !== 'running') await ac.resume();
         log('AudioContext state:', ac.state, 'time:', ac.currentTime.toFixed(3));
 
         setStatus('loading samples...');
@@ -58,6 +59,13 @@
             clock,
             latency: 0.1,
             cps: clock.bpm / 60 / 4, // 1 cycle = 4 beats
+            // FoxDot play chars -> Dirt-Samples names (x is kick in FoxDot; bd is the sample bank name)
+            mapEvent: (value, event) => {
+              if (event.synth !== 'play') return value;
+              const map = { x: 'bd', X: 'bd', o: 'sd', O: 'sd', '-': 'hh', '=': 'oh', '*': 'cp', '+': 'hh', '~': 'cr', '#': 'cr', h: 'hh' };
+              const key = String(event.degree ?? '');
+              return { ...value, s: map[key] ?? value.s };
+            },
             onError: (err, event) => log('sink error:', err?.message || err, 'synth=', event?.synth, 'degree=', event?.degree),
           }),
           lookahead: 0.1,
@@ -78,7 +86,7 @@
     document.getElementById('play').onclick = () => {
       try {
         bd.stop();
-        bd.play('play', 'x-o-', { dur: 1/2 });
+        bd.play('play', 'x-o-', { dur: 1/2, sample: 0 });
         scheduler.start();
         setStatus('playing: bd.play("play", "x-o-", { dur: 1/2 })');
         log('playing x-o-');
@@ -89,7 +97,7 @@
 
     document.getElementById('change').onclick = () => {
       try {
-        bd.play('play', 'x[--]o(=[--])', { dur: 1/4, amp: 0.8 });
+        bd.play('play', 'x[--]o(=[--])', { dur: 1/4, amp: 0.8, sample: 0 });
         setStatus('playing changed pattern');
         log('changed pattern to x[--]o(=[--]) dur 1/4');
       } catch (err) {
