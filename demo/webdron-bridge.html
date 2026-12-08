@@ -41,8 +41,10 @@
         setStatus('loading webdron + foxy...');
         // Import from local source served by webdron's Vite dev server.
         core = await import('/@fs/home/violeta/git-repos/foxy/webdron/packages/core/index.mjs');
+        const transport = await import('/@fs/home/violeta/git-repos/foxy/webdron/packages/core/transport.mjs');
         foxy = await import('/@fs/home/violeta/git-repos/foxy/src/index.js');
         const superdoughMod = await import('superdough');
+        const getCps = core.getCps ?? transport.getCps;
 
         // Initialize webdron audio/runtime lightly (loads worklets etc when needed by sd path).
         if (core.audioReadyPromise && !core.ac) {
@@ -65,7 +67,7 @@
         bridge = foxy.createWebdronBridge({
           audioContext: ac,
           superdough: superdoughMod.superdough,
-          getCps: core.getCps, // webdron/Strudel cps
+          getCps, // webdron/Strudel cps
           latency: 0.1,
           beatsPerCycle: 4,
         });
@@ -75,7 +77,7 @@
 
         bd = bridge.player('bd');
         window.foxyWebdronTest = { core, foxy, superdough: superdoughMod, bridge, bd, getCps: core.getCps };
-        log('Bridge ready. Foxy clock bpm:', bridge.clock.bpm.toFixed(2), 'webdron cps:', core.getCps?.());
+        log('Bridge ready. Foxy clock bpm:', bridge.clock.bpm.toFixed(2), 'webdron cps:', getCps?.());
 
         document.getElementById('play-foxy').disabled = false;
         document.getElementById('play-sd').disabled = false;
