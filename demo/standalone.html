@@ -21,54 +21,66 @@
     <button id="change" disabled>Change pattern</button>
     <button id="stop" disabled>Stop</button>
   </p>
-  <p id="status">Status: idle</p>
+  <p id="status">Status: loading...</p>
   <p class="muted">Expected after Play: a repeating kick/snare/rest pattern (<code>x-o-</code>).</p>
   <pre id="log"></pre>
   <script type="module">
-    import { Clock, Scheduler, Player, createSuperdoughSink, eventToSuperdough } from "../src/index.js";
-    import { superdough, initAudioOnFirstClick, getAudioContext, samples } from "https://esm.sh/superdough@1.3.0?bundle";
-
     const status = document.getElementById('status');
     const logEl = document.getElementById('log');
     const log = (...args) => { const msg = args.join(' '); logEl.textContent += msg + "\n"; console.log(...args); };
     const setStatus = (s) => { status.textContent = 'Status: ' + s; };
-    log('foxy demo v2 (default play-char mapping enabled). mapping check:', eventToSuperdough({synth:'play',degree:'x',sample:0}).s, eventToSuperdough({synth:'play',degree:'o',sample:0}).s);
+    window.addEventListener('error', (e) => { log('error:', e.message, e.filename + ':' + e.lineno); setStatus('error (see log)'); });
+    window.addEventListener('unhandledrejection', (e) => { log('promise error:', e.reason?.stack || e.reason?.message || e.reason); setStatus('error (see log)'); });
 
     let scheduler;
     let bd;
     let clock;
+    let foxy;
+    let sd;
+
+    try {
+      foxy = await import("../src/index.js");
+      log('Foxy loaded. mapping check x->', foxy.eventToSuperdough({synth:'play',degree:'x',sample:0}).s, 'o->', foxy.eventToSuperdough({synth:'play',degree:'o',sample:0}).s);
+      setStatus('ready. Click "Start audio + load samples".');
+    } catch (err) {
+      setStatus('failed to load Foxy (see log)');
+      log('import error:', err?.stack || err);
+      throw err;
+    }
 
     document.getElementById('start').onclick = async () => {
       try {
+        setStatus('loading superdough...');
+        sd = await import("https://esm.sh/superdough@1.3.0?bundle");
+        log('superdough module loaded.');
+
         setStatus('initializing audio...');
-        await initAudioOnFirstClick();
-        const ac = getAudioContext();
+        await sd.initAudioOnFirstClick();
+        const ac = sd.getAudioContext();
         if (ac.state !== 'running') await ac.resume();
         log('AudioContext state:', ac.state, 'time:', ac.currentTime.toFixed(3));
 
         setStatus('loading samples...');
         // Dirt-Samples provides bd/hh/sd etc used by FoxDot-style play strings.
-        await samples('github:tidalcycles/Dirt-Samples/master');
+        await sd.samples('github:tidalcycles/Dirt-Samples/master');
         log('Samples loaded (Dirt-Samples).');
 
-        clock = new Clock({ bpm: 120, time: () => ac.currentTime });
-        scheduler = new Scheduler({
+        clock = new foxy.Clock({ bpm: 120, time: () => ac.currentTime });
+        scheduler = new foxy.Scheduler({
           clock,
-          sink: createSuperdoughSink({
-            superdough,
+          sink: foxy.createSuperdoughSink({
+            superdough: sd.superdough,
             getTime: () => ac.currentTime,
             clock,
             latency: 0.1,
             cps: clock.bpm / 60 / 4, // 1 cycle = 4 beats
-            // Built-in FoxDot play-char -> Dirt sample mapping is enabled by default.
-            // Override per char with sampleMap: { x: "bd", ... } or disable with useDefaultSampleMap:false.
             onError: (err, event) => log('sink error:', err?.message || err, 'synth=', event?.synth, 'degree=', event?.degree),
           }),
           lookahead: 0.1,
         });
 
-        bd = new Player('bd', { clock, scheduler });
-        window.foxyTest = { clock, scheduler, bd, ac, superdough }; // for console tinkering
+        bd = new foxy.Player('bd', { clock, scheduler });
+        window.foxyTest = { clock, scheduler, bd, ac, superdough: sd.superdough, foxy }; // for console tinkering
         document.getElementById('play').disabled = false;
         document.getElementById('change').disabled = false;
         document.getElementById('stop').disabled = false;
