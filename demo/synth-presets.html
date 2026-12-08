@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Foxy demo — synth presets & player features</title>
+  <style>
+    :root { --bg:#faf8f4; --ink:#1f1d1a; --muted:#666; --line:#ddd6ca; --card:#fff; --accent:#1f6a5a; }
+    * { box-sizing: border-box; }
+    body { font: 14px/1.45 ui-sans-serif, system-ui, -apple-system, sans-serif; color:var(--ink); background:var(--bg); max-width: 1100px; margin: 1.5rem auto; padding: 0 1rem 3rem; }
+    h1 { margin: 0 0 .2rem; font-size: 1.6rem; }
+    h2 { margin: 0 0 .5rem; font-size: 1rem; }
+    p { margin: .25rem 0 .75rem; }
+    .muted { color: var(--muted); }
+    .bar { display:flex; gap:.5rem; align-items:center; flex-wrap:wrap; margin: .75rem 0 1rem; padding:.75rem; background:var(--card); border:1px solid var(--line); border-radius:10px; position:sticky; top:0; z-index:2; }
+    button, select, input { font: inherit; }
+    button { padding: .45rem .75rem; border:1px solid #b9b0a2; background:#fff; border-radius:8px; cursor:pointer; }
+    button:hover { border-color:#7b7266; }
+    button.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+    button:disabled { opacity:.5; cursor:default; }
+    .grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: .9rem; }
+    .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:.85rem; }
+    .card p { font-size: .92rem; color:var(--muted); min-height: 2.6em; }
+    pre { background:#f6f3ee; border:1px solid #ece7df; padding:.65rem; border-radius:8px; overflow:auto; margin:.5rem 0; font-size:12px; line-height:1.4; }
+    .row { display:flex; gap:.4rem; flex-wrap:wrap; align-items:center; }
+    .pill { display:inline-block; font-size:11px; padding:.1rem .45rem; border-radius:999px; background:#efeae2; color:#5a554e; margin-left:.35rem; }
+    #log { min-height: 5rem; max-height: 16rem; }
+    .status { font-weight: 600; }
+    label { color:var(--muted); font-size:.9rem; }
+    .small { font-size: 12px; }
+  </style>
+</head>
+<body>
+  <h1>Foxy demo <span class="pill">real audio</span></h1>
+  <p class="muted">Foxy (FoxDot-style patterns/scheduling) driving superdough synth presets. This shows <code>play()</code> plus the player features that make it musical: pattern transforms, TimeVars, chords, scale/root, and live updates.</p>
+
+  <div class="bar">
+    <button id="start" class="primary">1. Start audio</button>
+    <button id="stopAll" disabled>Stop all</button>
+    <label>BPM <input id="bpm" type="number" value="128" min="40" max="220" style="width:5rem" disabled></label>
+    <label>Master <input id="master" type="range" min="0" max="1" step="0.01" value="0.7" disabled></label>
+    <span id="status" class="status">Status: idle</span>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <h2>1. Pitched synth presets</h2>
+      <p>Same Foxy note pattern, different superdough synth <code>s</code>. Proves non-<code>"play"</code> synths get <code>midinote -&gt; note</code>.</p>
+      <div class="row">
+        <label>Preset <select id="preset">
+          <option>sine</option><option>triangle</option><option>sawtooth</option><option>square</option>
+          <option selected>supersaw</option><option>pulse</option>
+        </select></label>
+        <button id="playPreset" disabled>Play</button>
+        <button id="stopPreset" disabled>Stop</button>
+      </div>
+      <pre id="codePreset"></pre>
+    </div>
+
+    <div class="card">
+      <h2>2. FoxDot-style bass (pattern methods)</h2>
+      <p>Low octave + short <code>sus</code>. Uses Foxy pattern methods (<code>.add()</code>, <code>.stutter()</code>) instead of JS operators.</p>
+      <div class="row">
+        <button id="playBass" disabled>Play</button>
+        <button id="stopBass" disabled>Stop</button>
+      </div>
+      <pre id="codeBass"></pre>
+    </div>
+
+    <div class="card">
+      <h2>3. Chords with <code>PGroup</code></h2>
+      <p><code>P(...)</code> as args makes a simultaneous group (a chord). Foxy emits one event per note at the same beat.</p>
+      <div class="row">
+        <button id="playChords" disabled>Play</button>
+        <button id="stopChords" disabled>Stop</button>
+      </div>
+      <pre id="codeChords"></pre>
+    </div>
+
+    <div class="card">
+      <h2>4. "Guitar/pluck" feel</h2>
+      <p>Short sustain + faster pattern + higher octave. Also shows live update: press Play again to re-<code>play()</code> with a variation.</p>
+      <div class="row">
+        <button id="playPluck" disabled>Play</button>
+        <button id="altPluck" disabled>Play variation</button>
+        <button id="stopPluck" disabled>Stop</button>
+      </div>
+      <pre id="codePluck"></pre>
+    </div>
+
+    <div class="card">
+      <h2>5. Scale + root + TimeVar</h2>
+      <p><code>scale</code> resolves note degrees; <code>root</code> transposes. <code>V(...)</code> changes values over musical time (here: filter cutoff / amp feel via options).</p>
+      <div class="row">
+        <button id="playScale" disabled>Play</button>
+        <button id="stopScale" disabled>Stop</button>
+      </div>
+      <pre id="codeScale"></pre>
+    </div>
+
+    <div class="card">
+      <h2>6. Drums (<code>play</code> chars) alongside synths</h2>
+      <p>FoxDot play-string chars mapped to Dirt samples. Runs on the same clock/scheduler as the synth players.</p>
+      <div class="row">
+        <button id="playDrums" disabled>Play</button>
+        <button id="stopDrums" disabled>Stop</button>
+      </div>
+      <pre id="codeDrums"></pre>
+    </div>
+  </div>
+
+  <h2 style="margin-top:1rem">Event log</h2>
+  <p class="muted small">Shows recent scheduled events (from the sink). Useful to see notes/chords/delays.</p>
+  <pre id="log"></pre>
+
+  <script type="module">
+    import { Clock, Scheduler, Player, P, V, Scale, createSuperdoughSink } from "../src/index.js";
+    import { superdough, initAudioOnFirstClick, getAudioContext, registerSynthSounds, samples } from "https://esm.sh/superdough@1.3.0?bundle";
+
+    const $ = (id) => document.getElementById(id);
+    const status = $("status");
+    const logEl = $("log");
+    const lines = [];
+    const log = (...args) => {
+      const msg = args.join(" ");
+      lines.push(msg);
+      if (lines.length > 80) lines.shift();
+      logEl.textContent = lines.join("\n");
+      logEl.scrollTop = logEl.scrollHeight;
+      console.log(...args);
+    };
+    const setStatus = (s) => { status.textContent = "Status: " + s; };
+
+    // --- demo definitions (shown in UI) ---
+    const defs = {
+      preset: () => `const synth = "${$("preset").value}";
+pLead.play(synth, [0, 2, 4, 7, 9, 7, 4, 2], {
+  dur: 1/4, oct: 5, scale: "minorPentatonic",
+  sus: 1/8, amp: 0.22, lpf: 2500
+});`,
+      bass: () => `const riff = P([0, 0, 3, 5]).stutter(2).add(P([0, 12]));
+pBass.play("sawtooth", riff, {
+  dur: 1/8, oct: 2, scale: "minor", sus: 1/10, amp: 0.28, lpf: 900
+});`,
+      chords: () => `// P(a,b,c) = PGroup (simultaneous notes/chord)
+pPad.play("supersaw", [P(0, 3, 7), P(0, 5, 10), P(-2, 2, 5), P(-2, 3, 7)], {
+  dur: 2, oct: 4, scale: "minor", sus: 1.8, amp: 0.11, lpf: 1800
+});`,
+      pluck: () => `pPluck.play("triangle", [0, 4, 7, 11, 7, 4], {
+  dur: 1/6, oct: 5, scale: "major", sus: 1/16, amp: 0.24, pan: P([-0.3, 0.3])
+});`,
+      pluckAlt: () => `pPluck.play("pulse", [7, 11, 14, 11, 7, 4, 2, 0], {
+  dur: [1/6, 1/12], oct: 5, scale: "major", sus: 1/18, amp: 0.2
+});`,
+      scale: () => `const cutoff = V([800, 1600, 3200, 1600], 2); // TimeVar: changes every 2 beats
+pScale.play("sawtooth", [0, 1, 2, 3, 4, 5, 6, 7], {
+  dur: 1/4, oct: 4, root: "D", scale: "dorian",
+  sus: 1/8, amp: 0.18, lpf: cutoff
+});`,
+      drums: () => `// "play" uses sample chars (FoxDot-style). Mapped to Dirt samples below.
+pDrums.play("play", "x-o[-o]x-o[--]=", {
+  dur: 1/4, amp: 0.7, sample: 0
+});`,
+    };
+    for (const [k, fn] of Object.entries(defs)) { const el = $(`code${k[0].toUpperCase()+k.slice(1)}`) || $(`code${k}`); }
+    $("codePreset").textContent = defs.preset();
+    $("codeBass").textContent = defs.bass();
+    $("codeChords").textContent = defs.chords();
+    $("codePluck").textContent = defs.pluck();
+    $("codeScale").textContent = defs.scale();
+    $("codeDrums").textContent = defs.drums();
+
+    let clock, scheduler, ac;
+    let pLead, pBass, pPad, pPluck, pScale, pDrums;
+    let started = false;
+
+    const playCharMap = { x:'bd', X:'bd', o:'sd', O:'sd', '-':'hh', '=':'oh', '*':'cp', '+':'hh', '~':'cr', '#':'cr', h:'hh', r:'rim' };
+
+    function makeSink() {
+      return createSuperdoughSink({
+        superdough,
+        getTime: () => ac.currentTime,
+        clock,
+        latency: 0.1,
+        cps: () => clock.bpm / 60 / 4, // live: follows BPM slider
+        mapEvent: (value, event) => {
+          // log a compact view of interesting events
+          const n = value.note ?? value.s;
+          const tag = event.synth === "play" ? `play:${event.degree}` : `${event.synth}:${n}`;
+          // only log a sample to avoid flooding
+          if (Math.random() < 0.12) log("evt", tag, "beat", event.beat.toFixed(2), "dur", event.dur);
+          if (event.synth === "play") {
+            const key = String(event.degree ?? "");
+            return { ...value, s: playCharMap[key] ?? value.s, n: event.sample ?? 0 };
+          }
+          return value;
+        },
+        onError: (err, event) => log("sink error:", err?.message || err, "| synth=", event?.synth, "degree=", event?.degree),
+      });
+    }
+
+    function ensureStarted() {
+      if (!started) { scheduler.start(); started = true; }
+    }
+
+    function stopPlayer(p, name) { p?.stop(); log("stopped", name); }
+
+    $("start").onclick = async () => {
+      try {
+        setStatus("initializing audio...");
+        await initAudioOnFirstClick();
+        ac = getAudioContext();
+        if (ac.state !== "running") await ac.resume();
+
+        setStatus("loading synths + samples...");
+        await Promise.all([
+          registerSynthSounds(),
+          samples("github:tidalcycles/Dirt-Samples/master"),
+        ]);
+        log("AudioContext:", ac.state, "time:", ac.currentTime.toFixed(3));
+        log("Loaded: superdough synth presets + Dirt-Samples");
+        log("Available demo synth names: sine triangle sawtooth square supersaw pulse");
+
+        clock = new Clock({ bpm: Number($("bpm").value) || 128, time: () => ac.currentTime });
+        scheduler = new Scheduler({ clock, sink: makeSink(), lookahead: 0.1 });
+
+        pLead = new Player("lead", { clock, scheduler });
+        pBass = new Player("bass", { clock, scheduler });
+        pPad  = new Player("pad",  { clock, scheduler });
+        pPluck= new Player("pluck",{ clock, scheduler });
+        pScale= new Player("scale",{ clock, scheduler });
+        pDrums= new Player("drums",{ clock, scheduler });
+
+        // expose for console tinkering
+        window.foxy = { clock, scheduler, players: { pLead, pBass, pPad, pPluck, pScale, pDrums }, P, V, Scale, superdough, ac };
+        log("Console handle: window.foxy (players, P, V, Scale, clock, scheduler)");
+
+        for (const id of ["stopAll","bpm","master","preset","playPreset","stopPreset","playBass","stopBass","playChords","stopChords","playPluck","altPluck","stopPluck","playScale","stopScale","playDrums","stopDrums"]) $(id).disabled = false;
+        $("start").disabled = true;
+        setStatus("ready. Play any card.");
+      } catch (err) {
+        setStatus("error (see log)");
+        log("init error:", err?.stack || err);
+      }
+    };
+
+    $("bpm").onchange = () => { if (clock) { clock.bpm = Number($("bpm").value) || 120; log("bpm ->", clock.bpm); } };
+    $("master").oninput = () => { /* volume is per-event amp in this demo; slider kept as UX cue */ log("master slider is visual in this demo; adjust per-pattern amp in code/console"); };
+
+    $("playPreset").onclick = () => { ensureStarted(); const synth = $("preset").value; $("codePreset").textContent = defs.preset(); pLead.play(synth, [0,2,4,7,9,7,4,2], { dur:1/4, oct:5, scale:"minorPentatonic", sus:1/8, amp:0.22, lpf:2500 }); log("playing preset", synth); };
+    $("stopPreset").onclick = () => stopPlayer(pLead, "lead");
+
+    $("playBass").onclick = () => { ensureStarted(); const riff = P([0,0,3,5]).stutter(2).add(P([0,12])); pBass.play("sawtooth", riff, { dur:1/8, oct:2, scale:"minor", sus:1/10, amp:0.28, lpf:900 }); log("playing bass riff"); };
+    $("stopBass").onclick = () => stopPlayer(pBass, "bass");
+
+    $("playChords").onclick = () => { ensureStarted(); pPad.play("supersaw", [P(0,3,7), P(0,5,10), P(-2,2,5), P(-2,3,7)], { dur:2, oct:4, scale:"minor", sus:1.8, amp:0.11, lpf:1800 }); log("playing pad chords"); };
+    $("stopChords").onclick = () => stopPlayer(pPad, "pad");
+
+    $("playPluck").onclick = () => { ensureStarted(); $("codePluck").textContent = defs.pluck(); pPluck.play("triangle", [0,4,7,11,7,4], { dur:1/6, oct:5, scale:"major", sus:1/16, amp:0.24, pan: P([-0.3,0.3]) }); log("playing pluck"); };
+    $("altPluck").onclick = () => { ensureStarted(); $("codePluck").textContent = defs.pluckAlt(); pPluck.play("pulse", [7,11,14,11,7,4,2,0], { dur:[1/6,1/12], oct:5, scale:"major", sus:1/18, amp:0.2 }); log("playing pluck variation (live play() update)"); };
+    $("stopPluck").onclick = () => stopPlayer(pPluck, "pluck");
+
+    $("playScale").onclick = () => { ensureStarted(); const cutoff = V([800,1600,3200,1600], 2); pScale.play("sawtooth", [0,1,2,3,4,5,6,7], { dur:1/4, oct:4, root:"D", scale:"dorian", sus:1/8, amp:0.18, lpf: cutoff }); log("playing D dorian scale with TimeVar cutoff"); };
+    $("stopScale").onclick = () => stopPlayer(pScale, "scale");
+
+    $("playDrums").onclick = () => { ensureStarted(); pDrums.play("play", "x-o[-o]x-o[--]=", { dur:1/4, amp:0.7, sample:0 }); log("playing drums (play chars mapped to Dirt samples)"); };
+    $("stopDrums").onclick = () => stopPlayer(pDrums, "drums");
+
+    $("stopAll").onclick = () => { [pLead,pBass,pPad,pPluck,pScale,pDrums].forEach(p => p?.stop()); scheduler?.stop(); started = false; setStatus("stopped all"); log("stopped all (scheduler stopped; press any Play to restart)"); };
+  </script>
+</body>
+</html>
