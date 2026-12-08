@@ -2,10 +2,16 @@ import {describe, it} from "node:test";
 import assert from "node:assert/strict";
 
 import {Clock, Player, Scheduler} from "../src/index.js";
-import {createSuperdoughSink, cpsToBpm, eventToSuperdough, syncClockBpm} from "../src/sinks/superdough.js";
+import {
+  DEFAULT_PLAY_SAMPLE_MAP,
+  createSuperdoughSink,
+  cpsToBpm,
+  eventToSuperdough,
+  syncClockBpm,
+} from "../src/sinks/superdough.js";
 
 describe("superdough sink", () => {
-  it("maps play events to superdough sample values", () => {
+  it("maps FoxDot play chars to default Dirt sample banks", () => {
     const event = {
       synth: "play",
       degree: "x",
@@ -20,7 +26,19 @@ describe("superdough sink", () => {
       beat: 0,
     };
     const value = eventToSuperdough(event);
-    assert.deepEqual(value, {s: "x", n: 2, speed: 2, gain: 0.7, pan: -0.2});
+    assert.deepEqual(value, {s: "bd", n: 2, speed: 2, gain: 0.7, pan: -0.2});
+  });
+
+  it("can disable or override default play sample mapping", () => {
+    const event = {synth: "play", degree: "x", sample: 0, dur: 1, sus: 1, seconds: 0, beat: 0, delay: 0};
+    assert.equal(eventToSuperdough(event, {useDefaultSampleMap: false}).s, "x");
+    assert.equal(eventToSuperdough(event, {sampleMap: {x: "kick"}}).s, "kick");
+    assert.equal(DEFAULT_PLAY_SAMPLE_MAP["o"], "sd");
+  });
+
+  it("leaves unknown play chars unchanged by default", () => {
+    const value = eventToSuperdough({synth: "play", degree: "Z", sample: 1, dur: 1, sus: 1, seconds: 0, beat: 0, delay: 0});
+    assert.deepEqual(value, {s: "Z", n: 1});
   });
 
   it("maps pitched events to note values", () => {
@@ -65,7 +83,7 @@ describe("superdough sink", () => {
 
     assert.equal(calls.length, 1);
     const [value, deadline, duration, cps, begin] = calls[0];
-    assert.deepEqual(value, {s: "x", n: 0, gain: 1});
+    assert.deepEqual(value, {s: "bd", n: 0, gain: 1});
     assert.equal(deadline, 10 + 0.5 + 0.05);
     assert.ok(Math.abs(duration - 0.25) < 1e-9);
     assert.equal(cps, 0.5);
@@ -140,7 +158,7 @@ describe("superdough sink", () => {
 
     scheduler.tick(0);
     assert.equal(calls.length, 1);
-    assert.equal(calls[0].value.s, "x");
+    assert.equal(calls[0].value.s, "bd");
     assert.equal(calls[0].deadline, 100);
   });
 

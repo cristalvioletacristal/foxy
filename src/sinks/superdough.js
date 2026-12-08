@@ -21,6 +21,34 @@ const DRUM_ALIASES = {
   cr: "cr",
 };
 
+/**
+ * Default mapping from FoxDot `play` string characters to common
+ * Dirt-Samples/superdough bank names. Override/extend with `sampleMap`.
+ */
+export const DEFAULT_PLAY_SAMPLE_MAP = {
+  // FoxDot basics
+  x: "bd",
+  X: "bd",
+  o: "sd",
+  O: "sd",
+  "-": "hh",
+  "=": "oh",
+  "*": "cp",
+  "+": "hh",
+  "~": "cr",
+  "#": "cr",
+  "^": "hh",
+  h: "hh",
+  H: "hh",
+  r: "rd",
+  R: "rd",
+  s: "sd",
+  S: "sd",
+  d: "bd",
+  D: "bd",
+  // leave unknown chars to fall back to the char itself
+};
+
 function noteName(midinote) {
   const names = ["C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"];
   const n = Math.round(Number(midinote));
@@ -28,8 +56,19 @@ function noteName(midinote) {
   return `${names[((n % 12) + 12) % 12]}${octave}`;
 }
 
-function soundFor(event) {
-  if (event.synth === "play") return String(event.degree ?? "bd");
+function resolvePlaySound(event, options = {}) {
+  const char = String(event.degree ?? "bd");
+  const useDefault = options.useDefaultSampleMap !== false;
+  const map = {
+    ...(useDefault ? DEFAULT_PLAY_SAMPLE_MAP : null),
+    ...(options.sampleMap ?? null),
+  };
+  if (Object.prototype.hasOwnProperty.call(map, char)) return map[char];
+  return char;
+}
+
+function soundFor(event, options = {}) {
+  if (event.synth === "play") return resolvePlaySound(event, options);
   return DRUM_ALIASES[event.synth] ?? event.synth;
 }
 
@@ -65,11 +104,11 @@ export function syncClockBpm(clock, cps, beatsPerCycle = 4) {
  * not forwarded as a superdough effect field.
  *
  * @param {object} event
- * @param {{mapEvent?: (value: object, event: object) => object}} [options]
+ * @param {{mapEvent?: (value: object, event: object) => object, sampleMap?: Record<string,string>, useDefaultSampleMap?: boolean}} [options]
  * @returns {object}
  */
 export function eventToSuperdough(event, options = {}) {
-  const value = {s: soundFor(event)};
+  const value = {s: soundFor(event, options)};
 
   if (event.synth === "play") {
     if (event.sample !== undefined && event.sample !== null) value.n = event.sample;
@@ -134,7 +173,9 @@ export function eventToSuperdough(event, options = {}) {
  * @param {number} [options.originAudio] Audio time corresponding to Foxy clock origin. Defaults to getTime() at sink creation.
  * @param {number|(() => number)} [options.cps] Cycles per second passed to superdough. May be a function for live tempo sync. Defaults to clock.bpm/60/4 (1 cycle = 4 beats).
  * @param {number} [options.beatsPerCycle=4] Beat-to-cycle mapping used for superdough's `begin` value.
- * @param {(value: object, event: object) => object} [options.mapEvent]
+ * @param {(value: object, event: object) => object} [options.mapEvent] Final escape hatch for value shaping; receives mapped value.
+ * @param {Record<string,string>} [options.sampleMap] Extra/override FoxDot play-char -> sample-name mappings.
+ * @param {boolean} [options.useDefaultSampleMap=true] Use built-in FoxDot play-char mappings.
  * @param {(error: unknown, event: object) => void} [options.onError]
  * @returns {(event: object) => void}
  */
@@ -145,6 +186,8 @@ export function createSuperdoughSink(options = {}) {
     clock,
     latency = 0.1,
     mapEvent,
+    sampleMap,
+    useDefaultSampleMap = true,
     onError = (error) => console.error("[foxy] superdough sink:", error),
   } = options;
 
@@ -188,7 +231,7 @@ export function createSuperdoughSink(options = {}) {
       const delaySeconds = clock.beatsToSeconds(event.delay ?? 0);
       const deadline = originAudio + (event.seconds ?? 0) + delaySeconds + latency;
       const durationSeconds = Math.max(0.001, clock.beatsToSeconds(event.sus ?? event.dur ?? 0.25));
-      const value = eventToSuperdough(event, {mapEvent});
+      const value = eventToSuperdough(event, {mapEvent, sampleMap, useDefaultSampleMap});
       const cps = readCps();
       const begin = (event.beat ?? 0) / beatsPerCycle;
       // superdough may return a Promise; do not let rejections crash the scheduler.

@@ -55,8 +55,10 @@ export {
 export {Player, player} from "./player.js";
 
 export {
+  DEFAULT_PLAY_SAMPLE_MAP,
   createSuperdoughSink,
   cpsToBpm,
   eventToSuperdough,
   syncClockBpm,
 } from "./sinks/superdough.js";
+export {createWebdronBridge} from "./sinks/webdron.js";

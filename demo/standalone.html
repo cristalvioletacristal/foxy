@@ -59,13 +59,8 @@
             clock,
             latency: 0.1,
             cps: clock.bpm / 60 / 4, // 1 cycle = 4 beats
-            // FoxDot play chars -> Dirt-Samples names (x is kick in FoxDot; bd is the sample bank name)
-            mapEvent: (value, event) => {
-              if (event.synth !== 'play') return value;
-              const map = { x: 'bd', X: 'bd', o: 'sd', O: 'sd', '-': 'hh', '=': 'oh', '*': 'cp', '+': 'hh', '~': 'cr', '#': 'cr', h: 'hh' };
-              const key = String(event.degree ?? '');
-              return { ...value, s: map[key] ?? value.s };
-            },
+            // Built-in FoxDot play-char -> Dirt sample mapping is enabled by default.
+            // Override per char with sampleMap: { x: "bd", ... } or disable with useDefaultSampleMap:false.
             onError: (err, event) => log('sink error:', err?.message || err, 'synth=', event?.synth, 'degree=', event?.degree),
           }),
           lookahead: 0.1,
