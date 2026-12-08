@@ -25,7 +25,8 @@
   <p class="muted">Expected after Play: a repeating kick/snare/rest pattern (<code>x-o-</code>).</p>
   <pre id="log"></pre>
   <script type="module">
-    import { Clock, Scheduler, Player, createSuperdoughSink } from "../src/index.js";
+    import { Clock, Scheduler, Player, createSuperdoughSink, eventToSuperdough } from "../src/index.js";
+    log('foxy demo v2 (default play-char mapping enabled). mapping check:', eventToSuperdough({synth:'play',degree:'x',sample:0}).s, eventToSuperdough({synth:'play',degree:'o',sample:0}).s);
     import { superdough, initAudioOnFirstClick, getAudioContext, samples } from "https://esm.sh/superdough@1.3.0?bundle";
 
     const status = document.getElementById('status');
