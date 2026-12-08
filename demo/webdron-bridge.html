@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Foxy + webdron bridge test</title>
+  <style>
+    body { font: 14px/1.45 system-ui, sans-serif; max-width: 860px; margin: 2rem auto; padding: 0 1rem; }
+    button { margin: 0.25rem 0.35rem 0.25rem 0; padding: 0.45rem 0.8rem; }
+    pre { background: #f5f5f5; padding: 0.75rem; overflow: auto; min-height: 4rem; }
+    .muted { color: #555; } code { background:#f2f2f2; padding:0 0.2rem; }
+    textarea { width:100%; min-height: 88px; font: 13px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; }
+  </style>
+</head>
+<body>
+  <h1>Foxy + webdron/superdough (real livecoding test)</h1>
+  <p class="muted">This page runs inside webdron's Vite dev server so Foxy shares webdron's <code>superdough</code> + <code>AudioContext</code>. It proves Foxy can play alongside webdron <code>sd()</code>.</p>
+  <p class="muted">Open via webdron dev server: <code>http://localhost:3000/@fs/home/violeta/git-repos/foxy/demo/webdron-bridge.html</code></p>
+  <p>
+    <button id="start">1. Start audio + load samples</button>
+    <button id="play-foxy" disabled>2. Play Foxy</button>
+    <button id="play-sd" disabled>3. Play webdron sd() too</button>
+    <button id="stop-foxy" disabled>Stop Foxy</button>
+    <button id="stop-sd" disabled>Stop sd()</button>
+  </p>
+  <p id="status">Status: idle</p>
+  <label>Foxy pattern (play string)</label>
+  <textarea id="pattern">x-o-</textarea>
+  <p class="muted">Edit pattern, then press Play Foxy again. Examples: <code>x*o-</code>, <code>x[--]o(=[--])</code>, <code>bd sd hh sd</code> (with sampleMap) / FoxDot chars.</p>
+  <pre id="log"></pre>
+  <script type="module">
+    const status = document.getElementById('status');
+    const logEl = document.getElementById('log');
+    const log = (...args) => { const msg = args.join(' '); logEl.textContent += msg + "\n"; console.log(...args); };
+    const setStatus = (s) => { status.textContent = 'Status: ' + s; };
+
+    let bridge, bd, core, foxy, sdPattern;
+
+    document.getElementById('start').onclick = async () => {
+      try {
+        setStatus('loading webdron + foxy...');
+        // Import from local source served by webdron's Vite dev server.
+        core = await import('/@fs/home/violeta/git-repos/foxy/webdron/packages/core/index.mjs');
+        foxy = await import('/@fs/home/violeta/git-repos/foxy/src/index.js');
+        const superdoughMod = await import('superdough');
+
+        // Initialize webdron audio/runtime lightly (loads worklets etc when needed by sd path).
+        if (core.audioReadyPromise && !core.ac) {
+          // fallback: webdron may need full load in its own app; but core exports ac getter.
+        }
+        // Ensure audio context exists and is running.
+        const ac = core.ac ?? superdoughMod.getAudioContext();
+        if (ac.state !== 'running') {
+          await ac.resume().catch(() => {});
+        }
+        // initAudioOnFirstClick wires worklets in webdron; use superdough init too.
+        await superdoughMod.initAudioOnFirstClick?.();
+        if (ac.state !== 'running') await ac.resume();
+        log('AudioContext:', ac.state, 'time:', ac.currentTime.toFixed(3));
+
+        setStatus('loading samples...');
+        await superdoughMod.samples('github:tidalcycles/Dirt-Samples/master');
+        log('Samples loaded.');
+
+        bridge = foxy.createWebdronBridge({
+          audioContext: ac,
+          superdough: superdoughMod.superdough,
+          getCps: core.getCps, // webdron/Strudel cps
+          latency: 0.1,
+          beatsPerCycle: 4,
+        });
+        // Keep tempo synced to webdron cps.
+        bridge._tempoTimer = setInterval(() => bridge.syncTempo(), 250);
+        bridge.scheduler.start();
+
+        bd = bridge.player('bd');
+        window.foxyWebdronTest = { core, foxy, superdough: superdoughMod, bridge, bd, getCps: core.getCps };
+        log('Bridge ready. Foxy clock bpm:', bridge.clock.bpm.toFixed(2), 'webdron cps:', core.getCps?.());
+
+        document.getElementById('play-foxy').disabled = false;
+        document.getElementById('play-sd').disabled = false;
+        document.getElementById('stop-foxy').disabled = false;
+        document.getElementById('stop-sd').disabled = false;
+        setStatus('ready. Play Foxy and/or webdron sd().');
+      } catch (err) {
+        setStatus('error (see log)');
+        log('init error:', err?.stack || err);
+        log('If imports fail: open this page through webdron dev server (pnpm --filter website dev) at /@fs/home/violeta/git-repos/foxy/demo/webdron-bridge.html');
+      }
+    };
+
+    document.getElementById('play-foxy').onclick = () => {
+      try {
+        const pattern = document.getElementById('pattern').value.trim() || 'x-o-';
+        bd.play('play', pattern, { dur: 1/2, sample: 0 });
+        setStatus(`Foxy playing: "${pattern}" (tempo synced to webdron cps=${core.getCps?.()})`);
+        log('Foxy play:', pattern);
+      } catch (err) { log('foxy error:', err?.stack || err); }
+    };
+
+    document.getElementById('play-sd').onclick = async () => {
+      try {
+        // Use webdron's native sd() path through core transport/playPattern if available,
+        // otherwise fall back to a simple superdough loop.
+        if (core.listen && core.s) {
+          // best-effort: not all builds export s/listen the same way
+        }
+        // Simple fallback: schedule a Strudel-like sd pattern using webdron scheduler if present.
+        if (core.scheduler && core.setPatterns) {
+          const { s } = await import('@strudel/core');
+          const pat = s('hh*8').gain(0.3);
+          core.setPatterns([pat]);
+          // webdron scheduler object differs; use hush/silence controls if exposed
+          setStatus('Requested webdron scheduler pattern. (If silent, use webdron editor sd() test.)');
+          log('Tried core.setPatterns([s("hh*8")])');
+        } else {
+          // Fallback: plain superdough pulse so user hears "alongside" proof.
+          const ac = core.ac ?? (await import('superdough')).getAudioContext();
+          const superdough = (await import('superdough')).superdough;
+          let step = 0;
+          window.__foxySdTimer = setInterval(() => {
+            const t = ac.currentTime + 0.05;
+            if (step % 2 === 0) superdough({ s: 'hh', gain: 0.25 }, t, 0.1, core.getCps?.() ?? 0.5);
+            step++;
+          }, 250);
+          sdPattern = { stop: () => { clearInterval(window.__foxySdTimer); } };
+          setStatus('Fallback sd()-like hi-hat pulse running (shares superdough/backend). Foxy should play alongside it.');
+          log('Fallback sd pulse started (hh every 0.5s).');
+        }
+      } catch (err) { log('sd error:', err?.stack || err); setStatus('sd() failed; use webdron editor for sd() test (see log)'); }
+    };
+
+    document.getElementById('stop-foxy').onclick = () => { bd?.stop(); log('Foxy stopped'); };
+    document.getElementById('stop-sd').onclick = async () => {
+      try {
+        if (sdPattern?.stop) sdPattern.stop();
+        if (core.setPatterns) core.setPatterns([]);
+        if (core.silence) core.silence();
+        clearInterval(window.__foxySdTimer);
+        log('sd stopped');
+      } catch (err) { log('stop sd error:', err?.message || err); }
+    };
+  </script>
+</body>
+</html>
