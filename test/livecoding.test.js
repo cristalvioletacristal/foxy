@@ -228,6 +228,18 @@ describe("live edits", () => {
         assert.throws(() => voice.setQuantise("whenever"), TypeError);
     });
 
+    it("releases the tick source when the session is disposed", () => {
+        let unsubscribed = 0;
+        const r = rig({
+            tickSource: () => () => {
+                unsubscribed += 1;
+            },
+        });
+        r.session.start();
+        r.session.dispose();
+        assert.equal(unsubscribed, 1);
+    });
+
     it("keeps a step that is late by less than its own length", () => {
         const r = rig();
         r.session.play("p", "pads", [0], {dur: 1, quantise: false});

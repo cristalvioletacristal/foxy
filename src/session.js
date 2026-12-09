@@ -131,6 +131,9 @@ export class FoxySession {
         // A provided scheduler still routes through the session.
         this.scheduler.sink = safeSink;
         this.scheduler.onError = (error, player) => this._handlePlayerError(error, player);
+        // A tick source applies to an injected scheduler too: the host's
+        // audio-thread clock should drive the session whoever built it.
+        if (tickSource) this.scheduler.tickSource = tickSource;
 
         if (typeof onError === "function") this.on("error", onError);
         if (autoStart) this.start();
