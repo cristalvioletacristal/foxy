@@ -23,6 +23,14 @@ Use this skill for changes to Foxy live coding (session/scheduler/clock/player/s
 - New players default to next bar; re-evaluated players keep `nextBeat` and restart pattern cursor at the edit boundary (update quantise `"step"`).
 - Audio durations use `clock.beatDuration(beats, atBeat)`; `beatsToSeconds()` is absolute-position only.
 - Keep the event object contract stable unless an ADR amends it.
+- webdron has two host seams Foxy depends on. Bypassing either is silent or fatal:
+  - **Orbit route.** webdron sets `connectToDestination = () => {}`; a direct
+    superdough producer must call `nextOrbitNumber()` and
+    `connectOrbitToMaster(n)` or it plays into nothing.
+  - **Literal strings.** webdron's compiler turns double-quoted text into
+    mini-notation. Foxy's editor globals are registered with
+    `registerPlainStringCall()`, so `p1.play("x.o-x.o-")` receives a string. A
+    new global that takes a string must be registered too.
 
 ## How to work
 

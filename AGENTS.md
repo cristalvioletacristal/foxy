@@ -23,8 +23,12 @@ Foxy is a pure-ESM JavaScript FoxDot-style live-coding library. Keep changes sma
 
 - Do not touch `FoxDot/` or `sc3-plugins/`.
 - `webdron/` changes are only for Foxy support. This repo may contain a nested webdron checkout/submodule with local commits; do not push or rewrite it unless asked.
+- Two webdron host seams break Foxy if ignored:
+  - webdron replaces superdough's destination connection. Calling superdough directly is silent unless you reserve `nextOrbitNumber()` and call `connectOrbitToMaster(n)`.
+  - webdron's compiler lowers every double-quoted string to mini-notation. Host globals that take literal strings (`p1.play("x.o-x.o-")`) must be registered with `registerPlainStringCall()` before user code compiles.
 - Do not add runtime dependencies. Core is pure ESM.
 - Do not add `eval`/REPL to Foxy core; hosts evaluate code and call the session API.
+- Use the read-only `reviewer` subagent before committing live-coding or webdron changes.
 - Prefer existing docs as source of truth: [docs/LIVECODING.md](docs/LIVECODING.md), [docs/SPEC.md](docs/SPEC.md), [docs/WEBDRON-INTEGRATION.md](docs/WEBDRON-INTEGRATION.md), [docs/ROADMAP.md](docs/ROADMAP.md), [docs/PERFORMANCE-CHECKLIST.md](docs/PERFORMANCE-CHECKLIST.md), [docs/adr/](docs/adr/).
 
 ## Key files
