@@ -6,7 +6,8 @@ Related: [WEBDRON-INTEGRATION.md](WEBDRON-INTEGRATION.md), [LIVECODING.md](LIVEC
 
 ## 5-minute smoke (before a session)
 
-1. Start webdron: `cd webdron && pnpm dev`, open `http://localhost:3000/`.
+1. Start webdron: `tools/setup-webdron.sh`, then `cd webdron && pnpm dev`,
+   open `http://localhost:3000/`.
 2. **Unlock audio:** click once in the page or press a key, then start webdron transport/play. Browsers keep audio suspended until a real user gesture.
 3. Open **Settings -> examples** and load **foxy drums**. Evaluate the whole document (`Ctrl+Shift+Enter`) or the block (`Ctrl+Enter`).
 4. **Hear it:** confirm the drum pattern is audible.
@@ -58,7 +59,7 @@ Work down this list in order:
 
 ## Pre-show run sheet
 
-- [ ] `cd webdron && pnpm dev` running; page loaded.
+- [ ] webdron running (`tools/setup-webdron.sh`, then `cd webdron && pnpm dev`); page loaded.
 - [ ] Browser audio unlocked (click/keypress) and transport started.
 - [ ] `foxy.audioStatus()` shows `state: "running"` and moving `currentTime`.
 - [ ] Load **foxy drums**; confirm sound.

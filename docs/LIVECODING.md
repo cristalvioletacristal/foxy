@@ -30,7 +30,7 @@ The clock never restarts; a bad block never stops the music.
 ## Public API
 
 ```js
-import {createSession} from "foxy";
+import {createSession} from "foxy-live";
 
 const session = createSession({
   sink: (event) => {},        // required in practice; defaults to a no-op
@@ -123,7 +123,8 @@ available for standalone scripts and tests.
 
 Changes inside `webdron/` are allowed **only** for Foxy support.
 
-- `webdron/packages/website/plugins/foxy.client.js` creates one `FoxySession`
+- the webdron plugin (`packages/website/plugins/foxy.client.js` in the webdron
+  checkout) creates one `FoxySession`
   bound to webdron's `AudioContext` and `globalThis.cps`.
 - It installs `window.foxy(name)` synchronously, so webdron's evaluator accepts
   the name (`session.mjs` allows `name in globalThis` and `with(scope)` falls

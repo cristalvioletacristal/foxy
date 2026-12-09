@@ -32,7 +32,7 @@ Give JavaScript users the FoxDot feel:
 ## Public API
 
 ```js
-import {createSession, Clock, Scheduler, Player, P, PGroup, parsePlayString, Scale, midi, midiToFreq, V} from "foxy";
+import {createSession, Clock, Scheduler, Player, P, PGroup, parsePlayString, Scale, midi, midiToFreq, V} from "foxy-live";
 
 // Recommended host API: one long-lived session per performance.
 const session = createSession({sink: (event) => {}, bpm: 120});
@@ -202,8 +202,8 @@ are `null`.
 ## Integration boundary
 
 A sink converts an event into audio. `createSuperdoughSink` maps events to
-superdough; the bundled webdron plugin (`webdron/packages/website/plugins/
-foxy.client.js`) creates one `FoxySession` bound to webdron's AudioContext and
+superdough; the webdron plugin (in the webdron checkout, `packages/website/
+plugins/foxy.client.js`) creates one `FoxySession` bound to webdron's AudioContext and
 live `cps`. Foxy core must not import webdron internals.
 
 ## Rollout

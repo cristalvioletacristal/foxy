@@ -1,7 +1,8 @@
 # FoxDot parity notes
 
 This file records what Foxy copies, what it deliberately changes, and what is
-not implemented yet. Oracle checks run against the vendored `FoxDot/` tree with
+not implemented yet. Oracle checks run against a checkout of FoxDot (not part of this
+repository) with
 `tools/extract-fixtures.py`.
 
 ## Copied semantics
@@ -67,7 +68,7 @@ not implemented yet. Oracle checks run against the vendored `FoxDot/` tree with
 
 ## Oracle fixtures
 
-`tools/extract-fixtures.py` imports the vendored FoxDot tree and writes
+`tools/extract-fixtures.py` imports the FoxDot checkout and writes
 `tools/fixtures/foxdot-fixtures.json`. Re-run it when parity is in doubt:
 
 ```bash
