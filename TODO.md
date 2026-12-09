@@ -36,9 +36,11 @@ those two.
 
 - [ ] Rehearse a full set in one browser session: several voices, tempo change,
       `only`, `hush`, and edits mid-groove.
-- [ ] Push the repository: it has no git remote yet. Create the empty repo on
-      Codeberg (`violeta/foxy`), then `git remote add origin` and push
-      `main`; publish `foxy-live` to npm.
+- [ ] Publish `foxy-live` to npm — deferred on purpose. Publish when a
+      consumer exists (see `docs/PUBLISHING.md`), not before.
+- [ ] Watch the GitHub Actions badge: the first public run failed on Node 22
+      and 24 because `node --test test/` no longer means "search this
+      directory" there. The test script now names the files explicitly.
 - [ ] Propose the two webdron core patches upstream (orbit counter export,
       `registerPlainStringCall`) so the website-side patch is all that is
       left to fork.

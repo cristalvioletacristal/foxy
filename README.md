@@ -16,17 +16,27 @@ keeps one player per name and applies edits on musical boundaries. Audio
 rendering is deliberately outside this package (the webdron plugin wires it to
 superdough).
 
-The package is prepared for publication on npm as **`foxy-live`** (`foxy` is
-taken on npm by an unrelated project). The repository lives at
+The project is **Foxy**. The npm package is planned as **`foxy-live`** — `foxy`
+is taken on npm by an unrelated project — and the repository is at
 <https://github.com/cristalvioletacristal/foxy>.
 
 ## Install
 
+Foxy is not on npm yet; see [`docs/PUBLISHING.md`](docs/PUBLISHING.md) for
+when it will be and why. Install it from the repository for now:
+
 ```bash
-npm install foxy-live
+npm install --allow-git=all github:cristalvioletacristal/foxy
 ```
 
-(`foxy-live` is not on npm yet — see [`docs/PUBLISHING.md`](docs/PUBLISHING.md).)
+npm 12 refuses git dependencies unless they are allowed (`--allow-git=all`,
+or `allow-git=root` in `.npmrc` once the dependency is in your
+`package.json`). npm names the dependency after the package's own `name`, so
+the import stays the same either way:
+
+```js
+import {createSession} from "foxy-live";
+```
 
 The core is pure ESM with no runtime dependencies and ships as source.
 

@@ -3,6 +3,11 @@
 How Foxy is published: the Git remote on GitHub, the npm package, and what
 has to be true before either.
 
+**Status: the repository is published on GitHub; the npm package does not
+exist yet.** `main` and the `v0.3.0` tag are pushed. Everything below about
+npm is the runbook for the day it happens — see
+[When to publish](#when-to-publish) for the trigger.
+
 ## Where things live
 
 | Thing | Location |
@@ -13,31 +18,60 @@ has to be true before either.
 | Editor host | webdron, extended by a patch series — see [`patches/webdron/README.md`](../patches/webdron/README.md) |
 
 `foxy` itself is taken on npm (an unrelated proxy tool), so the package is
-published as `foxy-live`. The repository keeps the shorter name.
+planned as `foxy-live`. The repository keeps the shorter name, and the npm
+`repository` field is what links the two.
 
-## First push
-
-The repository has no remote yet. Create the empty repository on GitHub first
-(no README, no licence — the history comes from here), then:
+Until the package exists, install from the repository:
 
 ```bash
-# with the GitHub CLI
-gh repo create cristalvioletacristal/foxy --public --source=. --remote=origin --push
+npm install --allow-git=all github:cristalvioletacristal/foxy
 ```
 
-Without the CLI, create it in the web UI and push by hand:
+npm 12 disables git dependencies by default (`EALLOWGIT`); `--allow-git=all`
+re-enables them, or set `allow-git=root` in `.npmrc` once the dependency is
+listed in your `package.json`. npm names the dependency after the package's
+own `name`, so the import is `foxy-live` either way.
+
+## The remote
+
+The repository is already on GitHub as `cristalvioletacristal/foxy`, with
+`main` and the `v0.3.0` tag pushed. `origin` points at it.
+
+To publish a new version:
 
 ```bash
-git remote add origin https://github.com/cristalvioletacristal/foxy.git
-git push -u origin main
-git push origin v0.3.0
+git push origin main
+git push origin v0.3.1        # name the tag; --tags would push every tag you have
 ```
 
-`v0.3.0` already exists locally; `--tags` would push every tag, including
-any you have not looked at yet, so name the tag instead.
+`--tags` pushes every tag in the repository, including any you have not
+looked at yet, so name the one you mean.
 
-Then turn on the repository settings that matter: **Issues** (the `bugs` URL
-in `package.json` points there) and **Actions** for the test workflow.
+Turn on the repository settings that matter:
+
+- **Issues** — the `bugs` URL in `package.json` points there.
+- **Actions** — the test workflow runs on every push.
+- **Description** — "FoxDot-style live coding for JavaScript — npm: foxy-live".
+  The repo is named `foxy` and the package `foxy-live`; the description is
+  where that difference is explained.
+- **Topics** — `live-coding`, `foxdot`, `webaudio`, `superdough`, `patterns`,
+  `music`.
+
+## When to publish
+
+Not "when the code is ready" — it is not ready, and never will be in that
+sense. Publish when one of these is true:
+
+1. Someone other than the author asks to use it.
+2. Foxy becomes a dependency of something already published (a Flok adapter,
+   a webdron plugin package, a hosted demo).
+3. A tutorial or workshop needs `npm install foxy-live` to work.
+4. The author is ready to say "I will support this", which for many projects
+   means 1.0.
+
+Waiting costs almost nothing: the name `foxy-live` is unlikely to be squatted,
+and if it ever is, the scope `@cristalvioletacristal/foxy` belongs to the
+author permanently.
 
 Nothing in this repository points at a fork of webdron any more: the
 webdron support is a patch series under `patches/webdron/`, applied by
@@ -45,9 +79,14 @@ webdron support is a patch series under `patches/webdron/`, applied by
 
 ## Continuous integration
 
-`.github/workflows/test.yml` runs `npm test` on Node 20, 22 and 24 for every
-push and pull request. It needs no secrets and no install step, because the
-core has no dependencies.
+`.github/workflows/test.yml` runs `npm test` on Node 20, 22, 24 and 26 for
+every push and pull request. It needs no secrets and no install step, because
+the core has no dependencies.
+
+`npm test` is `node --test test/*.test.js` — an explicit file list on purpose.
+`node --test test/` (a directory) stopped meaning "search this directory" in
+Node 22 and fails with `Cannot find module .../test`, which is what broke the
+first public CI run on Node 22 and 24.
 
 The webdron smoke test is **not** in CI on purpose: it needs a browser with an
 audio device and a patched webdron checkout, and a headless pass only proves
@@ -73,6 +112,13 @@ To publish with a provenance attestation instead of a plain upload, run
 `permissions: id-token: write` and an `NPM_TOKEN` repository secret. That
 binds the tarball to the workflow run; it is optional and can be added later
 without changing the package.
+
+Publish once, not repeatedly: every `package@version` you publish is consumed
+permanently. A version can be unpublished within the first 72 hours provided
+nothing depends on it; after that only if it has no dependents, under 300
+downloads in the last week, and a single maintainer. Do not publish
+placeholder versions to reserve a name — they spend a version number and
+clutter the search results.
 
 ## What ships on npm
 

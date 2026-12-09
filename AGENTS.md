@@ -42,6 +42,9 @@ Foxy is a pure-ESM JavaScript FoxDot-style live-coding library. Keep changes sma
 - `tools/webdron-smoke.mjs` — headless webdron wiring smoke.
 - `patches/webdron/` — the webdron patch series (source of truth for the webdron side).
 - `tools/setup-webdron.sh` — builds the webdron checkout from that series.
+- `docs/RUNNING.md`, `docs/PUBLISHING.md` — how to run everything, how it is published.
+- `CONTRIBUTING.md` — the contract a change must not break, and what a good patch looks like.
+- `journal/` — session notes: what was tried, what failed, how it was checked.
 
 ## Commits
 
