@@ -1,95 +1,104 @@
 # Current State (pickup notes)
 
-**Snapshot time:** 2026-12-08 (local session end)  
+**Snapshot time:** 2026-12-08 (after v0.2 implementation)
 **Repo:** `/home/violeta/git-repos/foxy`
+
+## What was done
+
+Foxy now has a live-coding session layer (`src/session.js`) and is wired into
+webdron through a real Nuxt plugin.
+
+- `FoxySession` owns the clock, scheduler, `name -> Player` registry, sink,
+  quantization policy, errors and lifecycle.
+- New players start at the next bar; re-evaluated players keep phase and restart
+  their pattern cursor at the swap boundary; tempo changes default to next bar.
+- The clock uses a piecewise tempo map, so `clock.now()` never jumps on a bpm
+  change. Audio durations use `clock.beatDuration(beat, eventBeat)`.
+- Per-player scheduler errors are isolated and quarantined by default.
+- `createFoxyRuntime` and `createWebdronBridge` are now thin session adapters;
+  `createWebdronBridge().player(name)` is memoized.
+- The webdron plugin uses `@foxy` (Vite alias) instead of hardcoded `/@fs`
+  paths, installs memoized `foxy(name)` facades plus `p1..p9`/`p`, waits for a
+  running AudioContext, and follows live `cps`.
+
+## Verification
+
+- `npm test` -> **131 pass, 0 fail**.
+- `npm run test:webdron` (dev server on `localhost:3000`) -> **PASS**:
+  - `window.foxy` installed
+  - one player after re-evaluation
+  - `foxy(name)` memoized
+  - `setcps(1)` -> 240 bpm
+  - zero page exceptions
+- Manual browser use is still worth repeating (audible playback, alongside
+  `sd()`).
 
 ## Git state
 
-### Foxy (`main`)
-- Branch: `main`
-- Latest commits (recent):
-  - `29ad666 docs: add project journal for webdron livecoding session`
-  - `bf4511c feat: add livecoding runtime helper`
-  - `bb7f555 fix: make standalone demo show load errors`
-  - `f42fb36 fix: initialize standalone demo log before use`
-- **Working tree is NOT clean:** `M webdron` (submodule pointer modified, unstaged).
+### Foxy (`main`, uncommitted)
 
-### Webdron (`webdron/`, separate repo)
-- Branch: `master...origin/master [ahead 1]`
-- Local commit ahead of origin:
-  - `d2f14ad feat: expose Foxy livecoding API in webdron`
-- That commit adds: `packages/website/plugins/foxy.client.js`
-- `webdron/` working tree was clean at snapshot time.
+Modified:
+- `README.md`, `TODO.md`, `package.json`
+- `docs/SPEC.md`, `docs/FOXDOT-PARITY.md`, `docs/WEBDRON-INTEGRATION.md`
+- `src/clock.js`, `src/player.js`, `src/session.js` (new)
+- `src/runtime.js`, `src/sinks/webdron.js`, `src/sinks/superdough.js`
+- `src/index.js`
+- `test/clock.test.js`, `test/superdough-sink.test.js`,
+  `test/livecoding.test.js` (new)
+- `journal/.../TECHNICAL-NOTES.md`, `journal/.../CURRENT-STATE.md`
+- `webdron` submodule pointer (pre-existing local commit + new changes)
 
-## Important uncommitted note (intentional)
+New docs/tools:
+- `docs/LIVECODING.md`
+- `docs/adr/0001-live-session.md`, `docs/adr/0002-clock-tempo-continuity.md`
+- `tools/webdron-smoke.mjs`
 
-The `webdron` submodule pointer in the Foxy repo is modified (`M webdron`) because `webdron/` contains local commit `d2f14ad` that is **not recorded** in Foxy's submodule pointer commit.
+### Webdron (submodule, uncommitted on top of `d2f14ad`)
 
-This was **left uncommitted intentionally**.
+Modified:
+- `packages/website/plugins/foxy.client.js`
+- `packages/website/nuxt.config.ts`
 
-**Next agent decision:**
-- If the local webdron commit is the intended integration point (and/or will be pushed), commit the submodule pointer update in Foxy.
-- If not, discard/review the pointer change.
-- Also consider that `webdron/` is ahead of its own origin; pushing webdron may be needed before others can use the pointer.
-
-## Running services (observed at snapshot)
-
-- Standalone static server: `http://127.0.0.1:4173/` (serving Foxy repo; `demo/standalone.html`)
-  - Process observed: `python3 -m http.server 4173 --bind 127.0.0.1` (pid 9251 at snapshot)
-- Webdron dev server: `http://localhost:3000/` (Nuxt)
-  - Process observed: node on port 3000 (pid 36609 at snapshot)
-  - Log: `/tmp/opencode/webdron-dev.log`
-
-These may no longer be running in a future session; restart as needed.
-
-## What works / validated
-
-- **Standalone demo fixed and confirmed by user**: `http://127.0.0.1:4173/demo/standalone.html`
-  - Previous bug: `log()` used before initialization (module crashed, Start button inert). Fixed.
-  - Demo now shows load/mapping status and surfaces errors.
-- **Webdron dev is reachable** (was accidentally killed during debugging, then restarted).
-- **Foxy editor bridge plugin exists in webdron** (`packages/website/plugins/foxy.client.js`) exposing global `foxy(...)` for livecoding.
-  - Intended usage: evaluate blocks in webdron editor with **Ctrl+Enter**.
+`webdron` is still ahead of `origin/master` by local commit `d2f14ad`. Nothing
+has been pushed.
 
 ## How to use right now (webdron livecoding)
 
-Open webdron, start/click audio, then evaluate in editor:
+Start webdron (`cd webdron && pnpm dev`), open `http://localhost:3000/`, start
+audio, then evaluate in the editor:
 
 ```js
 foxy("bd").play("x-o-", { dur: 1/2 })
-```
-
-```js
 foxy("hh").play("----", { dur: 1/4 })
-```
+foxy("bass").play("saw", [0, 3, 5, 7], { dur: 1/4, oct: 4 })
 
-```js
-d1: sd(s("hh*8").gain(0.3)).out()
-```
+// Re-evaluate a line to update that voice; it does not duplicate.
+foxy("bd").play("x--o", { dur: 1/2 })
 
-```js
+foxy("bd").stop()
 foxy.hush()
+foxy.only("bd")
+foxy.status()
+p1.play("x-o-", { dur: 1/2 })
 ```
 
-API notes:
-- `foxy("name").play("x-o-", {dur:1/2})` defaults to synth `"play"` (readable FoxDot-style drum pattern).
-- Also supports explicit synth/value: `foxy("p1").play("saw", [0,3,7], {dur:1/4, oct:4})`.
+Tempo follows webdron `cps`. Foxy's own quantized setter is
+`foxy.setBpm(140)` (next bar) or `foxy.setBpm(140, {at: "now"})`.
 
-## Known issues / caveats
+## Known issues / next work
 
-- **Plugin uses hardcoded absolute `/@fs` paths** to this machine's repo (`/home/violeta/git-repos/foxy/...`). Not portable.
-- **No phase/cycle lock** with Strudel/webdron scheduler. Tempo sync only (cps -> bpm via `syncClockBpm`, polled every 250ms).
-- **Foxy scheduler starts eagerly** in plugin; lifecycle/cleanup is minimal.
-- **`createFoxyRuntime` (`src/runtime.js`) is not yet used** by the webdron plugin or demos (duplication).
-- **Pitched synth mapping is basic/TODO** (FoxDot synth semantics vs superdough voices/params).
-- **`npm test` was not re-run after `bf4511c`** (`src/runtime.js`/`src/index.js` export addition). Tests were previously passing (111 pass, 0 fail) before these session code changes; runtime addition is small but should be re-verified.
-- **Webdron local setup gotchas:** needed `git submodule update --init -- packages/core/webmi/module` and `pnpm build:core` before dev worked.
+- No Strudel cycle/phase lock; tempo only.
+- Pitched synth names pass through to superdough; mapping is still basic.
+- No packaged build/types.
+- Decide commit/push policy for the webdron changes and the submodule pointer.
+- Optional: run a real audible set (Foxy + `sd()`) and check musical alignment.
 
 ## Good next pickup tasks
 
-1. Re-run `npm test` in Foxy and confirm clean.
-2. Do a real livecoding validation in webdron editor (multiple players, re-eval/replace pattern, stop/hush, tempo change, simultaneous `sd()` pattern).
-3. Decide/commit Foxy `webdron` submodule pointer policy (or remove accidental pointer bump).
-4. Make webdron plugin portable (no hardcoded absolute path; configurable/dev-only import strategy).
-5. Reuse `createFoxyRuntime` in plugin/demo to avoid duplicated runtime wiring.
-6. Continue `TODO.md`: phase/cycle lock decision, pitched synth mapping, Flok adapter, packaging/types.
+1. Audit the live-coding contract in `docs/LIVECODING.md` with a real browser
+   set (multiple players, bar-quantized updates, tempo changes, stop/hush).
+2. Decide Strudel phase/transport lock (drive Foxy from webdron or compile to
+   Strudel).
+3. Define pitched synth mapping for superdough.
+4. Add types/packaged build and release notes for 0.2.
+5. Commit the webdron changes, push them, then update the Foxy submodule pointer.

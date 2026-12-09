@@ -1,79 +1,99 @@
 # Technical Notes (for next agent)
 
-## Architecture snapshot
+## Architecture snapshot (v0.2)
 
 ### Foxy core (standalone)
-- `src/clock.js`: beat clock + scheduler semantics (lookahead scheduling)
-- `src/player.js`: FoxDot-style player/event generation API
-- `src/patterns.js`, `src/play-string.js`, `src/scale.js`, `src/timevar.js`: pattern/notation/time/scale primitives
-- `src/index.js`: public exports
+- `src/clock.js`: beat clock + lookahead scheduler.
+  - Piecewise tempo map `(startBeat, startSeconds, bpm)`; `clock.now()` is
+    continuous across tempo changes.
+  - `Clock#beatDuration(beats, atBeat)` for durations; `beatsToSeconds()` is an
+    absolute position conversion.
+  - `clock.bpm = x` is immediate/continuous; `clock.scheduleBpm(x, {at})` is
+    quantized.
+  - `Scheduler#tick()` catches per-player errors and reports them.
+- `src/player.js`: FoxDot-style player/event generation.
+  - Separate start vs update semantics; updates keep `nextBeat` and reset the
+    pattern cursor at the swap boundary.
+  - `quantise`: `"now"|false|"step"|"beat"|"bar"|true|<beat>`.
+- `src/session.js` (`FoxySession`, `createSession`): the live-coding seam.
+  - One registry `name -> Player`, one clock/scheduler/sink.
+  - `play/stop/hush/only/start/pause/dispose/status`, `bpm` setter.
+  - Default new player = next bar, update = next step.
+  - Player error quarantine; sink errors routed via `reportError`.
+- `src/patterns/*`, `src/playstring.js`, `src/scale.js`, `src/timevar.js`:
+  pattern/notation/time/scale primitives.
+- `src/index.js`: public exports.
 
 ### Audio integration
 - `src/sinks/superdough.js`
-  - Maps Foxy events to `superdough(value, deadline, hapDuration, cps, begin)`
-  - Includes `cpsToBpm` / `syncClockBpm`
-  - Includes default FoxDot play-char -> sample-name mapping (`DEFAULT_PLAY_SAMPLE_MAP`) and options (`sampleMap`, `useDefaultSampleMap`, etc.)
-- `src/sinks/webdron.js`
-  - `createWebdronBridge()` convenience for webdron-style wiring
+  - Maps events to `superdough(value, deadline, hapDuration, cps, begin)`.
+  - Tempo-aware durations via `clock.beatDuration`; FoxDot play-char sample map.
+  - `cpsToBpm` / `syncClockBpm` for webdron/Strudel tempo.
+- `src/sinks/webdron.js`: `createWebdronBridge()` (thin session adapter).
+- `src/runtime.js`: `createFoxyRuntime()` (thin session adapter for scripts/demos).
 
-### Livecoding runtime helper (new)
-- `src/runtime.js`
-  - `createFoxyRuntime(...)` manages named players + clock/scheduler/sink + optional cps tempo sync timer
-  - Intended to reduce duplication between standalone demos and editor hosts
-  - Not yet adopted by the webdron plugin (plugin currently has its own inline runtime)
+### Live-coding docs
+- `docs/LIVECODING.md`: behavioral contract, quantization, errors, host adapter.
+- `docs/adr/0001-live-session.md`: why the session owns identity/scheduling.
+- `docs/adr/0002-clock-tempo-continuity.md`: piecewise tempo map.
 
-## Webdron integration chosen for livecoding (local dev)
+## Webdron integration (current)
 
-File added in webdron repo:
+Files changed in the webdron repo (only Foxy support):
 - `webdron/packages/website/plugins/foxy.client.js`
+  - Creates one `FoxySession` bound to `superdough.getAudioContext()` and the
+    live `cps` getter.
+  - Waits for the context to be running/advanced before starting the clock.
+  - Installs `window.foxy`, memoized `foxy(name)` facades, `p1..p9`, `p("name")`.
+  - Follows cps by setting `clock.bpm` every 250 ms (beat-continuous).
+- `webdron/packages/website/nuxt.config.ts`
+  - Vite alias `@foxy` -> `FOXY_SRC` or `../../../src` (this checkout is nested
+    inside the Foxy repo).
+  - `server.fs.allow` includes the Foxy root so dev imports work.
 
-Why this path:
-- The user needs to type/evaluate code in the **webdron editor** (Ctrl+Enter) during performance.
-- DevTools console snippets were awkward and also hit webdron reserved-name checks when pasted into editor contexts.
-- A Nuxt client plugin can expose a global `foxy(...)` function that editor-evaluated code can call directly.
+No hardcoded `/@fs` paths remain in the plugin.
 
-How it works:
-- Runs on client (`.client.js` plugin)
-- Dynamically imports:
-  - Foxy source via `/@fs/home/violeta/git-repos/foxy/src/index.js`
-  - webdron `audio.mjs` and `transport.mjs` via `/@fs/...`
-  - `superdough` package
-- Creates a Foxy scheduler/sink bound to webdron `ac` and `getCps()`
-- Starts scheduler immediately and polls tempo sync every 250ms
+## API exposed in webdron
 
-API exposed globally:
-- `foxy("bd").play("x-o-", { dur: 1/2 })`  // default synth = "play"
-- `foxy("bd").play("play", "x-o-", { dur: 1/2 })`
-- `foxy("p1").play("saw", [0,3,7], { dur: 1/4, oct: 4 })`
-- `foxy("name").stop()`
-- `foxy.hush()`
-- `foxy.status()`
+```js
+foxy("bd").play("x-o-", {dur: 1/2})           // synth "play"
+foxy("bd").play("play", "x-o-", {dur: 1/2})   // explicit
+foxy("lead").play("saw", [0, 3, 7], {dur: 1/4, oct: 4})
+foxy("bd").stop()
+foxy.hush()
+foxy.only("bd")
+foxy.setBpm(140)                 // next bar
+foxy.setBpm(140, {at: "now"})    // immediate, no playhead jump
+foxy.status()
+```
+
+`p1.play(...)` / `p2.play(...)` also work.
+
+## Verification
+
+- `npm test` in Foxy: 131 passing (includes `test/livecoding.test.js`).
+- `npm run test:webdron` (with webdron dev server running): headless Chromium
+  smoke test. Confirms `window.foxy`, one player after re-evaluation, memoized
+  facade, live `setcps(1)` -> 240 bpm, and zero page exceptions.
 
 ## Known limitations / risks
 
-1. **Hardcoded absolute /@fs paths** in `webdron/packages/website/plugins/foxy.client.js`
-   - Works on this machine/path only.
-   - Must be generalized for portability (env/config/package import).
-
-2. **No cycle/phase lock** with webdron/Strudel scheduler
-   - Tempo is synced (cps->bpm), but pattern phase alignment is not guaranteed.
-
-3. **Scheduler lifecycle is simplistic**
-   - Always starts scheduler and interval timer on plugin load.
-   - No explicit teardown/hot-reload guard beyond `__foxyInstalled`.
-   - No coupling to webdron audio start state except waiting/retrying AudioContext availability.
-
-4. **Pitched synth semantics**
-   - FoxDot-style synth names/params may not map 1:1 to superdough voices/params.
-   - Good enough for experiments; needs explicit mapping strategy.
-
-5. **Submodule pointer**
-   - `foxy` repo currently points to a local `webdron` commit (`d2f14ad`) that exists only in local webdron repo unless pushed.
+1. **No cycle/phase lock** with the webdron/Strudel scheduler. Tempo is synced
+   (`cps` -> bpm), but pattern phase is not aligned. This is the main remaining
+   musical-integration gap.
+2. **Pitched synth semantics**: FoxDot synth names are passed through as
+   superdough `s`; only names the backend knows will sound. Needs an explicit
+   mapping strategy.
+3. **No packaged build/types**: source ESM + subpath exports only.
+4. **Submodule pointer**: Foxy points at a local webdron commit. The webdron
+   changes are not pushed; decide whether to commit/push them and update the
+   Foxy submodule pointer.
 
 ## Useful commands (local)
 
 From `foxy/`:
 - `npm test`
+- `npm run test:webdron` (dev server must be running)
 - `python3 -m http.server 4173 --bind 127.0.0.1`
 
 From `webdron/`:
@@ -85,6 +105,6 @@ From `webdron/`:
 
 ## Observed runtime state during session
 
-- Standalone demo served on `127.0.0.1:4173` (python http.server)
-- Webdron dev served on `localhost:3000` (Nuxt)
-- Webdron dev log: `/tmp/opencode/webdron-dev.log`
+- Webdron dev served on `localhost:3000` (Nuxt; log
+  `/tmp/opencode/webdron-dev.log`).
+- Headless Chromium smoke test used a temporary profile under `/tmp`.
