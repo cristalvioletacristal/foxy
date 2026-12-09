@@ -14,7 +14,7 @@ Foxy is a pure-ESM JavaScript FoxDot-style live-coding library. Keep changes sma
 - Never construct a `Player` outside the session registry in host integrations. Hosts call `createSession()` / `session.play(...)`; adapters (`createFoxyRuntime`, `createWebdronBridge`) must stay thin and must not keep their own registries.
 - Clock is monotonic across tempo changes. Do not reintroduce timeline jumps. `clock.bpm = x` is immediate/beat-continuous; `session.setBpm(x)` is next-bar quantised by default. Numeric past tempo beats throw `RangeError`.
 - Player errors must not stop the scheduler or other players. A throwing player is reported (`{error, player, time, event}`) and quarantined; sink errors are reported but do not quarantine/stop the clock.
-- New players default to next-bar start; re-evaluated players keep `nextBeat` and restart pattern cursor at the edit boundary (update quantise default `"step"`).
+- New players default to next-bar start; re-evaluated players keep `nextBeat` and the pattern cursor (indexed `step % newLength`, like FoxDot; update quantise default `"step"`). An aligned update restarts the cursor at 0 (ADR 0003).
 - Audio durations use `clock.beatDuration(beats, atBeat)`. `beatsToSeconds()` is for absolute positions, not tempo-aware note duration.
 - Every live-coding behavior change needs a re-evaluation/regression test (fake clock/sink harness in `test/livecoding.test.js`).
 - Keep the event object contract stable unless an ADR amends it.

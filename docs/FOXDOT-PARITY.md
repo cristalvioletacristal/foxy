@@ -21,6 +21,64 @@ repository) with
 - Play-string lacing with `()`, sub-sequences with `[]`, random choice with
   `{}`, and layering with `<>`.
 - `TimeVar` value selection by beat, with per-value durations.
+- Phase-continuous re-evaluation: a re-evaluated playing player keeps its
+  absolute step counter, so a new pattern is indexed `step % newLength`, exactly
+  as FoxDot indexes `event_n % newLength`. A fresh start resets the counter (as
+  FoxDot's `reset()` does). An aligned update (`quantise: "bar"`, `"beat"`,
+  `true`, or a beat number) restarts it at 0 as an escape hatch. FoxDot's
+  `dur`-change rephase is deliberately *not* copied. See
+  [ADR 0003](adr/0003-phase-continuous-reevaluation.md).
+
+## Musical time
+
+FoxDot's musical time unit is the **beat**, not the cycle. `dur` advances a
+player's beat position with no unit conversion
+(`FoxDot/FoxDot/lib/Players.py:680`, `:696`), and beats become seconds only at
+send time: `beat_dur(n) = (60.0/bpm)*n`
+(`FoxDot/FoxDot/lib/TempoClock.py:394-397`). Foxy's event contract is
+beat-denominated too, so the two agree on the unit.
+
+| API | Unit | FoxDot source |
+| --- | --- | --- |
+| `dur` | beats | `Players.py:680,696` |
+| `sus` | beats (defaults to `dur`) | `Players.py:599`, `:852-862` |
+| `delay` | beats | `Players.py:1644` |
+| `TimeVar` time | beats | `FoxDot/FoxDot/lib/TimeVar.py:222-232` |
+| `Player.every(n)` / `cycle=` | beats | `FoxDot/FoxDot/lib/Repeat.py:235-248,265-294` |
+| `Clock.mod(n)` | the next beat multiple of `n` | `TempoClock.py:518-521` |
+
+Default `dur` is `0.5` for the sample player (`play`) and `1` otherwise
+(`Players.py:607`). Foxy's `asDefaultDuration` matches (`src/player.js:43-45`):
+`"play"` → 0.5, else 1.
+
+**No `cps` in this FoxDot revision.** `grep -rn cps FoxDot/` (excluding `.git`)
+returns nothing. Tempo is bpm-based, default 120 (`TempoClock.py:76`). A cycle
+(one 4/4 bar) is a derived notion: `cps = bpm/240`, so 120 bpm ⇒ 0.5 cps and one
+cycle = 2.000 s. Bar length is `(meter[0]/meter[1])*4` (`TempoClock.py:386-388`);
+`next_bar()` steps by `meter[0]` beats (`TempoClock.py:686-689`).
+
+**Steps per bar.** Steps per bar = `bar_length / dur`. At the default `dur` an
+8-character play string is 8 × 0.5 beat = 4 beats = exactly one 4/4 bar
+(2.000 s at 120 bpm), and one step is 0.25 s at 120 bpm. A 4-character string is
+2 beats and loops twice per bar.
+
+**Pattern phase on re-evaluation.** FoxDot's cursor is the absolute step counter
+`event_n` (`Players.py:702`, `:1427-1433`), and re-assigning a playing player
+does not reset it: the re-quantise/re-count block is guarded by
+`if self.isplaying is False` (`Players.py:874-905`). The new pattern is indexed
+by the continuing counter, i.e. `event_n % newLength`. Measured: re-assigning a
+5-character pattern at `event_n = 18` produced index `18 % 5 = 3` at beat 9.0,
+mid-bar, with no rescheduling. The exception is changing `dur`, which re-phases
+the player onto the new dur grid anchored at beat 0 (`dur_updated()`
+`Players.py:779-785`; `count()` `:707-777`).
+
+**Fresh-player start.** FoxDot quantises a fresh assignment to the next bar
+(`Players.py:891-897`; `next_bar()` at `TempoClock.py:686-689` is the next
+multiple of `meter[0]` beats, never "now"). Foxy's live session defaults to the
+same (`defaultQuantise = "bar"`, `src/session.js:80`) and `nextBar()` is likewise
+always the next bar (`src/clock.js:178-182`). A raw `Player` with no session
+default starts "now" instead (`src/player.js`, the `starting ? "now" : "step"`
+default).
 
 ## Deliberate changes
 
@@ -35,6 +93,15 @@ repository) with
 - **`.` rests.** Foxy accepts `.` as a silence step in play strings (and keeps
   whitespace working for FoxDot compatibility). This makes beats readable:
   `"x.o-x.o-"`.
+- **`-` is a sample character, not a rest.** FoxDot spells a rest as `-`
+  (`FoxDot/docs/guides/gettingstarted.rst:59`, `play("x-o-")`; its sample
+  player defaults to the silent degree `" "`,
+  `FoxDot/FoxDot/lib/Players.py:610`). Foxy's core treats only `.` and
+  whitespace as rests (`src/player.js`, the rest predicate in `_expand`) and
+  passes every other character to the sink; the superdough backend maps `-` to
+  the closed hat (`src/sinks/superdough.js`, `DEFAULT_PLAY_SAMPLE_MAP`). This is
+  deliberate: the core is backend-agnostic, so the sink's sample alphabet
+  decides what a character means.
 - **No globals in the core.** Clock, scheduler, and players are explicit
   objects. `V()` can use a module-level default clock for convenience, and a
   host (the webdron plugin) may install `p1..p9`/`foxy` globals.
@@ -45,9 +112,10 @@ repository) with
 - **Two tempo setters.** Low-level `clock.bpm = x` is immediate and
   beat-continuous (for external cps followers). The live-coding setter
   `session.bpm = x` is quantized to the next bar, matching FoxDot's default.
-- **Update boundary.** Re-evaluating a playing player keeps its `nextBeat` and
-  restarts the pattern cursor on the next generated step by default; pass
-  `{quantise: "bar"}` to stage the swap at the next bar.
+- **Update boundary.** Re-evaluating a playing player keeps its `nextBeat`; the
+  pattern cursor continues by default, or restarts from the top when the update
+  is quantised to an aligned boundary (`{quantise: "bar"}`, `"beat"`, `true`, or
+  a beat number).
 
 ## Partial or not implemented
 

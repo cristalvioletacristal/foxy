@@ -41,8 +41,9 @@ Foxy facts that must stay accurate:
 - One persistent `FoxySession` owns the clock, scheduler, player registry, sink,
   quantisation, errors, and lifecycle. Re-evaluation updates a player in place.
 - New players start at the next bar by default; re-evaluated players keep phase and
-  restart the pattern cursor at the edit boundary; tempo changes default to the next
-  bar; `clock.bpm` stays beat-continuous.
+  keep the pattern cursor (indexed `step % newLength`, as in FoxDot — ADR 0003); an
+  aligned update (`quantise: "bar"`/`"beat"`/`true`/a beat number) restarts the
+  cursor; tempo changes default to the next bar; `clock.bpm` stays beat-continuous.
 - Player errors are quarantined and reported; the clock and other players continue.
 - The webdron plugin installs `foxy(name)`, `p1..p9`, and `p(name)`, binds webdron's
   real `AudioContext`, follows `cps`, and exposes `foxy.audioStatus()`.

@@ -6,8 +6,11 @@
  * It never touches WebAudio or the network.
  *
  * A player can be started and then updated in place. Updating a playing player
- * keeps its timing (`nextBeat`) and restarts the pattern cursor at the swap
- * boundary, which is what a live-coding re-evaluation should do.
+ * keeps its timing (`nextBeat`) and keeps the pattern cursor where it is, so a
+ * re-evaluation continues the pattern instead of restarting it — the same
+ * behaviour as FoxDot, whose cursor is an absolute step counter. Only an update
+ * quantised to an aligned boundary (`bar`, `beat`, `true`, a beat number)
+ * restarts the cursor at step 0.
  */
 
 import {GeneratorPattern, Pattern, PGroup, asPattern} from "./patterns/pattern.js";
@@ -21,6 +24,17 @@ const EPSILON = 1e-9;
 
 function isPattern(value) {
     return value instanceof Pattern || value instanceof GeneratorPattern;
+}
+
+/**
+ * An aligned quantisation swaps the pattern on a boundary, from its first
+ * step. A step-quantised update continues the pattern where it is. `true` is
+ * the same as "bar" (`_quantiseBeat`).
+ */
+function isAlignedQuantise(quantise) {
+    if (quantise === true) return true;
+    if (quantise === "bar" || quantise === "beat") return true;
+    return typeof quantise === "number" && Number.isFinite(quantise);
 }
 
 function resolve(value, step, beat) {
@@ -105,8 +119,9 @@ export class Player {
      *
      * A stopped player starts at the quantise boundary (default: now for a raw
      * player, next bar inside a session). A playing player is updated in place:
-     * its timing is preserved and the new pattern starts at step 0 on the next
-     * generated step (or at the requested boundary).
+     * its timing is preserved and the pattern cursor continues, so the new
+     * pattern is indexed by the absolute step counter, as in FoxDot. Only an
+     * update quantised to an aligned boundary restarts the cursor at step 0.
      *
      * @param {string} synth  synth/sample-player name, e.g. "pads" or "play"
      * @param {*} value       number, array, Pattern, PGroup, or play string
@@ -149,12 +164,15 @@ export class Player {
         // voice, which means it should keep playing.
         this.stopping = false;
         const at = this._quantiseBeat(quantise, false);
+        const restart = isAlignedQuantise(quantise);
         if (at <= this.nextBeat + EPSILON) {
             this._install(definition);
-            this.step = 0;
+            // The cursor only restarts for an aligned swap. A step-quantised
+            // update continues the pattern, like FoxDot's absolute counter.
+            if (restart) this.step = 0;
             this.pending = null;
         } else {
-            this.pending = {...definition, atBeat: at};
+            this.pending = {...definition, atBeat: at, restart};
         }
         return this;
     }
@@ -295,6 +313,8 @@ export class Player {
     _expand(value, template, beat, out) {
         // `.` is Foxy's silence step (FoxDot spells this as whitespace, which
         // remains accepted). It occupies a step but emits no sample event.
+        // `-` is NOT a rest here: the sink decides what a character means, and
+        // superdough's sample bank maps `-` to a closed hat.
         if (typeof value === "string" && (value === "." || value.trim() === "")) return;
 
         if (value instanceof SampleRef) {
@@ -371,7 +391,7 @@ export class Player {
             const pending = this.pending;
             this.pending = null;
             this._install(pending);
-            this.step = 0;
+            if (pending.restart) this.step = 0;
         };
 
         applyPending();

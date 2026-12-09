@@ -164,8 +164,10 @@ are `null`.
 
 - `session.player(name)` returns the same `Player` for a name, forever.
 - New players start at `nextBar()` unless `{quantise: false}`/`"now"` is passed.
-- Re-evaluating a playing player keeps `nextBeat` and resets the pattern cursor
-  at the swap boundary; `{quantise: "bar"}` stages the swap to the next bar.
+- Re-evaluating a playing player keeps `nextBeat` and the pattern cursor
+  (the new pattern is indexed `step % newLength`, as in FoxDot); an aligned
+  `{quantise: "bar"}` stages the swap to the next bar and restarts the cursor
+  (see ADR 0003).
 - `session.bpm = x` / `session.setBpm(x)` apply at the next bar;
   `setBpm(x, {at: "now"})` applies immediately without moving the playhead.
 - `stop()` is graceful (before the next step). `hush()` stops all players and
@@ -204,7 +206,8 @@ are `null`.
 12. `stop()` stops at the next step; `reset()` makes a player replayable.
 13. Re-evaluating a name keeps one player and does not duplicate events.
 14. A new session player starts at the next bar; `quantise: false` starts now.
-15. Updating a playing player preserves `nextBeat` and restarts its cursor.
+15. Updating a playing player preserves `nextBeat` and keeps its cursor; an
+    aligned update (`{quantise: "bar"}`) restarts it (ADR 0003).
 16. A 120 → 240 bpm change keeps `clock.now()` continuous; durations use the
     tempo active at the event beat.
 17. `session.setBpm` waits for the next bar; `{at: "now"}` applies immediately.

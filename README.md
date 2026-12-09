@@ -158,8 +158,9 @@ Rules that matter live:
 
 - `session.player(name)` is stable; re-evaluating a name never creates a second
   scheduler entry.
-- New players start at `nextBar()`. Existing players keep `nextBeat` and restart
-  their pattern cursor at the swap boundary.
+- New players start at `nextBar()`. Existing players keep `nextBeat` and their
+  pattern cursor (the new pattern continues at `step % newLength`); use
+  `{quantise: "bar"}` to restart from the top on the bar.
 - `session.bpm = x` / `session.setBpm(x)` are quantized by default; the playhead
   never jumps when bpm changes. The low-level `clock.bpm = x` setter is
   immediate and beat-continuous.

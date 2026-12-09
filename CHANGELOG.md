@@ -26,6 +26,10 @@ Target: **0.4.0**.
 - `createFoxyRuntime().foxy(name)` now returns the live voice facade, matching
   the webdron editor's `p1..p9`/`foxy(name)` handles. Use `.player` or
   `foxy.player(name)` for the raw `Player`.
+- Re-evaluating a playing player now keeps its pattern cursor instead of
+  restarting it, so the new pattern continues at `step % newLength` (matching
+  FoxDot). `{quantise: "bar"}` restarts the pattern from the top on the next
+  bar.
 
 ### Changed
 
@@ -57,9 +61,9 @@ Target: **0.4.0**.
 
 ### Tests
 
-- `npm test`: 155 pass, including the voice-facade identity, short-form,
-  re-evaluation, quantise, explicit-form and adapter-parity cases in
-  `test/livecoding.test.js`.
+- `npm test`: 161 pass, including the voice-facade identity, short-form,
+  re-evaluation, quantise, explicit-form, phase-continuity and adapter-parity
+  cases in `test/livecoding.test.js`.
 - `npm run test:webdron`: checks `foxy.play(name, playString, options)` keeps
   the default `"play"` synth and that a bad facade call reaches
   `foxy.status().lastError`.

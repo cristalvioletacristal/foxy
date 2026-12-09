@@ -20,7 +20,7 @@ Use this skill for changes to Foxy live coding (session/scheduler/clock/player/s
 - Never construct `Player` outside the session registry in host integrations; adapters stay thin over `FoxySession`.
 - Clock monotonic across tempo changes. `clock.bpm` immediate/continuous; `session.setBpm` next-bar quantised by default; past numeric tempo beats throw `RangeError`.
 - Player errors are isolated/reported (`{error, player, time, event}`) and quarantine the failing player; clock and other players keep running. Sink errors do not stop the clock.
-- New players default to next bar; re-evaluated players keep `nextBeat` and restart pattern cursor at the edit boundary (update quantise `"step"`).
+- New players default to next bar; re-evaluated players keep `nextBeat` and keep the pattern cursor, so the new pattern is indexed `step % newLength` like FoxDot's absolute counter (update quantise `"step"`). Only an aligned update (`quantise: "bar"`/`"beat"`/`true`/a beat number) restarts the cursor — see ADR 0003.
 - Audio durations use `clock.beatDuration(beats, atBeat)`; `beatsToSeconds()` is absolute-position only.
 - Keep the event object contract stable unless an ADR amends it.
 - webdron has two host seams Foxy depends on. Bypassing either is silent or fatal:

@@ -78,7 +78,7 @@ accessor twice with the same name returns the same underlying player. Raw
 | --- | --- | --- |
 | New player | starts at `clock.nextBar()` | `{quantise: false}` / `{quantise: "now"}` |
 | New player, explicit beat | — | `{quantise: "beat"}` or `{quantise: <beat>}` |
-| Existing player | keeps `nextBeat`; new pattern starts at step 0 on the next generated step | `{quantise: "bar"}` stages the swap to the next bar |
+| Existing player | keeps `nextBeat` and the pattern cursor (`step % newLength`) | `{quantise: "bar"}` stages the swap to the next bar and restarts the cursor |
 | Tempo change | `session.bpm = x` / `session.setBpm(x)` applies at next bar | `setBpm(x, {at: "now"})` |
 | External cps sync | continuous, beat-continuous | `syncClockBpm` uses the immediate setter |
 | Stop | `player.stop()` stops before the next step | `session.hush()` silences now |
@@ -86,8 +86,10 @@ accessor twice with the same name returns the same underlying player. Raw
 `PLAYER` lifecycle rules:
 
 1. `play()` on a stopped player starts it; `play()` on a playing player stages an
-   update. Pattern cursor (`step`) resets to 0 at the swap boundary; timing
-   cursor (`nextBeat`) is preserved for updates.
+   update. The pattern cursor (`step`) continues across an update, so the new
+   pattern is indexed `step % newLength` (as in FoxDot); an aligned update
+   (`"bar"`, `"beat"`, `true`, a beat number) restarts it at 0. The timing cursor
+   (`nextBeat`) is preserved for updates. See ADR 0003.
 2. `eventsPlayed` is not reset by an update; it is reset when a player starts.
 3. An update cannot un-send events already inside the scheduler lookahead. The
    contract is "no replay and no duplicate player", not "retroactive silence".
@@ -163,8 +165,8 @@ Changes inside `webdron/` are allowed **only** for Foxy support.
 
 1. Re-evaluating one name keeps exactly one player and does not duplicate events.
 2. A new player starts at the next bar; `{quantise: false}` starts immediately.
-3. Updating a playing player keeps `nextBeat` and starts the new pattern at
-   step 0 on the next generated step.
+3. Updating a playing player keeps `nextBeat` and the pattern cursor; an
+   aligned update restarts the cursor (ADR 0003).
 4. Tempo 120 -> 240 at t=1s keeps `clock.now()` continuous (no jump, no burst).
 5. `session.setBpm` applies at the next bar; `setBpm(..., {at:"now"})` applies now.
 6. One player throws: the other player still advances, the error is reported, and

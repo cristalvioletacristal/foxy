@@ -39,8 +39,10 @@ Check these Foxy invariants explicitly:
   `clock.beatDuration(beats, atBeat)`, never `beatsToSeconds()`.
 - A throwing player is reported (`{error, player, time, event}`) and quarantined; the
   clock and other players keep running. Sink errors do not stop the clock.
-- New players default to the next bar; re-evaluated players keep `nextBeat` and restart
-  their pattern cursor at the edit boundary.
+- New players default to the next bar; re-evaluated players keep `nextBeat` and keep
+  their pattern cursor, so the new pattern is indexed `step % newLength` like FoxDot's
+  absolute counter; only an aligned update (`quantise: "bar"`/`"beat"`/`true`/a beat
+  number) restarts the cursor (ADR 0003).
 - The event object contract is stable unless an ADR amends it.
 - Every live-coding behavior change has a re-evaluation/regression test in
   `test/livecoding.test.js`.

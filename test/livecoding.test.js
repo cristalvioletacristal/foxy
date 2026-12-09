@@ -38,15 +38,17 @@ describe("live session identity", () => {
         const bd = r.session.player("bd");
         assert.equal(r.session.player("bd"), bd);
 
-        r.session.play("bd", "play", "x---", {dur: 1});
+        r.session.play("bd", "play", "xoxo", {dur: 1});
         r.at(2);
         r.tick(2);
         r.at(2.5);
-        r.session.play("bd", "play", "o---", {dur: 1});
+        r.session.play("bd", "play", "aoxa", {dur: 1});
         r.tick(2.5);
 
         assert.equal(r.session.players.size, 1);
         assert.equal(r.scheduler.players.size, 1);
+        // The second event is step 1 of the new pattern ("aoxa"[1] = "o"), not
+        // step 0 ("a"): the cursor continued.
         assert.deepEqual(
             r.events.map((event) => [event.beat, event.degree]),
             [
@@ -80,7 +82,7 @@ describe("live session identity", () => {
 });
 
 describe("live edits", () => {
-    it("keeps timing phase and restarts the pattern cursor on update", () => {
+    it("keeps timing phase and the pattern cursor on update", () => {
         const r = rig();
         r.session.play("p", "pads", [0, 1, 2, 3], {dur: 1});
         r.at(2);
@@ -90,9 +92,123 @@ describe("live edits", () => {
         r.session.play("p", "pads", [7, 8, 9], {dur: 1});
         r.tick(2.5);
 
-        assert.deepEqual(r.events.map((event) => event.degree), [0, 7]);
+        // The cursor continued at step 1, so the new pattern is indexed 1 % 3.
+        assert.deepEqual(r.events.map((event) => event.degree), [0, 8]);
         assert.equal(r.events[1].beat, 5);
         assert.equal(r.session.player("p").nextBeat, 6);
+    });
+
+    it("indexes a re-evaluated pattern by the absolute step", () => {
+        const r = rig();
+        r.session.play("p", "pads", [0, 1, 2, 3], {dur: 1});
+        r.at(2);
+        r.tick(2); // beat 4, step 0
+        r.at(3);
+        r.tick(3); // beat 6, step 2
+
+        r.session.play("p", "pads", [10, 11, 12, 13, 14], {dur: 1});
+        r.at(3.5);
+        r.tick(3.5); // beat 7, step 3
+
+        // The cursor is at step 3, so the five-value pattern starts at 3 % 5.
+        assert.deepEqual(r.events.map((event) => event.degree), [0, 1, 2, 13]);
+        assert.equal(r.events.at(-1).beat, 7);
+    });
+
+    it("advances the pattern cursor over a rest", () => {
+        const r = rig();
+        r.session.play("p", "play", "x.", {dur: 1, quantise: false});
+        r.tick(0); // beat 0, step 0
+        r.at(0.5);
+        r.tick(0.5); // beat 1: a rest, but the cursor still advances
+        r.at(1);
+        r.tick(1); // beat 2, step 2
+
+        r.session.play("p", "play", "oaoa", {dur: 1});
+        r.at(1.5);
+        r.tick(1.5); // beat 3, step 3 → 3 % 4 = 3 → "a"
+
+        assert.deepEqual(
+            r.events.map((event) => [event.beat, event.degree]),
+            [
+                [0, "x"],
+                [2, "x"],
+                [3, "a"],
+            ],
+        );
+    });
+
+    it("restarts the pattern on an aligned swap", () => {
+        const r = rig();
+        r.session.play("p", "pads", [0, 1, 2, 3], {dur: 1});
+        r.at(2);
+        r.tick(2); // beat 4, step 0
+        r.at(2.5);
+        r.tick(2.5); // beat 5, step 1
+        r.at(3);
+        r.tick(3); // beat 6, step 2
+
+        r.session.play("p", "pads", [7, 8, 9], {dur: 1, quantise: "bar"});
+        r.at(4);
+        r.tick(4); // beat 8: the old pattern finishes its bar, then the swap
+
+        assert.deepEqual(r.events.map((event) => event.degree), [0, 1, 2, 3, 7]);
+        assert.equal(r.events.at(-1).beat, 8);
+    });
+
+    it("restarts the pattern on an immediate aligned swap", () => {
+        const r = rig();
+        r.session.play("p", "pads", [0, 1, 2, 3], {dur: 1});
+        r.at(2);
+        r.tick(2); // beat 4, step 0
+        r.at(2.5);
+        r.tick(2.5); // beat 5, step 1
+        r.at(3);
+        r.tick(3); // beat 6, step 2
+
+        r.session.play("p", "pads", [7, 8, 9, 10], {dur: 1, quantise: "beat"});
+        r.at(3.5);
+        r.tick(3.5); // beat 7: the swap lands on the next beat, from the top
+
+        assert.deepEqual(r.events.map((event) => event.degree), [0, 1, 2, 7]);
+        assert.equal(r.events.at(-1).beat, 7);
+    });
+
+    it("restarts the pattern on a swap quantised to a beat number", () => {
+        const r = rig();
+        r.session.play("p", "pads", [0, 1, 2, 3], {dur: 1});
+        r.at(2);
+        r.tick(2); // beat 4, step 0
+        r.at(2.5);
+        r.tick(2.5); // beat 5, step 1
+        r.at(3);
+        r.tick(3); // beat 6, step 2
+
+        r.session.play("p", "pads", [7, 8, 9, 10], {dur: 1, quantise: 7});
+        r.at(3.5);
+        r.tick(3.5); // beat 7: the swap is due now, from the top
+
+        assert.deepEqual(r.events.map((event) => event.degree), [0, 1, 2, 7]);
+        assert.equal(r.events.at(-1).beat, 7);
+    });
+
+    it("cancels a graceful stop when the voice is redefined in the same edit", () => {
+        const r = rig();
+        r.session.play("p", "pads", [0, 1, 2, 3], {dur: 1});
+        r.at(2);
+        r.tick(2); // beat 4, step 0
+        r.at(2.5);
+        r.tick(2.5); // beat 5, step 1
+
+        r.session.stop("p");
+        r.session.play("p", "pads", [7, 8, 9, 10], {dur: 1});
+        r.at(3);
+        r.tick(3); // beat 6, step 2
+
+        // The redefinition cancelled the stop, and the cursor continued at
+        // step 2 ("[7, 8, 9, 10]"[2] = 9), not step 0.
+        assert.equal(r.session.player("p").playing, true);
+        assert.deepEqual(r.events.map((event) => event.degree), [0, 1, 9]);
     });
 
     it("stages a bar-quantised update and lets the old pattern finish", () => {
@@ -465,15 +581,16 @@ describe("session.voice facade", () => {
     it("updates the same player without duplicating it", () => {
         const r = rig();
         const voice = r.session.voice("p1");
-        voice.play("x---", {dur: 1, quantise: false});
+        voice.play("xoxo", {dur: 1, quantise: false});
         r.tick(0);
 
-        voice.play("o---", {dur: 1});
+        voice.play("aoxa", {dur: 1});
         r.at(0.5);
         r.tick(0.5);
 
         assert.equal(r.session.players.size, 1);
         assert.equal(r.scheduler.players.size, 1);
+        // The second event is step 1 of the new pattern ("aoxa"[1] = "o").
         assert.deepEqual(
             r.events.map((event) => [event.beat, event.degree]),
             [

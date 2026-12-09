@@ -40,7 +40,8 @@ claims have to be verified by ear in a real browser.
 - **Errors are isolated.** A player that throws is reported and quarantined;
   the clock and the other players keep running. `status()` never throws.
 - **New players start at the next bar.** A re-evaluated player keeps its phase
-  and restarts its pattern cursor at the edit boundary.
+  and its pattern cursor (indexed `step % newLength`); an aligned update
+  restarts the cursor. See `docs/adr/0003-phase-continuous-reevaluation.md`.
 - **Durations are tempo-aware.** Use `clock.beatDuration(beats, atBeat)`, not
   `beatsToSeconds()`, which converts absolute positions.
 - **The event object shape is stable.** Changing it is an API break.
