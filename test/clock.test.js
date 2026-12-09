@@ -70,6 +70,23 @@ describe("Clock", () => {
             clock.bpm = -1;
         }, RangeError);
     });
+
+    it("computes durations from the tempo at the event beat", () => {
+        let seconds = 0;
+        const clock = new Clock({bpm: 120, time: () => seconds});
+
+        assert.equal(clock.beatDuration(1), 0.5);
+        assert.equal(clock.beatDuration(1), 0.5);
+
+        seconds = 1;
+        clock.bpm = 240;
+        // Playhead stays at beat 2; a beat now lasts 0.25s.
+        assert.equal(clock.now(), 2);
+        assert.equal(clock.beatDuration(1), 0.25);
+        assert.equal(clock.beatDuration(1, 2), 0.25);
+        // Beats before the change still belong to the old segment.
+        assert.equal(clock.beatDuration(1, 1), 0.5);
+    });
 });
 
 describe("Scheduler", () => {
