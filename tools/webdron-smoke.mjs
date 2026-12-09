@@ -191,6 +191,19 @@ async function run() {
     })()`);
     assert(reeval.before === 1 && reeval.after === 1, "re-evaluation duplicated the player");
     assert(reeval.sameFacade, "foxy(name) is not memoized");
+    const samePlayer = await evaluate(
+        'foxy.player("p1") === foxy.session().player("p1")',
+    );
+    assert(samePlayer, "foxy.player(name) does not return the session player");
+
+    // The helper form must accept options without losing the default "play"
+    // synth (the old facade treated the play string as a synth name).
+    await evaluate(`foxy.play("p1", "x.o-", {dur: 1/2})`);
+    await sleep(100);
+    const helperSynth = await evaluate(
+        "foxy.status().players.find((player) => player.name === 'p1')?.synth",
+    );
+    assert(helperSynth === "play", `foxy.play lost the default synth: ${helperSynth}`);
 
     // The examples menu is the human test path: click a chip, press Ctrl+Enter.
     const foxyChips = await evaluate(
@@ -298,8 +311,54 @@ async function run() {
         `an evaluated example did not play through the compiler: ${JSON.stringify(compiled)}`,
     );
 
+    // These facade methods also take voice-name strings. Evaluate them through
+    // the editor/compiler path (not Runtime.evaluate) so a missing
+    // registerPlainStringCall is caught before it keys a player as
+    // "[object Object]" or makes only() hush everyone.
+    await evaluate(`window.webdronSetCode('foxy.player("p1")')`);
+    await sleep(250);
+    const compiledNames = await evaluate(
+        "foxy.status().players.map((player) => player.name).sort()",
+    );
+    assert(
+        !compiledNames.includes("[object Object]"),
+        `compiled foxy.player string became a player key: ${JSON.stringify(compiledNames)}`,
+    );
+
+    await evaluate(`window.webdronSetCode('foxy.only("p1")')`);
+    await sleep(250);
+    const onlyStatus = await evaluate(
+        "Object.fromEntries(foxy.status().players.map((player) => [player.name, player.playing]))",
+    );
+    assert(
+        onlyStatus.p1 === true && onlyStatus.p2 === false,
+        `compiled foxy.only kept the wrong voices: ${JSON.stringify(onlyStatus)}`,
+    );
+
+    await evaluate(`window.webdronSetCode('foxy.stop("p1")')`);
+    await sleep(250);
+    const stoppedStatus = await evaluate(
+        "Object.fromEntries(foxy.status().players.map((player) => [player.name, player.playing]))",
+    );
+    assert(
+        stoppedStatus.p1 === false,
+        `compiled foxy.stop did not stop p1: ${JSON.stringify(stoppedStatus)}`,
+    );
+
     assert(exceptions.length === 0, `page exceptions: ${exceptions.join("; ")}`);
     assert(foxyErrors.length === 0, `[foxy] errors: ${foxyErrors.join("; ")}`);
+
+    // A bad facade call must reach the session error channel, not disappear.
+    // This is the last check that inspects `foxyErrors`, because it is expected
+    // to add one console error after the assertion above.
+    await evaluate(`foxy.play("p1", 123)`);
+    await sleep(100);
+    const lastError = await evaluate("foxy.status().lastError");
+    assert(
+        lastError && /non-empty synth name or play string/.test(lastError.message),
+        `facade error did not reach status().lastError: ${JSON.stringify(lastError)}`,
+    );
+    assert(lastError.player === "p1", `facade error lost the player key: ${JSON.stringify(lastError)}`);
 
     console.log(
         JSON.stringify(
@@ -313,6 +372,7 @@ async function run() {
                 schedulingVerified,
                 bpm: tempo ?? status.bpm,
                 compiled,
+                lastError,
                 exceptions: exceptions.length,
             },
             null,

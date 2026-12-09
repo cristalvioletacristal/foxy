@@ -19,10 +19,10 @@ cd webdron && pnpm install && pnpm build:core && pnpm dev
 | --- | --- | --- | --- | --- |
 | 1 | `feat(core): let hosts allocate a superdough orbit` | `packages/core/kinds.mjs`, `packages/core/index.mjs` | +6/-2 | webdron replaces superdough's direct destination connection, so every producer has to reach `masterOutput` through an orbit. Patterns get one automatically; a host that calls superdough directly has to take a number from the same sequence, or it collides with a pattern orbit (which is disconnected and deleted). |
 | 2 | `feat(core): let hosts declare calls that take plain strings` | `packages/core/compile.mjs`, `packages/core/index.mjs`, `packages/core/tests/compile.test.mjs` | +47/-10 | Every double-quoted string in a block is lowered to mini-notation before the code runs. A host global is not a signal call, so `p1.play("x.o-x.o-")` would arrive as a `Pattern`. `registerPlainStringCall()` lets a host declare its globals; the existing `FOREIGN_PLAIN` set is private and the `rawStrings` hint only applies to declared functions and chain methods. |
-| 3 | `feat(website): run Foxy live coding in the editor` | `packages/website/plugins/foxy.client.js`, `packages/website/nuxt.config.ts` | +285 | The editor integration itself: installs `foxy(name)`, `p1..p9` and `p(name)`, binds webdron's `AudioContext` into superdough, routes the orbit, follows the live `cps`, and points the `@foxy` alias at this repository's `src`. |
+| 3 | `feat(website): run Foxy live coding in the editor` | `packages/website/plugins/foxy.client.js`, `packages/website/nuxt.config.ts` | +284 | The editor integration itself: installs `foxy(name)`, `p1..p9` and `p(name)`, binds webdron's `AudioContext` into superdough, routes the orbit, follows the live `cps`, and points the `@foxy` alias at this repository's `src`. Play-argument normalization delegates to Foxy's `session.voice(name)`. |
 | 4 | `feat(website): add Foxy editor examples` | `packages/website/examples/foxy-*.txt` | +47 | Four auto-discovered examples (drums, live set, synth, controls) so the integration can be tried from the editor. |
 
-Total against upstream: **385 added / 12 changed lines in 10 files**, of which
+Total against upstream: **384 added / 12 changed lines in 10 files**, of which
 **53 lines are core** (2 in `index.mjs`, 6 in `kinds.mjs`, 47 in the compiler
 patch) and the rest is the website-side integration.
 

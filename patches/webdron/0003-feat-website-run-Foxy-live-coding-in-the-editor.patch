@@ -18,8 +18,8 @@ The `@foxy` alias points at the Foxy source next to this checkout; FOXY_SRC
 overrides it.
 ---
  packages/website/nuxt.config.ts         |  18 ++
- packages/website/plugins/foxy.client.js | 267 ++++++++++++++++++++++++
- 2 files changed, 285 insertions(+)
+ packages/website/plugins/foxy.client.js | 266 +++++++++++++++++++++++++
+ 2 files changed, 284 insertions(+)
  create mode 100644 packages/website/plugins/foxy.client.js
 
 diff --git a/packages/website/nuxt.config.ts b/packages/website/nuxt.config.ts
@@ -60,10 +60,10 @@ index 2498ed8..e7e6a3b 100644
        global: "globalThis",
 diff --git a/packages/website/plugins/foxy.client.js b/packages/website/plugins/foxy.client.js
 new file mode 100644
-index 0000000..05c26df
+index 0000000..f44dbff
 --- /dev/null
 +++ b/packages/website/plugins/foxy.client.js
-@@ -0,0 +1,267 @@
+@@ -0,0 +1,266 @@
 +/**
 + * Foxy livecoding bridge for webdron.
 + *
@@ -94,6 +94,11 @@ index 0000000..05c26df
 +// declare their `play` methods as plain-string calls up front.
 +for (const name of ["p1", "p2", "p3", "p4", "p5", "p6", "p7", "p8", "p9", "p", "foxy"]) {
 +    registerPlainStringCall(name);
++}
++// The global `foxy` facade has more methods that take a voice name. Register
++// them explicitly so editor strings do not become mini-notation patterns.
++for (const method of ["player", "stop", "only"]) {
++    registerPlainStringCall("foxy", method);
 +}
 +
 +export default defineNuxtPlugin(() => {
@@ -218,43 +223,32 @@ index 0000000..05c26df
 +        return sessionPromise;
 +    }
 +
-+    function normalizePlayArgs(a, b, c) {
-+        // play("x.o-x.o-", {dur})            -> synth "play"
-+        // play("play", "x.o-x.o-", {dur})    -> explicit synth
-+        // play("saw", [0,3,7], {dur})        -> explicit synth
-+        if (
-+            typeof a === "string" &&
-+            (typeof b !== "string" || (b && typeof b === "object" && !Array.isArray(b))) &&
-+            c === undefined
-+        ) {
-+            if (typeof b === "object" && b !== null && !Array.isArray(b)) return ["play", a, b];
-+            if (b === undefined) return ["play", a, {}];
-+        }
-+        if (typeof a === "string" && Array.isArray(b)) return [a, b, c ?? {}];
-+        if (typeof a === "string" && typeof b === "string") return [a, b, c ?? {}];
-+        if (typeof a === "string" && b === undefined) return ["play", a, {}];
-+        return [a ?? "play", b, c ?? {}];
++    // Once the session exists, facade failures belong in the same error channel
++    // as player and sink failures. Before that there is no session to report to.
++    function report(error, player = null) {
++        if (session) session.reportError(error, player);
++        else console.error("[foxy]", error);
 +    }
 +
-+    // One facade per name, so `foxy("drums") === foxy("drums")` and a stored handle
-+    // keeps working across re-evaluations.
++    // One proxy per name before the session exists, so `foxy("drums")` is stable
++    // and a stored handle keeps working across re-evaluations. That cache is not
++    // a player registry: every call resolves to `session.voice(key)`.
 +    const facades = new Map();
 +
 +    const foxy = (name) => {
 +        const key = String(name ?? "p1");
 +        if (facades.has(key)) return facades.get(key);
 +        const api = {
-+            play(a, b, c) {
-+                const [synth, value, options] = normalizePlayArgs(a, b, c);
++            play(...args) {
 +                ensureSession()
-+                    .then((live) => live.play(key, synth, value, options ?? {}))
-+                    .catch((error) => console.error("[foxy]", error));
++                    .then((live) => live.voice(key).play(...args))
++                    .catch((error) => report(error, key));
 +                return api;
 +            },
 +            stop() {
 +                ensureSession()
 +                    .then((live) => live.stop(key))
-+                    .catch((error) => console.error("[foxy]", error));
++                    .catch((error) => report(error, key));
 +                return api;
 +            },
 +        };
@@ -262,13 +256,18 @@ index 0000000..05c26df
 +        return api;
 +    };
 +
-+    foxy.play = (name, synth, value, options = {}) => foxy(name).play(synth, value, options);
++    foxy.play = (name, ...args) => foxy(name).play(...args);
++
++    foxy.player = (name) => {
++        if (!session) throw new Error("[foxy] session is not ready yet");
++        return session.player(name);
++    };
 +
 +    foxy.stop = (name) => {
 +        if (name === undefined) {
 +            ensureSession()
 +                .then((live) => live.hush())
-+                .catch((error) => console.error("[foxy]", error));
++                .catch(report);
 +            return foxy;
 +        }
 +        return foxy(name).stop();
@@ -277,21 +276,21 @@ index 0000000..05c26df
 +    foxy.hush = () => {
 +        ensureSession()
 +            .then((live) => live.hush())
-+            .catch((error) => console.error("[foxy]", error));
++            .catch(report);
 +        return foxy;
 +    };
 +
 +    foxy.only = (name) => {
 +        ensureSession()
 +            .then((live) => live.only(name))
-+            .catch((error) => console.error("[foxy]", error));
++            .catch(report);
 +        return foxy;
 +    };
 +
 +    foxy.setBpm = (value, options) => {
 +        ensureSession()
 +            .then((live) => live.setBpm(value, options))
-+            .catch((error) => console.error("[foxy]", error));
++            .catch(report);
 +        return foxy;
 +    };
 +
