@@ -46,8 +46,8 @@
     "access": "public"
   },
   "scripts": {
-    "test": "node --test test/",
-    "test:watch": "node --test --watch test/",
+    "test": "node --test test/*.test.js",
+    "test:watch": "node --test --watch test/*.test.js",
     "test:webdron": "node tools/webdron-smoke.mjs"
   },
   "engines": {

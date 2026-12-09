@@ -7,6 +7,14 @@ and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2
 
 ## [Unreleased]
 
+### Fixed
+
+- `npm test` now names the test files explicitly (`node --test test/*.test.js`).
+  `node --test test/` stopped meaning "search this directory" in Node 22, so
+  the suite failed there — the first public CI run was red on Node 22 and 24.
+- The install instructions use `npm install --allow-git=all …`: npm 12 refuses
+  git dependencies by default, so the plain command failed with `EALLOWGIT`.
+
 ## [0.3.0] - 2026-12-09
 
 First public release: the repository and the npm package are now publishable,
@@ -44,7 +52,7 @@ and the webdron integration no longer needs a modified copy of webdron.
 ### Tests
 
 - `npm test`: 140 pass, 0 fail.
-- `npm run test:webdron`: passes wiring + orbit + scheduling checks (`schedulingVerified: true` when the headless clock advances), and evaluates a Foxy example through the real editor/compiler path. Verified against a webdron checkout built from `patches/webdron/` alone: `p1`/`p2`/`p3` playing with 15/14/58 events, 0 page exceptions.
+- `npm run test:webdron`: passes wiring + orbit + scheduling checks (`schedulingVerified: true` when the headless clock advances), and evaluates a Foxy example through the real editor/compiler path. Verified against a webdron checkout built from `patches/webdron/` alone: all three of `p1`/`p2`/`p3` playing through the real compiler (event counts vary with the run window), 0 page exceptions.
 - webdron `packages/core/tests/compile.test.mjs`: covers `registerPlainStringCall()`, including the `foxy("drums").play(...)` wrapper.
 - Manual audible check in a real browser (webdron, 2026-12-09): passed. Drums, live set, synth and controls all sound; edits update in place.
 
