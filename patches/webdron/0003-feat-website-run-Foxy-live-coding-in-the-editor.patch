@@ -1,4 +1,4 @@
-From ccd28d00a1650b5f828b80ac344fd3bdb7acc821 Mon Sep 17 00:00:00 2001
+From 3c238837f300ef86ed3a86c3de62032679d4bd65 Mon Sep 17 00:00:00 2001
 From: violeta <violetapadilha@proton.me>
 Date: Wed, 9 Dec 2026 02:58:33 -0300
 Subject: [PATCH 3/4] feat(website): run Foxy live coding in the editor
@@ -18,8 +18,8 @@ The `@foxy` alias points at the Foxy source next to this checkout; FOXY_SRC
 overrides it.
 ---
  packages/website/nuxt.config.ts         |  18 ++
- packages/website/plugins/foxy.client.js | 288 ++++++++++++++++++++++++
- 2 files changed, 306 insertions(+)
+ packages/website/plugins/foxy.client.js | 321 ++++++++++++++++++++++++
+ 2 files changed, 339 insertions(+)
  create mode 100644 packages/website/plugins/foxy.client.js
 
 diff --git a/packages/website/nuxt.config.ts b/packages/website/nuxt.config.ts
@@ -60,10 +60,10 @@ index 2498ed8..e7e6a3b 100644
        global: "globalThis",
 diff --git a/packages/website/plugins/foxy.client.js b/packages/website/plugins/foxy.client.js
 new file mode 100644
-index 0000000..d4883e3
+index 0000000..b6cb50b
 --- /dev/null
 +++ b/packages/website/plugins/foxy.client.js
-@@ -0,0 +1,288 @@
+@@ -0,0 +1,321 @@
 +/**
 + * Foxy livecoding bridge for webdron.
 + *
@@ -101,7 +101,7 @@ index 0000000..d4883e3
 +    registerPlainStringCall("foxy", method);
 +}
 +
-+export default defineNuxtPlugin(() => {
++export default defineNuxtPlugin((nuxtApp) => {
 +    if (typeof window === "undefined") return;
 +    const g = window;
 +    if (g.__foxyInstalled) return;
@@ -111,6 +111,24 @@ index 0000000..d4883e3
 +    let sessionPromise = null;
 +    let audioContext = null;
 +    let orbit = null;
++
++    // The plugin owns the session and its host subscriptions. Nuxt 3.21 has no
++    // `app:unmounted` hook, but the Vue app it creates exposes `onUnmount`
++    // (Vue 3.5), which fires when Nuxt tears the app down.
++    const teardown = () => {
++        if (session) {
++            session.dispose();
++            return;
++        }
++        if (sessionPromise) {
++            sessionPromise
++                .then((live) => live.dispose())
++                .catch(() => {});
++        }
++    };
++    if (typeof nuxtApp?.vueApp?.onUnmount === "function") {
++        nuxtApp.vueApp.onUnmount(teardown);
++    }
 +
 +    function waitForAudio(context) {
 +        return new Promise((resolve, reject) => {
@@ -225,12 +243,27 @@ index 0000000..d4883e3
 +            }
 +
 +            // The plugin owns this session and its host subscriptions, so
-+            // dispose must release them before tearing the session down.
++            // dispose must release them before tearing the session down. Each
++            // resource is released independently: one throwing unsubscribe
++            // must not strand the timer or skip the original dispose.
 +            const disposeSession = liveSession.dispose.bind(liveSession);
 +            liveSession.dispose = () => {
-+                if (typeof tempoUnsubscribe === "function") tempoUnsubscribe();
-+                if (tempoTimer) clearInterval(tempoTimer);
-+                disposeSession();
++                const errors = [];
++                const release = (fn) => {
++                    try {
++                        fn();
++                    } catch (error) {
++                        errors.push(error);
++                    }
++                };
++                if (typeof tempoUnsubscribe === "function") release(tempoUnsubscribe);
++                if (tempoTimer) release(() => clearInterval(tempoTimer));
++                // Drop the cache first, so even a throwing dispose cannot keep
++                // ensureSession() handing out this dead session.
++                session = null;
++                sessionPromise = null;
++                release(disposeSession);
++                if (errors.length > 0) throw errors[0];
 +            };
 +
 +            session = liveSession;
