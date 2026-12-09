@@ -286,6 +286,10 @@ export class Player {
     }
 
     _expand(value, template, beat, out) {
+        // `.` is Foxy's silence step (FoxDot spells this as whitespace, which
+        // remains accepted). It occupies a step but emits no sample event.
+        if (typeof value === "string" && (value === "." || value.trim() === "")) return;
+
         if (value instanceof SampleRef) {
             const event = {...template};
             event.sample = value.sample;

@@ -74,6 +74,17 @@ describe("Player events", () => {
         assert.equal(r.events[0].sus, 0.5);
     });
 
+    it("treats . and whitespace in play strings as rests", () => {
+        const r = rig();
+        const p = r.player("drums");
+        p.play("play", "x.o ", {dur: 1});
+
+        assert.deepEqual(p.eventsFor(0, 0).map((event) => event.degree), ["x"]);
+        assert.deepEqual(p.eventsFor(1, 1), []);
+        assert.deepEqual(p.eventsFor(2, 2).map((event) => event.degree), ["o"]);
+        assert.deepEqual(p.eventsFor(3, 3), []);
+    });
+
     it("spreads [] sub-sequences across the step", () => {
         const r = rig();
         const p = r.player("bd");

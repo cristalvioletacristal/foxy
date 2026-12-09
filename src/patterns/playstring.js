@@ -7,6 +7,7 @@
  *   "x{-o}"         `{}` chooses one value at random per step
  *   "x<xo>-"        `<>` layers a pattern (laced, like `()`)
  *   "|x2|"          sample reference: character `x`, sample 2
+ *   "x.o."          `.` is a rest (whitespace also works)
  *
  * The output is a Pattern. Groups keep their own tagged classes so the player
  * can decide how to turn them into events.
