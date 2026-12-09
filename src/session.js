@@ -85,6 +85,8 @@ export class FoxySession {
             latency = 0.1,
             lookahead = 0.1,
             intervalMs = 25,
+            tickSource = null,
+            lateGrace = null,
             defaultQuantise = "bar",
             updateQuantise = "step",
             onError = null,
@@ -122,6 +124,8 @@ export class FoxySession {
                 clock: this.clock,
                 sink: safeSink,
                 lookahead,
+                lateGrace,
+                tickSource,
                 onError: (error, player) => this._handlePlayerError(error, player),
             });
         // A provided scheduler still routes through the session.

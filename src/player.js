@@ -144,6 +144,16 @@ export class Player {
     }
 
     /**
+     * The duration of the step this player would emit next, in beats.
+     *
+     * The scheduler uses it as the lateness a step may have and still be
+     * emitted: a step that is later than its own length is musically gone.
+     */
+    currentStepDuration() {
+        return this._duration(this.step, this.nextBeat);
+    }
+
+    /**
      * Start or update this player.
      *
      * A stopped player starts at the quantise boundary (default: now for a raw

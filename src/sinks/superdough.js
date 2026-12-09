@@ -235,8 +235,13 @@ export function createSuperdoughSink(options = {}) {
     throw new RangeError("createSuperdoughSink needs a non-negative latency");
   }
 
+  // One clock domain: by default the audio origin is the audio time of the
+  // clock's own origin, so the gap between "when the clock was created" and
+  // "when the sink was created" is not added to every deadline.
   const originAudio =
-    options.originAudio === undefined ? getTime() : Number(options.originAudio);
+    options.originAudio === undefined
+      ? getTime() - (Number(clock.timestamp) || 0)
+      : Number(options.originAudio);
   if (!Number.isFinite(originAudio)) {
     throw new TypeError("createSuperdoughSink needs a finite originAudio");
   }
@@ -271,6 +276,9 @@ export function createSuperdoughSink(options = {}) {
           : clock.beatsToSeconds(beats);
       const delaySeconds = durationAt(event.delay ?? 0);
       const deadline = originAudio + (event.seconds ?? 0) + delaySeconds + latency;
+      // A step that is slightly late still sounds: clamp its deadline to now
+      // instead of handing the audio backend a time in the past.
+      const when = Math.max(getTime(), deadline);
       const durationSeconds = Math.max(0.001, durationAt(event.sus ?? event.dur ?? 0.25));
       const value = eventToSuperdough(event, {mapEvent, sampleMap, useDefaultSampleMap, unknownSample});
       if (value === null) return; // an unmapped play character is silence
@@ -278,7 +286,7 @@ export function createSuperdoughSink(options = {}) {
       const cps = readCps();
       const begin = (event.beat ?? 0) / beatsPerCycle;
       // superdough may return a Promise; do not let rejections crash the scheduler.
-      const result = superdough(value, deadline, durationSeconds, cps, begin);
+      const result = superdough(value, when, durationSeconds, cps, begin);
       if (result && typeof result.catch === "function") {
         result.catch((error) => onError(error, event));
       }

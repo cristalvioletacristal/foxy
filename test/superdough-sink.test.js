@@ -110,6 +110,60 @@ describe("superdough sink", () => {
     assert.deepEqual(value, {s: "pads", note: "C4", gain: 0.8});
   });
 
+  it("clamps a deadline that is already in the past to now", () => {
+    const clock = new Clock({bpm: 120, meter: [4, 4], time: () => 0});
+    const calls = [];
+    const sink = createSuperdoughSink({
+      superdough: (...args) => calls.push(args),
+      getTime: () => 10,
+      clock,
+      latency: 0.05,
+    });
+
+    sink({
+      synth: "play",
+      degree: "x",
+      amp: 1,
+      dur: 0.5,
+      sus: 0.5,
+      seconds: -2, // the step is late: its deadline would be in the past
+      delay: 0,
+      beat: 0,
+    });
+
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0][1], 10, "the deadline is clamped to the audio clock's now");
+  });
+
+  it("puts the sink in the clock's own time domain", () => {
+    let seconds = 0;
+    const clock = new Clock({bpm: 120, meter: [4, 4], time: () => seconds});
+    seconds = 2; // the clock was created two seconds ago
+    const calls = [];
+    const sink = createSuperdoughSink({
+      superdough: (...args) => calls.push(args),
+      getTime: () => seconds,
+      clock,
+      latency: 0.05,
+    });
+
+    sink({
+      synth: "play",
+      degree: "x",
+      amp: 1,
+      dur: 0.5,
+      sus: 0.5,
+      seconds: 2, // two seconds since the clock's origin
+      delay: 0,
+      beat: 4,
+    });
+
+    // The clock's origin is two seconds before the sink's audio time, so the
+    // deadline is the clock's origin plus the event's seconds, not "now" plus
+    // them: the old default put every deadline two seconds late.
+    assert.equal(calls[0][1], 2.05);
+  });
+
   it("schedules through superdough using clock-origin seconds", () => {
     const clock = new Clock({bpm: 120, meter: [4, 4], time: () => 0});
     const calls = [];

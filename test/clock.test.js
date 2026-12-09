@@ -140,6 +140,40 @@ describe("Scheduler", () => {
         assert.deepEqual(events.map((event) => event.beat), [2]);
     });
 
+    it("drives the scheduler from an injected tick source", () => {
+        const {clock, setSeconds} = movableClock();
+        const events = [];
+        let subscribed = 0;
+        let unsubscribed = 0;
+        let tick = null;
+        const scheduler = new Scheduler({
+            clock,
+            sink: (event) => events.push(event),
+            tickSource: (callback) => {
+                subscribed += 1;
+                tick = callback;
+                return () => {
+                    unsubscribed += 1;
+                    tick = null;
+                };
+            },
+        });
+        const p = new Player("p1", {clock, scheduler});
+        p.play("pads", [0], {dur: 1});
+
+        scheduler.start();
+        assert.equal(subscribed, 1);
+        assert.equal(typeof tick, "function");
+
+        setSeconds(1);
+        tick();
+        assert.equal(events.length, 1);
+
+        scheduler.stop();
+        assert.equal(unsubscribed, 1);
+        assert.equal(tick, null);
+    });
+
     it("validates its inputs", () => {
         assert.throws(() => new Scheduler({}), TypeError);
         const clock = new Clock();

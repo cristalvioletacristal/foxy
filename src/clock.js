@@ -188,14 +188,37 @@ export class Clock {
 }
 
 export class Scheduler {
-    constructor({clock, sink = () => {}, lookahead = 0.1, onError = null} = {}) {
+    constructor({
+        clock,
+        sink = () => {},
+        lookahead = 0.1,
+        lateGrace = null,
+        resumeAfter = null,
+        tickSource = null,
+        onError = null,
+    } = {}) {
         if (!(clock instanceof Clock)) throw new TypeError("Scheduler needs a Clock");
         this.clock = clock;
         this.sink = sink;
         this.lookahead = positiveNumber(Number(lookahead), "lookahead");
+        // How late a step may be and still be emitted. Defaults to one beat at
+        // the current tempo: a step that is only just late still sounds, but a
+        // stall no longer dumps a bar of stale notes into the sink.
+        this.lateGrace = lateGrace === null
+            ? null
+            : positiveNumber(Number(lateGrace), "lateGrace");
+        // A gap longer than this means the session was away (a background tab,
+        // a long GC): the backlog is skipped instead of replayed.
+        this.resumeAfter = resumeAfter === null
+            ? null
+            : positiveNumber(Number(resumeAfter), "resumeAfter");
+        // A tick source takes a callback and returns an unsubscribe function.
+        // The default wraps setInterval; a host can pass the audio thread's
+        // clock instead, which the browser never throttles.
+        this.tickSource = typeof tickSource === "function" ? tickSource : null;
         this.onError = typeof onError === "function" ? onError : null;
         this.players = new Set();
-        this._timer = null;
+        this._unsubscribe = null;
         this._lastSeconds = -Infinity;
     }
 
@@ -227,22 +250,29 @@ export class Scheduler {
         if (!Number.isFinite(now)) throw new TypeError("Scheduler.tick() needs a finite time");
         // Never move backwards: that would replay events.
         const previous = this._lastSeconds;
-        const effective = Math.max(now, this._lastSeconds);
+        const effective = Math.max(now, previous);
         this._lastSeconds = effective;
         const horizonBeat = this.clock.secondsToBeats(effective + this.lookahead);
         const nowBeat = this.clock.secondsToBeats(effective);
-        // Fresh players skip history older than one lookahead window. Already
-        // playing players get more leeway (late ticks happen), but after a real
-        // gap (pause/tab sleep/long GC) we drop missed notes instead of dumping a
-        // backlog into the audio scheduler.
+        // A step that is only slightly late is still emitted (the sink clamps a
+        // past deadline to "now"), so a short hiccup does not punch a hole in
+        // the music. The grace window is one beat: the old window was a whole
+        // bar, which turned a one-second stall into a burst of stale notes.
+        const graceSeconds = this.lateGrace ?? 60 / this.clock.bpm;
+        const resumeAfter = this.resumeAfter ?? this.clock.beatDuration(this.clock.barLength(), nowBeat);
+        const resumed = Number.isFinite(previous) && effective - previous > resumeAfter;
         const lookaheadBeats = (this.clock.bpm / 60) * this.lookahead;
-        const notBefore = nowBeat - lookaheadBeats;
-        const barSeconds = this.clock.beatDuration(this.clock.barLength(), nowBeat);
-        const resumed = Number.isFinite(previous) && effective - previous > barSeconds;
-        const staleBefore = resumed ? notBefore : nowBeat - Math.max(lookaheadBeats * 2, this.clock.barLength());
+        // After a real gap the backlog is history: skip it, keeping the phase.
+        const skipped = nowBeat - lookaheadBeats;
         for (const player of [...this.players]) {
             try {
-                const threshold = player.eventsPlayed === 0 ? notBefore : staleBefore;
+                // A player that has not played yet has no history to keep: it
+                // starts at the current position, not a beat ago.
+                const threshold = player.eventsPlayed === 0
+                    ? skipped
+                    : resumed
+                        ? skipped
+                        : this._graceBeat(player, nowBeat, graceSeconds);
                 player.advanceUntil(horizonBeat, this.sink, threshold);
             } catch (error) {
                 // One bad player must not starve the rest of the set.
@@ -253,17 +283,47 @@ export class Scheduler {
         return this;
     }
 
-    /** Convenience for browser hosts; tests should call tick() directly. */
-    start({intervalMs = 25} = {}) {
-        if (this._timer) return this;
+    /**
+     * How late a player's next step may be and still be emitted, in beats.
+     *
+     * The rule is musical: a step that is later than its own length has
+     * overlapped the step after it, so it is dropped rather than played late.
+     * A player that cannot report its step duration falls back to the
+     * configured grace (one beat by default).
+     */
+    _graceBeat(player, nowBeat, graceSeconds) {
+        const duration = typeof player.currentStepDuration === "function"
+            ? player.currentStepDuration()
+            : null;
+        const beats = Number.isFinite(duration) && duration > 0
+            ? duration
+            : this.clock.secondsToBeats(graceSeconds);
+        return Math.min(nowBeat, nowBeat - beats);
+    }
+
+    /**
+     * Start pumping. `tickSource` takes a callback and returns an
+     * unsubscribe function; the default is a `setInterval` at `intervalMs`.
+     * A host passes its audio-thread clock so the scheduler cannot be
+     * throttled by the browser.
+     */
+    start({intervalMs = 25, tickSource = this.tickSource} = {}) {
+        if (this._unsubscribe) return this;
+        const source = typeof tickSource === "function" ? tickSource : null;
+        if (source) {
+            const unsubscribe = source(() => this.tick(this.clock.timestamp));
+            this._unsubscribe = typeof unsubscribe === "function" ? unsubscribe : () => {};
+            return this;
+        }
         positiveNumber(Number(intervalMs), "intervalMs");
-        this._timer = setInterval(() => this.tick(this.clock.timestamp), intervalMs);
+        const timer = setInterval(() => this.tick(this.clock.timestamp), intervalMs);
+        this._unsubscribe = () => clearInterval(timer);
         return this;
     }
 
     stop() {
-        if (this._timer) clearInterval(this._timer);
-        this._timer = null;
+        if (this._unsubscribe) this._unsubscribe();
+        this._unsubscribe = null;
         return this;
     }
 }

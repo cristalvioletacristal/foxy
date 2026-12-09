@@ -228,6 +228,30 @@ describe("live edits", () => {
         assert.throws(() => voice.setQuantise("whenever"), TypeError);
     });
 
+    it("keeps a step that is late by less than its own length", () => {
+        const r = rig();
+        r.session.play("p", "pads", [0], {dur: 1, quantise: false});
+        r.tick(0); // beat 0
+
+        r.at(0.75);
+        r.tick(0.75); // beat 1.5: the step at beat 1 is half a beat late
+
+        assert.deepEqual(r.events.map((event) => event.beat), [0, 1]);
+    });
+
+    it("drops a step that is later than its own length", () => {
+        const r = rig();
+        r.session.play("p", "pads", [0], {dur: 1, quantise: false});
+        r.tick(0); // beat 0
+
+        r.at(1.2);
+        r.tick(1.2); // beat 2.4
+
+        // The step at beat 1 was more than a beat late and is dropped; the step
+        // at beat 2 was only 0.4 beats late and is kept.
+        assert.deepEqual(r.events.map((event) => event.beat), [0, 2]);
+    });
+
     it("cancels a graceful stop when the voice is redefined in the same edit", () => {
         const r = rig();
         r.session.play("p", "pads", [0, 1, 2, 3], {dur: 1});

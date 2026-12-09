@@ -116,6 +116,10 @@ describe("Player events", () => {
         p.play("pads", 0, {amp, dur: 1});
 
         r.scheduler.tick(0);
+        r.at(0.5);
+        r.scheduler.tick(0.5);
+        r.at(1);
+        r.scheduler.tick(1);
         r.at(1.5);
         r.scheduler.tick(1.5);
 
