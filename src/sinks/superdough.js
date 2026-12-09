@@ -228,9 +228,16 @@ export function createSuperdoughSink(options = {}) {
 
   return function sink(event) {
     try {
-      const delaySeconds = clock.beatsToSeconds(event.delay ?? 0);
+      // Durations use the tempo active at the event's beat. `beatsToSeconds`
+      // converts an absolute musical position, which is only coincidentally
+      // equal to a duration while the tempo is constant.
+      const durationAt = (beats) =>
+        typeof clock.beatDuration === "function"
+          ? clock.beatDuration(beats, event.beat ?? 0)
+          : clock.beatsToSeconds(beats);
+      const delaySeconds = durationAt(event.delay ?? 0);
       const deadline = originAudio + (event.seconds ?? 0) + delaySeconds + latency;
-      const durationSeconds = Math.max(0.001, clock.beatsToSeconds(event.sus ?? event.dur ?? 0.25));
+      const durationSeconds = Math.max(0.001, durationAt(event.sus ?? event.dur ?? 0.25));
       const value = eventToSuperdough(event, {mapEvent, sampleMap, useDefaultSampleMap});
       const cps = readCps();
       const begin = (event.beat ?? 0) / beatsPerCycle;

@@ -115,6 +115,33 @@ describe("superdough sink", () => {
     assert.ok(Math.abs(deadline - 1.25) < 1e-9);
   });
 
+  it("uses the tempo active at the event beat for durations", () => {
+    let seconds = 0;
+    const clock = new Clock({bpm: 120, meter: [4, 4], time: () => seconds});
+    const calls = [];
+    const sink = createSuperdoughSink({
+      superdough: (...args) => calls.push(args),
+      getTime: () => 0,
+      clock,
+      latency: 0,
+    });
+
+    seconds = 1; // beat 2
+    clock.bpm = 240;
+    sink({
+      synth: "pads",
+      midinote: 60,
+      seconds: clock.beatsToSeconds(2),
+      dur: 1,
+      sus: 1,
+      beat: 2,
+      delay: 0,
+    });
+
+    assert.equal(calls[0][1], 1); // deadline: event.seconds + latency
+    assert.ok(Math.abs(calls[0][2] - 0.25) < 1e-9); // one beat at 240 bpm
+  });
+
   it("passes through extra effect options but not Foxy internals", () => {
     const value = eventToSuperdough({
       synth: "play",
