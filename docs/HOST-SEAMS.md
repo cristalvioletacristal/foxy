@@ -30,7 +30,11 @@ webdron's scheduler clock is an `AudioWorklet`, not a `setInterval`.
 
 - `onClockTick(fn) → unsubscribe`: add a listener, get a function that removes
   it (`webdron/packages/core/audio.mjs:80-83`). This is the supported way to run
-  code once per clock tick.
+  code once per clock tick. Foxy uses it as its scheduler tick source
+  (`createSession({tickSource})`), so scheduling runs at the worklet's cadence
+  instead of `setInterval` (ADR 0004). The plugin releases that subscription
+  when the session is disposed, and disposes the session when the Vue app is
+  unmounted, so a hot reload leaves no scheduler or subscription behind.
 - `scheduleAt(time, callback)`: run `callback` once `ac.currentTime` reaches
   `time` (`webdron/packages/core/audio.mjs:106-112`). The queue is drained
   against `ac.currentTime` in `tickClock` / `drainScheduled`
@@ -48,7 +52,9 @@ webdron's scheduler clock is an `AudioWorklet`, not a `setInterval`.
   `setCps`, `webdron/packages/core/transport.mjs:162-164`).
 - It is read via `getCps()` (`webdron/packages/core/transport.mjs:19`).
 - Tempo changes fire `onTempoChange(listener)`
-  (`webdron/packages/core/transport.mjs:149`).
+  (`webdron/packages/core/transport.mjs:149`). Foxy follows this event; the
+  `cps` poll is a fallback for a host without it, and both the listener and the
+  fallback timer are released on dispose (ADR 0004).
 - There is **no tempo map** on the host side. Continuity across a tempo change
   comes from the cyclist's anchor fields `num_cycles_at_cps_change` and
   `seconds_at_cps_change` (`@strudel/core/cyclist.mjs:24-31`, recomputed in the

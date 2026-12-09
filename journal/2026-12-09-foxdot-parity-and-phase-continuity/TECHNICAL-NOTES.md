@@ -72,7 +72,9 @@ cursor continues, and **17 of 17 hits landed on it**.
 
 ## 5. Audio stability still open
 
-Unchanged from the previous entry, and not fixed here:
+The first two items are addressed by [section 6](#6-adr-0004-the-tick-source-and-the-lateness-rule)
+(ADR 0004); the manual check is still owed. The bullets below record the state
+before ADR 0004:
 
 - **The `setInterval` scheduler drops missed steps.** After a stall longer than
   the lookahead window, `Scheduler.tick()` skips the steps it missed instead of
@@ -81,3 +83,77 @@ Unchanged from the previous entry, and not fixed here:
   each poll can append a tempo segment and re-anchor the beat/second mapping.
 - **The manual audible check is still owed.** Headless automation cannot verify
   sound; the webdron smoke only proves wiring.
+
+
+## 6. ADR 0004: the tick source and the lateness rule
+
+ADR [0004](../../docs/adr/0004-injectable-tick-and-tempo-events.md) is the
+authority.
+
+**Tick source.** `Scheduler` takes `tickSource(callback) -> unsubscribe`
+(`src/clock.js`, `Scheduler.start`/`stop`). The webdron plugin passes
+`core.onClockTick`; the default still wraps `setInterval`. `createSession`
+forwards it, and `src/session.js` applies it to an injected scheduler too.
+
+**Lateness.** `Scheduler.tick()` computes `graceSeconds = lateGrace ?? 60/bpm`
+and asks the player for `currentStepDuration()` (its next step in beats). The
+threshold is `nowBeat - stepBeats`: a step later than its own length is
+dropped. `resumeAfter` (default one bar) still skips the backlog after a real
+gap, keeping phase. `lateGrace`/`resumeAfter` override both.
+
+**A/B measurement.** A kick every beat (`"x.x.x.x."`, `dur: 0.5`) on a fake
+clock, then a stall of N seconds (the clock jumps forward and one tick is
+delivered), counting the kicks emitted after the stall. Old code `220ea51`
+against new `a85a225`:
+
+| stall | old (bar-sized grace) | new (step-duration grace) |
+| --- | --- | --- |
+| 0.5 s | 1 kick (beat 1) | 1 kick (beat 1) |
+| 1.5 s | **3 kicks at once (beats 1, 2, 3)** - stale notes dumped into the sink | **1 kick (beat 3)** - the player resumes in time |
+| 3 s | 1 kick (beat 6) | 1 kick (beat 6) |
+| 6 s | 1 kick (beat 12) | 1 kick (beat 12) |
+
+The old rule turned a stall of roughly one to two seconds into a burst of stale
+notes - the audible "glitch"; the new rule drops the notes that are later than
+their own length and resumes in time. Long stalls behave the same in both:
+those notes cannot be played late, so the player skips them and resumes at the
+current position, keeping its phase. What prevents long stalls is the tick
+source: the host's AudioWorklet clock, which the browser never throttles.
+
+**Reproduction.** A fake clock whose `time` provider jumps forward, one
+`scheduler.tick(gap)` after the jump, and the sink collecting the events.
+
+**Sink clock domain.** `createSuperdoughSink` defaults
+`originAudio = getTime() - clock.timestamp` and clamps
+`when = max(getTime(), deadline)`, so a host that created the clock and the
+sink a moment apart no longer shifts every deadline, and a slightly late step
+still sounds.
+
+## 7. The sample-map audit
+
+`DEFAULT_PLAY_SAMPLE_MAP` (`src/sinks/superdough.js`) is now derived from
+FoxDot's character table (`FoxDot/FoxDot/lib/Buffers.py:31-124`; meanings in
+`DESCRIPTIONS` at `:54-91`). FoxDot resolves a letter to `<letter>/lower|upper`
+and punctuation to `_/<longname>`, and treats an unmapped character as silence
+(`Buffers.py:239-249`).
+
+Wrong entries that were fixed:
+
+| char | old | FoxDot meaning | new |
+| --- | --- | --- | --- |
+| `h` | hh | finger snaps | silent (no faithful bank) |
+| `H` | hh | clap | cp |
+| `s` | sd | shaker | sh |
+| `S` | sd | tambourine | tb |
+| `d` | bd | woodblock | silent |
+| `D` | bd | dirty snare | sd |
+| `+` | hh | clicks | silent |
+| `~` | cr | ride cymbal | rd |
+| `^` | hh | "Donk" | silent |
+| `r`/`R` | rd | metal | silent |
+
+The targets are the banks webdron loads (`tidalcycles/uzu-drumkit`: bd brk cb
+cp cr hh ht lt misc mt oh rd rim sd sh tb). Characters with no faithful target
+are left out; `resolvePlaySound` returns `null`, `eventToSuperdough` returns
+`null`, and the sink emits nothing. `unknownSample: "name"` opts into using the
+character as a raw sample name. `-` stays `hh` and `.`/whitespace stay rests.

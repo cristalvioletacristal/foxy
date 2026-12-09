@@ -59,16 +59,63 @@ was left unchanged. The experiment that tried to make `-` a rest is recorded in
 
 | Check | Result |
 | --- | --- |
-| `npm test` | **161 pass, 0 fail** (the brief recorded 158; the suite grew before this note was written) |
-| `npm run test:webdron` | **PASS** - `schedulingVerified: true`, p1=18 / p2=18 / p3=71 events, 0 exceptions (patched plugin from `patches/webdron/`; the local checkout was patched for the run and then restored) |
+| `npm test` | **178 pass, 0 fail** |
+| `npm run test:webdron` | **PASS** - `schedulingVerified: true`, 0 exceptions (patched plugin from `patches/webdron/`; the local checkout was patched for the run and then restored) |
 | A/B phase measurement | old: 10 of 20 hits off the 0.5-beat grid; new: 17 of 17 on it |
+| Late-tick A/B | 1.5 s stall: old 3 stale kicks at once, new 1 kick in time; 3 s and 6 s stalls resume at the current position in both |
 
 ## 5. What is still open
 
-The audio-stability work from the previous entry is unchanged:
+The first two audio-stability items from the previous entry are addressed by
+ADR 0004 (section 9):
 
-- the `setInterval` scheduler drops notes after a long stall;
-- the 250 ms `cps` polling can churn the tempo map;
+- the scheduler now takes the host's audio-thread clock as its tick source, and
+  a step is judged against its own length;
+- tempo follows `onTempoChange`; the 250 ms `cps` poll is only a fallback;
 - the manual audible check in a real browser is still owed.
 
 See [CURRENT-STATE.md](CURRENT-STATE.md) and [CLEANUP.md](CLEANUP.md).
+
+## 6. Requirements review
+
+The session began as a review of the project against its own requirements
+([docs/REQUIREMENTS.md](../../docs/REQUIREMENTS.md)): what is met with
+evidence, what is only partly met, and what is still an open decision. Two
+findings drove the rest of the work: the play-character map did not match
+FoxDot, and the scheduler's lateness rule was the audible "glitch".
+
+## 7. Sample-map audit
+
+`DEFAULT_PLAY_SAMPLE_MAP` was hand-written. Read against FoxDot's own table
+(`FoxDot/FoxDot/lib/Buffers.py:31-124`, meanings at `:54-91`) it was wrong:
+`h` played a hi-hat (FoxDot: finger snaps), `H` a hi-hat (clap), `s`/`S` a snare
+(shaker/tambourine), `d`/`D` a bass drum (woodblock/dirty snare), `+` a hi-hat
+(clicks), `~` a crash (ride) and `^` a hi-hat ("Donk"). Several targets were
+banks the host does not load. The map is now derived from FoxDot's table and
+mapped onto `tidalcycles/uzu-drumkit`, the pack webdron loads; characters with
+no faithful target are silent, as in FoxDot, and an unmapped character no
+longer throws (it used to quarantine the voice). Details:
+[TECHNICAL-NOTES.md](TECHNICAL-NOTES.md#7-the-sample-map-audit).
+
+## 8. Strudel findings, and why Foxy keeps its own clock
+
+Strudel was compared against Foxy:
+`/tmp/opencode/strudel/packages/core/cyclist.mjs:62-66` drops a late hap
+(`skip query: too late`) rather than catching up, so adopting the host
+scheduler would change the tick cadence but not the drop policy. Strudel is
+cycle-based: no beat time, no per-player session semantics. The architect's
+verdict was that Strudel would not have avoided Foxy's problems - they are about
+phase, lateness and the clock domain, not pattern algebra. It did not change the
+open decision in
+[docs/REQUIREMENTS.md](../../docs/REQUIREMENTS.md#open-decisions), which still
+weighs a Strudel-backed engine on its merits.
+
+## 9. ADR 0004: the tick source, lateness and tempo
+
+[ADR 0004](../../docs/adr/0004-injectable-tick-and-tempo-events.md) makes the
+tick source injectable (webdron passes `onClockTick`), judges a late step
+against its own length instead of a bar, puts the sink's deadline in the
+clock's time domain, and follows `onTempoChange` instead of polling. Measured:
+a 1.5 s stall emitted **3 stale kicks at once** under the old rule and **1 kick
+in time** under the new one. See
+[TECHNICAL-NOTES.md](TECHNICAL-NOTES.md#6-adr-0004-the-tick-source-and-the-lateness-rule).

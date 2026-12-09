@@ -128,8 +128,25 @@ work element-wise with patterns (`p.add(P([0, 1]))`).
   never emits an event twice and never rewinds.
 - `Scheduler#tick()` isolates players: a throwing player is reported and cannot
   starve the rest of the set (see `LIVECODING.md` for the quarantine policy).
-- `Scheduler#start()`/`stop()` drive `tick()` with `setInterval` for browser
-  hosts; tests should call `tick()` directly.
+- A step may be late by at most **its own length** (`Player#currentStepDuration()`).
+  A step later than that has already overlapped the next one, so it is dropped
+  instead of played late. The rule is judged **per step**, with that step's own
+  duration, so a pattern with varying durations is judged correctly and a tick
+  with nothing due never resolves a duration (a generator's randomness is not
+  consumed by an idle tick). A gap longer than a bar skips the backlog and keeps
+  the phase. `lateGrace`/`resumeAfter` override the two thresholds.
+- `Scheduler#start()`/`stop()` drive `tick()` from an injectable **tick source**:
+  a function that takes a callback and returns an unsubscribe function. The
+  default wraps `setInterval` (25 ms); `createSession({tickSource})` forwards a
+  host's clock (even to an injected scheduler), and `stop()`/`dispose()` call the
+  unsubscribe. Tests may call `tick()` directly.
+- `createFoxyRuntime()` and `createWebdronBridge()` accept the same
+  `tickSource`, `lateGrace` and `resumeAfter` options and pass them to the
+  session, so a host using the documented adapters is not stuck with a
+  throttled `setInterval`.
+- A sink's deadline lives in the **clock's** time domain: `createSuperdoughSink`
+  defaults its audio origin to the audio time of the clock's origin, and clamps
+  a deadline already in the past to "now", so a slightly late step still sounds.
 - Each event contains at least:
 
 ```js
@@ -168,6 +185,10 @@ are `null`.
   (the new pattern is indexed `step % newLength`, as in FoxDot); an aligned
   `{quantise: "bar"}` stages the swap to the next bar and restarts the cursor
   (see ADR 0003).
+- The update boundary is resolved per call, then from a **sticky per-player
+  policy** (`player.setQuantise` / `session.setQuantise(name, …)` /
+  `voice.setQuantise`), then the session default. The policy survives later
+  re-evaluations; a per-call `quantise` wins for that call only.
 - `session.bpm = x` / `session.setBpm(x)` apply at the next bar;
   `setBpm(x, {at: "now"})` applies immediately without moving the playhead.
 - `stop()` is graceful (before the next step). `hush()` stops all players and
@@ -215,6 +236,14 @@ are `null`.
 19. `hush()`, `only()` and `status()` behave without throwing.
 20. `session.voice(name)` is stable, shares the session player, and its short
     form emits `synth: "play"` while explicit synth/value forms stay unchanged.
+21. An injected tick source drives `start()`, and `stop()`/`dispose()` call its
+    unsubscribe.
+22. A step late by less than its own length still plays; one later than its own
+    length is dropped; a long gap skips the backlog without losing phase.
+23. A sticky per-player quantise policy survives later re-evaluations; a
+    per-call `quantise` overrides it once.
+24. A superdough deadline in the past is clamped to now, and the sink's default
+    origin is the clock's origin, not the sink's creation time.
 
 ## Integration boundary
 

@@ -197,20 +197,22 @@ webdron's compiler lowers every double-quoted string to mini-notation unless a
 call is declared with `registerPlainStringCall()`
 (`patches/webdron/0002-*:41-44`, registration in `0003-*:95-102`).
 
-**Current behaviour.** `webdron/` is a local build of `patches/webdron/` and is
-currently **stale** relative to the series ([HOST-SEAMS.md](HOST-SEAMS.md#stale-checkout-vs-patch-series)).
-Running the smoke test against it exercises old code, so a pass does not prove
-the current patch series works.
+**Current behaviour.** The plugin drives Foxy's scheduler from webdron's
+audio-thread clock (`onClockTick`) and follows `onTempoChange` instead of
+polling `cps` every 250 ms; the poll remains only as a fallback (ADR 0004).
+`webdron/` is a local build of `patches/webdron/` and can lag the series, so
+the smoke test must run with the plugin from the series patched in
+([HOST-SEAMS.md](HOST-SEAMS.md#stale-checkout-vs-patch-series)).
 
 **Source of truth.** `patches/webdron/` (all four patches and its `README.md`);
 [HOST-SEAMS.md](HOST-SEAMS.md); [WEBDRON-INTEGRATION.md](WEBDRON-INTEGRATION.md).
 
 **Status.** partially met.
 
-**Verified by.** `npm run test:webdron` (wiring, routing and compiler path in
-headless Chromium) after rebuilding the checkout with `tools/setup-webdron.sh`;
-manual audible check in a real browser. The current stale checkout invalidates
-the first until it is rebuilt.
+**Verified by.** `npm run test:webdron` against the plugin from
+`patches/webdron/` (wiring, routing and compiler path in headless Chromium;
+`schedulingVerified: true`, 0 exceptions), and a manual audible check in a real
+browser (still outstanding for v0.4).
 
 ---
 
@@ -251,21 +253,23 @@ subscriptions on `dispose()`. After dispose, no Foxy callback keeps running.
 
 **Why.** A live set disposes and recreates sessions; a leaked interval keeps
 touching a dead session and is a real resource leak. `FoxySession.dispose()`
-stops the scheduler and clears listeners (`src/session.js:211-216`).
+stops the scheduler (which unsubscribes its tick source) and clears listeners
+(`src/session.js`, `dispose`).
 
-**Current behaviour.** The webdron plugin starts a 250 ms `setInterval` that
-follows webdron's `cps` and stores it as `liveSession.__tempoTimer`
-(`patches/webdron/0003-*.patch:205-212`). Nothing calls `clearInterval` on it, so
-it outlives `session.dispose()`.
+**Current behaviour.** The webdron plugin drives the scheduler from
+`onClockTick` and follows `onTempoChange`; the 250 ms `cps` poll remains only
+as a fallback. Its dispose wrapper unsubscribes the tick source, removes the
+tempo listener and clears the fallback timer before tearing the session down
+(`patches/webdron/0003-*.patch`).
 
-**Source of truth.** `src/session.js:211-216`;
-`patches/webdron/0003-feat-website-run-Foxy-live-coding-in-the-editor.patch:205-212`.
+**Source of truth.** `src/session.js` (`dispose`), `src/clock.js`
+(`Scheduler.stop`), `patches/webdron/0003-*.patch`.
 
-**Status.** not met.
+**Status.** met.
 
-**Verified by.** Code inspection of the patch (no `clearInterval` anywhere).
-There is no test for this yet; a regression would be a dispose test in the
-webdron adapter lane.
+**Verified by.** `npm test` (`test/livecoding.test.js` "releases the tick source
+when the session is disposed"; `test/clock.test.js` "drives the scheduler from
+an injected tick source"), plus inspection of the plugin's dispose wrapper.
 
 ---
 
@@ -308,6 +312,56 @@ must not need WebAudio ([SPEC.md](SPEC.md#public-api),
 sinks. For the record, Strudel can compute patterns in Node but cannot make sound
 there without a host-provided `AudioContext`
 (`/tmp/opencode/strudel/packages/superdough/audioContext.mjs:15-16,31-33`).
+
+---
+
+## R11 — The scheduler's tick source and lateness rule are musical
+
+**Statement.** The scheduler can be driven by a host clock instead of
+`setInterval`, and a late step is judged against its own length, not a whole
+bar: a step later than its own duration is dropped, and a long gap skips the
+backlog while keeping the phase.
+
+**Why.** A `setInterval` tick is throttled in a background tab and delayed by a
+main-thread stall. The old grace window was a whole bar, so a one-to-two-second
+stall dumped a burst of stale notes into the sink (the audible "glitch"). A step
+that is later than its own length has already overlapped the next one, so
+playing it late is worse than a hole. The host's `AudioWorklet` clock is never
+throttled (ADR 0004).
+
+**Source of truth.** [ADR 0004](adr/0004-injectable-tick-and-tempo-events.md);
+`src/clock.js` (`Scheduler.start`/`stop`, `tick`, `_graceBeat`);
+`src/player.js` (`currentStepDuration`).
+
+**Status.** met.
+
+**Verified by.** `npm test` (`test/clock.test.js`: an injected tick source
+drives `start()` and `stop()` calls its unsubscribe; `test/livecoding.test.js`:
+a step late by less than its own length plays, a later one is dropped). The
+before/after measurement is in
+[journal/2026-12-09-foxdot-parity-and-phase-continuity/TECHNICAL-NOTES.md](../journal/2026-12-09-foxdot-parity-and-phase-continuity/TECHNICAL-NOTES.md).
+
+---
+
+## R12 — The sink and the clock share one time domain
+
+**Statement.** A sink computes an event deadline in the clock's time domain,
+and a deadline already in the past is clamped to now instead of being sent to
+the audio backend.
+
+**Why.** The superdough sink used to take its audio origin when the sink was
+created, while `event.seconds` is relative to the clock's origin. A host that
+created the clock and the sink a moment apart pushed every deadline later by
+that gap, and a slightly late step could be refused (ADR 0004).
+
+**Source of truth.** [ADR 0004](adr/0004-injectable-tick-and-tempo-events.md);
+`src/sinks/superdough.js` (`originAudio`, `when`).
+
+**Status.** met.
+
+**Verified by.** `npm test` (`test/superdough-sink.test.js`: "clamps a deadline
+that is already in the past to now"; the default origin is the clock's origin,
+not the sink's creation time).
 
 ---
 
@@ -399,9 +453,11 @@ tempo change, plus a human check that the lock does not jump the playhead.
 | R5 | `src/sinks/superdough.js` (`DEFAULT_PLAY_SAMPLE_MAP`, `resolvePlaySound`) | `test/superdough-sink.test.js` (FoxDot meanings, silence for unmapped characters) |
 | R6 | `patches/webdron/0001-0003`, `src/sinks/webdron.js` | `npm run test:webdron` on a fresh checkout; manual audible check |
 | R7 | docs and AGENTS.md | `npm test`; `npm run test:webdron`; human audible check |
-| R8 | `patches/webdron/0003-*.patch:205-212` | Code inspection; no test yet |
+| R8 | `src/session.js` (`dispose`), `src/clock.js` (`Scheduler.stop`), `patches/webdron/0003-*.patch` | `test/livecoding.test.js`, `test/clock.test.js`; plugin dispose inspection |
 | R9 | `package.json`, `AGENTS.md`, ADR 0001 | `npm test`; `package.json` inspection |
 | R10 | `src/index.js`, sink injection | `npm test` in plain Node |
+| R11 | `src/clock.js` (`Scheduler`), `src/player.js` (`currentStepDuration`) | `test/clock.test.js`, `test/livecoding.test.js`; ADR 0004 |
+| R12 | `src/sinks/superdough.js` (`originAudio`, `when`) | `test/superdough-sink.test.js`; ADR 0004 |
 
 ---
 

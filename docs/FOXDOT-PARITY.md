@@ -93,15 +93,23 @@ default).
 - **`.` rests.** Foxy accepts `.` as a silence step in play strings (and keeps
   whitespace working for FoxDot compatibility). This makes beats readable:
   `"x.o-x.o-"`.
+- **Play characters follow FoxDot's table.** The superdough sink's
+  `DEFAULT_PLAY_SAMPLE_MAP` is derived from FoxDot's own character table
+  (`FoxDot/FoxDot/lib/Buffers.py:31-124`, meanings in `DESCRIPTIONS` at
+  `:54-91`), mapped onto the sample banks the host loads. A character with no
+  faithful target is silent, as it is in FoxDot (`Buffers.py:239-249`), rather
+  than pointing at an unrelated sound; `unknownSample: "name"` opts into using
+  the character as a raw sample name. `.` and whitespace remain rests.
 - **`-` is a sample character, not a rest.** FoxDot spells a rest as `-`
   (`FoxDot/docs/guides/gettingstarted.rst:59`, `play("x-o-")`; its sample
   player defaults to the silent degree `" "`,
   `FoxDot/FoxDot/lib/Players.py:610`). Foxy's core treats only `.` and
   whitespace as rests (`src/player.js`, the rest predicate in `_expand`) and
   passes every other character to the sink; the superdough backend maps `-` to
-  the closed hat (`src/sinks/superdough.js`, `DEFAULT_PLAY_SAMPLE_MAP`). This is
-  deliberate: the core is backend-agnostic, so the sink's sample alphabet
-  decides what a character means.
+  the closed hat (`src/sinks/superdough.js`, `DEFAULT_PLAY_SAMPLE_MAP`),
+  consistent with FoxDot's character table. This is deliberate: the core is
+  backend-agnostic, so the sink's sample alphabet decides what a character
+  means.
 - **No globals in the core.** Clock, scheduler, and players are explicit
   objects. `V()` can use a module-level default clock for convenience, and a
   host (the webdron plugin) may install `p1..p9`/`foxy` globals.

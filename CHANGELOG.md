@@ -30,6 +30,12 @@ Target: **0.4.0**.
   restarting it, so the new pattern continues at `step % newLength` (matching
   FoxDot). `{quantise: "bar"}` restarts the pattern from the top on the next
   bar.
+- The play-character map now follows FoxDot's own table. Characters that used
+  to point at an unrelated sound (for example `h`, `d`, `r`, `+`, `^` and most
+  of the alphabet) are now silent, as they are in FoxDot, and an unmapped
+  character no longer throws in the superdough sink (it used to quarantine the
+  voice). `unknownSample: "name"` restores raw-name passthrough. `-` is still
+  the closed hat and `.`/whitespace are still rests.
 
 ### Changed
 
@@ -37,6 +43,14 @@ Target: **0.4.0**.
   `Clock`/`Scheduler`/`Player` to the embedding section.
 - The webdron plugin delegates play-argument normalization to
   `session.voice(name)` instead of keeping its own copy.
+- The update boundary is now a sticky per-player policy:
+  `player.setQuantise(policy)`, `session.setQuantise(name, policy)` and
+  `voice.setQuantise(policy)` choose `"step"` (the default), `"bar"`, `"beat"`,
+  a beat number, or `"now"`/`false` for every later re-evaluation of that voice;
+  a per-call `quantise` still wins for that call. `voice.quantise` reads it.
+- The scheduler's tick source is injectable (`createSession({tickSource})`), so
+  a host can drive it from its audio-thread clock; the default is still
+  `setInterval`, and `stop()`/`dispose()` unsubscribe.
 
 ### Fixed
 
@@ -58,15 +72,25 @@ Target: **0.4.0**.
   the suite failed there — the first public CI run was red on Node 22 and 24.
 - The install instructions use `npm install --allow-git=all …`: npm 12 refuses
   git dependencies by default, so the plain command failed with `EALLOWGIT`.
+- A late tick no longer dumps a bar of stale notes. A step may be late by at
+  most its own length (the old grace window was a whole bar); longer gaps skip
+  the backlog and keep the phase. A deadline already in the past is clamped to
+  now, so a slightly late step still sounds. `lateGrace`/`resumeAfter` tune it.
+- The superdough sink defaults its audio origin to the clock's origin, so a host
+  that created the clock and the sink a moment apart no longer shifts every
+  deadline later by that gap.
 
 ### Tests
 
-- `npm test`: 161 pass, including the voice-facade identity, short-form,
+- `npm test`: 178 pass, 0 fail, including the voice-facade identity, short-form,
   re-evaluation, quantise, explicit-form, phase-continuity and adapter-parity
-  cases in `test/livecoding.test.js`.
+  cases in `test/livecoding.test.js`, the injected tick source and late-step
+  rule, and the sink's clock domain.
 - `npm run test:webdron`: checks `foxy.play(name, playString, options)` keeps
   the default `"play"` synth and that a bad facade call reaches
-  `foxy.status().lastError`.
+  `foxy.status().lastError`. Against the plugin from `patches/webdron/` it
+  passes with `schedulingVerified: true` and 0 exceptions; the manual audible
+  check in a real browser is still outstanding.
 
 ## [0.3.0] - 2026-12-09
 

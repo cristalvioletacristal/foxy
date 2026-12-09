@@ -39,6 +39,8 @@ const session = createSession({
   time: () => audio.currentTime, // seconds; omit for wall clock
   latency: 0.1,               // clock/sink latency
   lookahead: 0.1,             // scheduler lookahead (seconds)
+  tickSource: (cb) => () => {}, // host clock tick; default is setInterval
+  lateGrace: null,           // seconds; defaults to each player's own step
   defaultQuantise: "bar",     // new players
   updateQuantise: "step",     // players that are already playing
   onError: (payload) => {},   // {error, player, time, event}
@@ -79,6 +81,7 @@ accessor twice with the same name returns the same underlying player. Raw
 | New player | starts at `clock.nextBar()` | `{quantise: false}` / `{quantise: "now"}` |
 | New player, explicit beat | — | `{quantise: "beat"}` or `{quantise: <beat>}` |
 | Existing player | keeps `nextBeat` and the pattern cursor (`step % newLength`) | `{quantise: "bar"}` stages the swap to the next bar and restarts the cursor |
+| Per-voice update boundary | sticky policy from `player.setQuantise` / `session.setQuantise(name, …)` / `voice.setQuantise` | a per-call `{quantise}` wins for that call only |
 | Tempo change | `session.bpm = x` / `session.setBpm(x)` applies at next bar | `setBpm(x, {at: "now"})` |
 | External cps sync | continuous, beat-continuous | `syncClockBpm` uses the immediate setter |
 | Stop | `player.stop()` stops before the next step | `session.hush()` silences now |
@@ -89,7 +92,9 @@ accessor twice with the same name returns the same underlying player. Raw
    update. The pattern cursor (`step`) continues across an update, so the new
    pattern is indexed `step % newLength` (as in FoxDot); an aligned update
    (`"bar"`, `"beat"`, `true`, a beat number) restarts it at 0. The timing cursor
-   (`nextBeat`) is preserved for updates. See ADR 0003.
+   (`nextBeat`) is preserved for updates. See ADR 0003. The policy is sticky per
+   player: `setQuantise(policy)` changes it (`voice.quantise` reads it), and a
+   per-call `quantise` still wins for that call.
 2. `eventsPlayed` is not reset by an update; it is reset when a player starts.
 3. An update cannot un-send events already inside the scheduler lookahead. The
    contract is "no replay and no duplicate player", not "retroactive silence".
@@ -109,6 +114,16 @@ accessor twice with the same name returns the same underlying player. Raw
 - A numeric `scheduleBpm` beat in the past throws `RangeError` instead of being
   silently moved to "now".
 - `Scheduler.tick()` never rewinds and never replays history.
+- The scheduler is pumped by an injectable **tick source**: a function that
+  takes a callback and returns an unsubscribe. The default wraps `setInterval`;
+  a host passes its audio-thread clock (`createSession({tickSource})`), and
+  `stop()`/`dispose()` unsubscribe.
+- A step may be late by at most its own length (`Player#currentStepDuration()`).
+  A step later than that is dropped, not played late; a gap longer than a bar
+  skips the backlog and keeps the phase. `lateGrace`/`resumeAfter` override the
+  thresholds.
+- A sink schedules in the clock's time domain: the superdough sink defaults its
+  audio origin to the clock's origin and clamps a past deadline to now.
 
 ## Errors and lifecycle
 
@@ -125,7 +140,7 @@ accessor twice with the same name returns the same underlying player. Raw
 - `status()` is the editor's source of truth for bar/beat, active players and the
   last error. It must never throw.
 - `hush()` stops all players and cancels pending edits. `dispose()` also stops
-  the timer and drops listeners.
+  the timer (calling the tick source's unsubscribe) and drops listeners.
 
 ## webdron adapter (host)
 
@@ -156,8 +171,11 @@ Changes inside `webdron/` are allowed **only** for Foxy support.
   `@webdron/core` before any user code is compiled. webdron rewrites
   double-quoted strings into mini-notation, so without this declaration
   `p1.play("x.o-x.o-")` reaches Foxy as a `Pattern`, not a string.
-- Tempo: read `globalThis.cps` (live getter) and map `cps -> bpm` with
-  `beatsPerCycle = 4`; follow continuously. `Clock` stays beat-continuous.
+- Tempo: the plugin passes webdron's `onClockTick` as the scheduler tick source
+  and follows `onTempoChange`; reading `globalThis.cps` (live getter) and
+  mapping `cps -> bpm` with `beatsPerCycle = 4` remains only as a fallback.
+  Both the tick subscription and the tempo listener/timer are released on
+  dispose. `Clock` stays beat-continuous.
 - A zero-webdron-change fallback may be documented (external userscript that
   imports an adapter served by Vite), but the plugin is the supported path.
 
@@ -176,6 +194,14 @@ Changes inside `webdron/` are allowed **only** for Foxy support.
 9. `session.voice(name)` is stable, shares `session.player(name)`, and its short
    `play("x.o-", options)` form emits `synth: "play"` without duplicating the
    player. Explicit `play("play", ...)` and `play("saw", notes, ...)` still work.
+10. An injected tick source drives the scheduler; `stop()`/`dispose()` calls its
+    unsubscribe.
+11. A step late by less than its own length plays; a step later than its own
+    length is dropped; a long gap keeps phase.
+12. A sticky per-player quantise policy survives re-evaluations; a per-call
+    policy wins once, and an invalid policy throws.
+13. A superdough deadline in the past is clamped to now, and the sink's default
+    origin is the clock's origin.
 
 ## Decisions confirmed for v0.4
 
