@@ -147,6 +147,28 @@ async function run() {
     assert(reeval.before === 1 && reeval.after === 1, "re-evaluation duplicated the player");
     assert(reeval.sameFacade, "foxy(name) is not memoized");
 
+    // The examples menu is the human test path: click a chip, press Ctrl+Enter.
+    const foxyChips = await evaluate(
+        `[...document.querySelectorAll(".chip")]
+            .map((chip) => chip.textContent.trim())
+            .filter((name) => name.startsWith("foxy"))`,
+    );
+    assert(
+        foxyChips.length >= 3,
+        `expected Foxy example chips, found ${JSON.stringify(foxyChips)}`,
+    );
+
+    // A pitched voice exercises the synth path (not just sample play strings).
+    await evaluate(
+        `foxy("bass").play("saw", [0, 0, 7, 5], {dur: 1/2, oct: 2, amp: 0.2, scale: "minor"})`,
+    );
+    await sleep(800);
+    const voices = await evaluate("foxy.status().players.map((player) => [player.name, player.playing])");
+    assert(
+        voices.some(([name, playing]) => name === "bass" && playing),
+        `pitched voice did not start: ${JSON.stringify(voices)}`,
+    );
+
     let tempo = null;
     const hasSetcps = await evaluate('typeof setcps === "function"');
     assert(hasSetcps, "webdron does not expose setcps(); cannot verify tempo sync");
@@ -163,6 +185,8 @@ async function run() {
                 url: URL_TO_TEST,
                 players: status.players.length,
                 reeval,
+                examples: foxyChips,
+                voices,
                 bpm: tempo ?? status.bpm,
                 exceptions: exceptions.length,
             },

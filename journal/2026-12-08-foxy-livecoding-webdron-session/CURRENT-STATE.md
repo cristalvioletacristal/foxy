@@ -20,14 +20,21 @@ webdron through a real Nuxt plugin.
 - The webdron plugin uses `@foxy` (Vite alias) instead of hardcoded `/@fs`
   paths, installs memoized `foxy(name)` facades plus `p1..p9`/`p`, waits for a
   running AudioContext, and follows live `cps`.
+- Review hardening: `stop()` cancels staged edits, `only()` silences foreign
+  scheduler players, quarantine preserves the definition, past tempo beats throw,
+  sink latency follows the clock, and the smoke test requires `setcps`.
+- webdron ships auto-discovered `foxy drums`, `foxy live set`, `foxy synth` and
+  `foxy controls` examples, so the live path is testable from the editor chips.
 
 ## Verification
 
-- `npm test` -> **131 pass, 0 fail**.
+- `npm test` -> **137 pass, 0 fail**.
 - `npm run test:webdron` (dev server on `localhost:3000`) -> **PASS**:
   - `window.foxy` installed
   - one player after re-evaluation
   - `foxy(name)` memoized
+  - four Foxy example chips discovered
+  - a pitched `saw` voice starts
   - `setcps(1)` -> 240 bpm
   - zero page exceptions
 - Manual browser use is still worth repeating (audible playback, alongside
@@ -35,32 +42,30 @@ webdron through a real Nuxt plugin.
 
 ## Git state
 
-### Foxy (`main`, uncommitted)
+### Foxy (`main`)
 
-Modified:
-- `README.md`, `TODO.md`, `package.json`
-- `docs/SPEC.md`, `docs/FOXDOT-PARITY.md`, `docs/WEBDRON-INTEGRATION.md`
-- `src/clock.js`, `src/player.js`, `src/session.js` (new)
-- `src/runtime.js`, `src/sinks/webdron.js`, `src/sinks/superdough.js`
-- `src/index.js`
-- `test/clock.test.js`, `test/superdough-sink.test.js`,
-  `test/livecoding.test.js` (new)
-- `journal/.../TECHNICAL-NOTES.md`, `journal/.../CURRENT-STATE.md`
-- `webdron` submodule pointer (pre-existing local commit + new changes)
+Committed v0.2 work:
+- `6199b35` feat(clock): make tempo changes beat-continuous
+- `6a88a82` feat(session): add a live session with stable player identity
+- `129ed4e` feat(sinks): rebuild adapters on the session and use tempo-aware timing
+- `4169699` test: cover the live-coding contract and webdron smoke path
+- `7b68e20` chore(webdron): point submodule at the Foxy live session plugin
+- `1148464` docs: specify the v0.2 live session and webdron integration
+- `cd42209` chore(release): 0.2.0
+- `117557b` docs(journal): record the v0.2 live-coding session state
+- `b13f020` fix: harden live-session edge cases
 
-New docs/tools:
-- `docs/LIVECODING.md`
-- `docs/adr/0001-live-session.md`, `docs/adr/0002-clock-tempo-continuity.md`
-- `tools/webdron-smoke.mjs`
+New in the current (uncommitted) editor-testability phase:
+- `docs/WEBDRON-INTEGRATION.md`, `TODO.md`, this journal
+- `tools/webdron-smoke.mjs` (example-chip and pitched-voice checks)
 
-### Webdron (submodule, uncommitted on top of `d2f14ad`)
+### Webdron (submodule)
 
-Modified:
-- `packages/website/plugins/foxy.client.js`
-- `packages/website/nuxt.config.ts`
+- `34c30ec` feat: run one Foxy live session in the editor
+- uncommitted: `packages/website/examples/foxy-*.txt` (drums, live set, synth,
+  controls)
 
-`webdron` is still ahead of `origin/master` by local commit `d2f14ad`. Nothing
-has been pushed.
+`webdron` is ahead of `origin/master`; nothing has been pushed.
 
 ## How to use right now (webdron livecoding)
 

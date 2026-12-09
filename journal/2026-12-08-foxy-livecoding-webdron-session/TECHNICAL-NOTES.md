@@ -71,10 +71,11 @@ foxy.status()
 
 ## Verification
 
-- `npm test` in Foxy: 131 passing (includes `test/livecoding.test.js`).
+- `npm test` in Foxy: 137 passing (includes `test/livecoding.test.js`).
 - `npm run test:webdron` (with webdron dev server running): headless Chromium
   smoke test. Confirms `window.foxy`, one player after re-evaluation, memoized
-  facade, live `setcps(1)` -> 240 bpm, and zero page exceptions.
+  facade, the four Foxy example chips, a pitched `saw` voice, live
+  `setcps(1)` -> 240 bpm, and zero page exceptions.
 
 ## Known limitations / risks
 
@@ -82,12 +83,12 @@ foxy.status()
    (`cps` -> bpm), but pattern phase is not aligned. This is the main remaining
    musical-integration gap.
 2. **Pitched synth semantics**: FoxDot synth names are passed through as
-   superdough `s`; only names the backend knows will sound. Needs an explicit
-   mapping strategy.
+   superdough `s`; only names the backend knows will sound. Waveforms
+   (`sine/triangle/square/sawtooth` + aliases) and `supersaw` are covered by the
+   examples; other soundtrack names need a mapping strategy.
 3. **No packaged build/types**: source ESM + subpath exports only.
-4. **Submodule pointer**: Foxy points at a local webdron commit. The webdron
-   changes are not pushed; decide whether to commit/push them and update the
-   Foxy submodule pointer.
+4. **Webdron examples are unversioned UI content**: they depend on the plugin's
+   `foxy()` API staying stable, so a rename has to update both.
 
 ## Useful commands (local)
 

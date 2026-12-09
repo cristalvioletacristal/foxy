@@ -15,6 +15,11 @@
       session instead of keeping duplicate registries.
 - [x] Live-coding tests (identity, re-evaluation, quantization, tempo
       continuity, error isolation, lifecycle).
+- [x] Review hardening: stop cancels staged edits, `only()` silences foreign
+      scheduler players, quarantine keeps the definition, past tempo beats throw,
+      sink latency follows the clock, smoke test requires `setcps`.
+- [x] In-editor test path: `foxy drums`, `foxy live set`, `foxy synth` and
+      `foxy controls` examples auto-discovered by webdron (Settings → examples).
 
 ## Next (integration)
 

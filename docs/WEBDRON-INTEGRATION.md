@@ -35,6 +35,24 @@ proxy falls through to real globals.
   sound. They can run alongside webdron's own `sd()` because they share the
   same `AudioContext` and superdough backend.
 
+## Try it in the editor (2 minutes)
+
+1. Start webdron: `cd webdron && pnpm dev`, open `http://localhost:3000/`.
+2. Click the play/transport button once so the `AudioContext` is running.
+3. Open **Settings → examples** and click **foxy drums** (or **foxy live set**).
+4. Press `Ctrl+Shift+Enter` to evaluate the whole document, or put the cursor in
+   one blank-line-separated block and press `Ctrl+Enter`. Only that voice is
+   evaluated.
+5. Change the kick block and evaluate it again:
+   `foxy("bd").play("x---x-------x---", {dur: 1/4})`. The set keeps running; the
+   player is updated in place, not duplicated.
+6. **foxy controls** has `foxy.status()`, `foxy.setBpm(150)`, `foxy.only("bd")`,
+   `p1.play(...)` and `foxy.hush()` blocks to try while playing.
+
+The headless equivalent is `npm run test:webdron` (requires the dev server and
+Chromium); it checks the chips are present, a pitched voice starts, re-evaluation
+does not duplicate, `setcps(1)` reaches 240 bpm, and no page exception fires.
+
 ## Usage (inside webdron)
 
 Open webdron, start audio, then evaluate blocks in the editor:
@@ -86,6 +104,7 @@ foxy("lead").play("saw", [0, 3, 7], {dur: 1/4})     // explicit synth + value
 | --- | --- |
 | `webdron/packages/website/plugins/foxy.client.js` | Creates one `FoxySession`, installs `foxy`/`p1..p9`, follows cps. |
 | `webdron/packages/website/nuxt.config.ts` | Vite alias `@foxy` → Foxy `src` and `server.fs.allow` for the enclosing repo. |
+| `webdron/packages/website/examples/foxy-*.txt` | Auto-discovered editor examples: drums, live set, synth, controls. |
 | `src/session.js` | `FoxySession`: registry, quantization, lifecycle, errors. |
 | `src/sinks/superdough.js` | Event → superdough mapping and timing. |
 
