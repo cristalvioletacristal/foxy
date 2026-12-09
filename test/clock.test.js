@@ -63,7 +63,7 @@ describe("Clock", () => {
     });
 
     it("changes tempo through the setter", () => {
-        const clock = new Clock({bpm: 120});
+        const clock = new Clock({bpm: 120, time: () => 0});
         clock.bpm = 60;
         assert.equal(clock.beatsToSeconds(1), 1);
         assert.throws(() => {

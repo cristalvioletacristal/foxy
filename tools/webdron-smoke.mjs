@@ -142,42 +142,44 @@ async function run() {
         return Boolean(button);
     })()`);
 
-    await evaluate(`foxy("bd").play("x---", {dur: 1})`);
+    await evaluate(`p1.play("x.o-", {dur: 1})`);
 
     // New players start at the next bar and the session only initialises once
-    // audio is running, so poll for readiness rather than guessing a wait.
+    // audio is running, so poll for readiness and for the first scheduled
+    // event rather than guessing a wait.
     let status = {ready: false};
     for (let attempt = 0; attempt < 40; attempt += 1) {
         status = await evaluate("foxy.status()");
-        if (status?.running) break;
+        if (status?.running && status.players[0]?.eventsPlayed > 0) break;
         await sleep(250);
     }
-    await sleep(1500);
-    status = await evaluate("foxy.status()");
 
     assert(status.running, "session is not running");
     assert(status.ready === true, "status() does not report ready after init");
     assert(status.players.length === 1, `expected 1 player, got ${status.players.length}`);
-    assert(status.players[0].name === "bd", "unexpected player name");
+    assert(status.players[0].name === "p1", "unexpected player name");
     assert(status.players[0].playing, "player did not start");
 
     const audio = await evaluate("foxy.audioStatus()");
     assert(audio, "foxy.audioStatus() is empty; the plugin did not bind an AudioContext");
     assert(audio.state === "running", `AudioContext is ${audio.state}, not running`);
+    assert(
+        Number.isInteger(audio.orbit) && audio.orbit >= 0,
+        `Foxy did not route a superdough orbit (got ${audio.orbit})`,
+    );
 
-    // Headless Chromium reports a running context whose clock stalls at ~0.04s
-    // when there is no audio device, so event emission is not a reliable
-    // assertion here. When the clock does advance, verify it; otherwise say so
-    // and leave the audible check to a human.
+    // Headless Chromium may report a running context whose clock never
+    // advances when no audio device exists. When it does advance, the player
+    // must have emitted events; otherwise the audible check is left to a human.
     const schedulingVerified = status.players[0].eventsPlayed > 0;
 
     const reeval = await evaluate(`(() => {
         const before = foxy.session().players.size;
-        foxy("bd").play("o---", {dur: 1});
+        p1.play("o.o.", {dur: 1});
         return {
             before,
             after: foxy.session().players.size,
-            sameFacade: foxy("bd") === foxy("bd"),
+            sameFacade: foxy("p1") === foxy("p1"),
         };
     })()`);
     assert(reeval.before === 1 && reeval.after === 1, "re-evaluation duplicated the player");
@@ -196,13 +198,13 @@ async function run() {
 
     // A pitched voice exercises the synth path (not just sample play strings).
     await evaluate(
-        `foxy("bass").play("saw", [0, 0, 7, 5], {dur: 1/2, oct: 2, amp: 0.2, scale: "minor"})`,
+        `p2.play("saw", [0, 0, 7, 5], {dur: 1/2, oct: 2, amp: 0.2, scale: "minor"})`,
     );
     await sleep(2500);
     const voices = await evaluate(
         "foxy.status().players.map((player) => [player.name, player.playing, player.eventsPlayed])",
     );
-    const bass = voices.find(([name]) => name === "bass");
+    const bass = voices.find(([name]) => name === "p2");
     assert(bass && bass[1], `pitched voice did not start: ${JSON.stringify(voices)}`);
 
     let tempo = null;
