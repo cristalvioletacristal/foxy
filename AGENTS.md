@@ -5,7 +5,7 @@ Foxy is a pure-ESM JavaScript FoxDot-style live-coding library. Keep changes sma
 ## Run tests
 
 - `npm test` — run all tests (`node --test test/`). Requires Node >= 20.
-- `npm run test:webdron` — webdron smoke test. Requires the webdron dev server running at `http://localhost:3000/` (`cd webdron && pnpm dev`) and Chromium (`CHROME`/`CDP_PORT`/`WEBDRON_URL` env vars optional).
+- `npm run test:webdron` — webdron smoke test. Requires the webdron dev server running at `http://localhost:3000/` (`tools/setup-webdron.sh`, then `cd webdron && pnpm dev`) and Chromium (`CHROME`/`CDP_PORT`/`WEBDRON_URL` env vars optional).
 - Headless webdron smoke may report `schedulingVerified: false` because headless Chromium can freeze `AudioContext.currentTime` with no audio device. Treat that as wiring-only; do a manual audible check in a real browser before claiming sound works.
 
 ## Invariants (do not break)
@@ -22,9 +22,9 @@ Foxy is a pure-ESM JavaScript FoxDot-style live-coding library. Keep changes sma
 ## Boundaries
 
 - Do not touch `FoxDot/` or `sc3-plugins/`.
-- `webdron/` changes are only for Foxy support. This repo may contain a nested webdron checkout/submodule with local commits; do not push or rewrite it unless asked.
+- `webdron/` is not part of this repository. It is a local checkout built by `tools/setup-webdron.sh` from `patches/webdron/` (a patch series over a pinned upstream commit); it is gitignored. Never commit it, and change webdron itself through the patch series, not by editing the checkout.
 - Two webdron host seams break Foxy if ignored:
-  - webdron replaces superdough's destination connection. Calling superdough directly is silent unless you reserve `nextOrbitNumber()` and call `connectOrbitToMaster(n)`.
+  - webdron replaces superdough's destination connection. Calling superdough directly is silent unless you reserve an orbit with `nextOrbitNumber()` and connect it: `sdcontroller.getOrbit(n).output.connect(masterOutput)`.
   - webdron's compiler lowers every double-quoted string to mini-notation. Host globals that take literal strings (`p1.play("x.o-x.o-")`) must be registered with `registerPlainStringCall()` before user code compiles.
 - Do not add runtime dependencies. Core is pure ESM.
 - Do not add `eval`/REPL to Foxy core; hosts evaluate code and call the session API.
@@ -40,6 +40,8 @@ Foxy is a pure-ESM JavaScript FoxDot-style live-coding library. Keep changes sma
 - `src/runtime.js`, `src/sinks/webdron.js` — thin adapters over session.
 - `test/livecoding.test.js` — live-coding contract gate.
 - `tools/webdron-smoke.mjs` — headless webdron wiring smoke.
+- `patches/webdron/` — the webdron patch series (source of truth for the webdron side).
+- `tools/setup-webdron.sh` — builds the webdron checkout from that series.
 
 ## Commits
 

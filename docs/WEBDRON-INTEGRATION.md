@@ -43,13 +43,31 @@ would create a second, silent context whose clock is not webdron's transport.
 webdron also replaces superdough's direct destination connection: every
 producer has to reach `masterOutput` (master gain → limiter → speakers). Its
 own `sd()` patterns do this through an orbit; Foxy calls superdough directly, so
-the plugin reserves an orbit with `core.nextOrbitNumber()`, wires it with
-`core.connectOrbitToMaster(orbit)`, and passes that number to the sink. Without
+the plugin reserves an orbit with `core.nextOrbitNumber()` and wires it with
+`core.sdcontroller.getOrbit(orbit).output.connect(core.masterOutput)`. Without
 this last metre, Foxy schedules correctly but is silent.
+
+## How webdron is patched into this repository
+
+webdron is not vendored here and this repository does not carry a modified
+copy of it. The changes webdron needs in order to host Foxy live in
+[`patches/webdron/`](../patches/webdron/README.md) as a patch series over a
+pinned upstream commit, and `tools/setup-webdron.sh` builds the checkout:
+
+```bash
+tools/setup-webdron.sh
+cd webdron && pnpm install && pnpm build:core && pnpm dev
+```
+
+Two of the four patches touch webdron's core and are written to be
+upstreamable on their own: a host may allocate a superdough orbit, and a
+host may declare calls that take plain strings. The other two add the Foxy
+editor integration itself.
 
 ## Try it in the editor (2 minutes)
 
-1. Start webdron: `cd webdron && pnpm dev`, open `http://localhost:3000/`.
+1. Start webdron: `tools/setup-webdron.sh`, then `cd webdron && pnpm dev`,
+   open `http://localhost:3000/`.
 2. Click once in the page or press a key, then click the play/transport button.
    Browsers keep audio suspended until a real user gesture.
 3. Open **Settings → examples** and click **foxy drums** (or **foxy live set**).
@@ -177,11 +195,14 @@ this checkout, single quotes work with no core change at all
 
 | File | Purpose |
 | --- | --- |
-| `webdron/packages/core/audio.mjs` | Shared orbit allocator + `connectOrbitToMaster()` used by Foxy. |
-| `webdron/packages/core/compile.mjs` | `registerPlainStringCall()` seam so host globals receive literal strings. |
-| `webdron/packages/website/plugins/foxy.client.js` | Creates one `FoxySession`, installs `foxy`/`p1..p9`, registers their plain-string calls, routes its orbit, follows cps. |
-| `webdron/packages/website/nuxt.config.ts` | Vite alias `@foxy` → Foxy `src` and `server.fs.allow` for the enclosing repo. |
-| `webdron/packages/website/examples/foxy-*.txt` | Auto-discovered editor examples: drums, live set, synth, controls. |
+| `patches/webdron/0001-*.patch` | webdron core: export the orbit counter so a host can allocate one. |
+| `patches/webdron/0002-*.patch` | webdron core: `registerPlainStringCall()` so a host can declare calls that take literal strings. |
+| `patches/webdron/0003-*.patch` | webdron website: the Foxy Nuxt plugin and the `@foxy` alias / `server.fs.allow`. |
+| `patches/webdron/0004-*.patch` | webdron website: the four `foxy-*` editor examples. |
+| `packages/core/compile.mjs` | `registerPlainStringCall()` seam so host globals receive literal strings. |
+| `packages/website/plugins/foxy.client.js` | Creates one `FoxySession`, installs `foxy`/`p1..p9`, registers their plain-string calls, routes its orbit, follows cps. |
+| `packages/website/nuxt.config.ts` | Vite alias `@foxy` → Foxy `src` and `server.fs.allow` for the enclosing repo. |
+| `packages/website/examples/foxy-*.txt` | Auto-discovered editor examples: drums, live set, synth, controls. |
 | `src/session.js` | `FoxySession`: registry, quantization, lifecycle, errors. |
 | `src/sinks/superdough.js` | Event → superdough mapping and timing. |
 
@@ -234,7 +255,7 @@ only.
 The core still does not import webdron:
 
 ```js
-import {Clock, createSession, createSuperdoughSink} from "foxy";
+import {Clock, createSession, createSuperdoughSink} from "foxy-live";
 
 const clock = new Clock({bpm: 120});
 const session = createSession({
@@ -249,5 +270,5 @@ const session = createSession({
   tempo is synced only.
 - Pitched Foxy synth names are passed through as `s`; they only sound if the
   backend has that synth/sample name registered.
-- No packaged ESM build/types/release metadata yet.
+- No packaged ESM build or type definitions yet.
 - Flok adapter is TODO (standalone Foxy should be embeddable there).

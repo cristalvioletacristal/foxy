@@ -1,0 +1,92 @@
+From 0f1325faa18b84acc4d3d15743b09c0010ff754d Mon Sep 17 00:00:00 2001
+From: violeta <violetapadilha@proton.me>
+Date: Wed, 9 Dec 2026 02:58:33 -0300
+Subject: [PATCH 4/4] feat(website): add Foxy editor examples
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Four auto-discovered examples — drums, live set, synth and controls — so the
+integration can be tried from the editor without typing a set first.
+---
+ packages/website/examples/foxy-controls.txt | 13 +++++++++++++
+ packages/website/examples/foxy-drums.txt    | 13 +++++++++++++
+ packages/website/examples/foxy-live-set.txt | 12 ++++++++++++
+ packages/website/examples/foxy-synth.txt    |  9 +++++++++
+ 4 files changed, 47 insertions(+)
+ create mode 100644 packages/website/examples/foxy-controls.txt
+ create mode 100644 packages/website/examples/foxy-drums.txt
+ create mode 100644 packages/website/examples/foxy-live-set.txt
+ create mode 100644 packages/website/examples/foxy-synth.txt
+
+diff --git a/packages/website/examples/foxy-controls.txt b/packages/website/examples/foxy-controls.txt
+new file mode 100644
+index 0000000..5834895
+--- /dev/null
++++ b/packages/website/examples/foxy-controls.txt
+@@ -0,0 +1,13 @@
++// Foxy controls. Evaluate one block at a time while a set is playing.
++
++foxy.status()
++
++foxy.setBpm(150)
++
++foxy.only("p1")
++
++p1.play("x...x...x...x...", {dur: 1/8, amp: 0.9})
++
++p2.play("..o...o...o...o.", {dur: 1/8, amp: 0.8})
++
++foxy.hush()
+diff --git a/packages/website/examples/foxy-drums.txt b/packages/website/examples/foxy-drums.txt
+new file mode 100644
+index 0000000..fd4abad
+--- /dev/null
++++ b/packages/website/examples/foxy-drums.txt
+@@ -0,0 +1,13 @@
++// Foxy drums. Start webdron audio first (play/transport button).
++// Each character in a play string picks a sample:
++//   x = kick   o = snare   - = closed hat   = = open hat   . = silence
++// Re-evaluate a block to change that voice in place: no restart, no duplicate.
++
++p1.play("x...x...x...x...", {dur: 1/8, amp: 0.9})
++
++p2.play("..o...o...o...o.", {dur: 1/8, amp: 0.8})
++
++p3.play("-.-.-.-.-.-.-.-.", {dur: 1/16, amp: 0.35})
++
++// One player can also play all three rows at once:
++// p4.play("x.o-x.o-", {dur: 1/4})
+diff --git a/packages/website/examples/foxy-live-set.txt b/packages/website/examples/foxy-live-set.txt
+new file mode 100644
+index 0000000..1e8b0f8
+--- /dev/null
++++ b/packages/website/examples/foxy-live-set.txt
+@@ -0,0 +1,12 @@
++// Foxy live set. Ctrl+Shift+Enter evaluates the whole document.
++// Leave a blank line between blocks and use Ctrl+Enter to re-evaluate one voice.
++
++// Drums: one player, each character chooses a sample.
++// x = kick, o = snare, - = closed hat, . = silence.
++p1.play("x.o-x.o-", {dur: 1/4})
++
++p2.play("saw", [0, 0, 3, 5, 3, 0, 5, 3], {dur: 1/2, oct: 2, amp: 0.7})
++
++p3.play("triangle", [0, 4, 2, 5], {dur: 1, oct: 4, amp: 0.35, sus: 2, scale: "minor"})
++
++p4.play("square", [7, 5, 3, 2], {dur: 1/4, oct: 5, amp: 0.25, scale: "minor"})
+diff --git a/packages/website/examples/foxy-synth.txt b/packages/website/examples/foxy-synth.txt
+new file mode 100644
+index 0000000..d63e4f2
+--- /dev/null
++++ b/packages/website/examples/foxy-synth.txt
+@@ -0,0 +1,9 @@
++// Pitched Foxy voices through superdough.
++// Waveforms: sine, triangle, square, sawtooth (aliases sin/tri/sqr/saw),
++// plus supersaw. Scale defaults to major; pass scale: "minor" etc. to change it.
++
++p1.play("saw", [0, 0, 7, 5], {dur: 1/2, oct: 2, amp: 0.7, scale: "minor"})
++
++p2.play("triangle", [0, 2, 4, 7, 4, 2], {dur: 1/4, oct: 4, amp: 0.4, scale: "minor"})
++
++p3.play("square", [7, 5, 3, 2], {dur: 1/4, oct: 5, amp: 0.25, scale: "minor"})

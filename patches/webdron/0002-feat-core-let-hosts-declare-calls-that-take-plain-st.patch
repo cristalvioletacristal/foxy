@@ -1,0 +1,127 @@
+From e5e1028eb18338971e72a2f7b7150b382355cf64 Mon Sep 17 00:00:00 2001
+From: violeta <violetapadilha@proton.me>
+Date: Wed, 9 Dec 2026 02:58:23 -0300
+Subject: [PATCH 2/4] feat(core): let hosts declare calls that take plain
+ strings
+
+Every double-quoted string in a block is lowered to mini-notation before the
+code runs. That is right for `sd("bd*4")` and wrong for a host global whose
+arguments are literal text: the host receives a Pattern instead of the string
+it was given, and string options such as `scale: "minor"` are lowered too.
+
+A host cannot opt out today: FOREIGN_PLAIN is private and only matches bare
+identifiers, and the `rawStrings` hint only applies to declared functions,
+generators and chain methods on signals.
+
+Add registerPlainStringCall(object, method = "play") so a host can declare
+its globals, and match the call through a wrapper such as `foxy("drums").play(...)`.
+---
+ packages/core/compile.mjs            | 42 ++++++++++++++++++++++------
+ packages/core/index.mjs              |  1 +
+ packages/core/tests/compile.test.mjs | 14 +++++++++-
+ 3 files changed, 47 insertions(+), 10 deletions(-)
+
+diff --git a/packages/core/compile.mjs b/packages/core/compile.mjs
+index abe547a..3a53140 100644
+--- a/packages/core/compile.mjs
++++ b/packages/core/compile.mjs
+@@ -214,22 +214,46 @@ function lowerSpecialArguments(ast) {
+ // strudel's own functions that take a plain string.
+ const FOREIGN_PLAIN = new Set(["samples", "soundAlias", "registerSound"]);
+ 
++// Hosts can declare that a global of theirs, and a method on it, take plain
++// strings. A host global is not a signal call, so without this every string
++// it receives would be lowered to mini-notation first.
++const hostPlainStringCalls = new Set();
++
++// Declare `<object>(...)` and `<object>.<method>(...)` as taking plain
++// strings. `object` is the identifier that starts the call, even through a
++// wrapper such as `foxy("drums").play(...)`, so both the name and the string
++// arrive as written.
++export function registerPlainStringCall(object, method = "play") {
++    hostPlainStringCalls.add(object);
++    hostPlainStringCalls.add(`${object}.${method}`);
++}
++
++function hostCallName(node) {
++    const {callee} = node;
++    if (callee?.type !== "MemberExpression" || callee.computed) return null;
++    let root = callee.object;
++    while (root && (root.type === "CallExpression" || root.type === "MemberExpression")) {
++        root = root.type === "CallExpression" ? root.callee : root.object;
++    }
++    return root?.type === "Identifier" ? `${root.name}.${callee.property?.name}` : null;
++}
++
+ // Does this call take its strings as they are? A function or generator
+-// declared with `rawStrings`, or a chain method declared so — on a signal:
+-// a pattern may have a method of the same name that wants mini-notation.
++// declared with `rawStrings`, a host call registered as plain, or a chain
++// method declared so — on a signal: a pattern may have a method of the same
++// name that wants mini-notation.
+ function takesPlainStrings(node, isSignal) {
+     const {callee} = node;
+     if (callee.type === "Identifier") {
+         return (
+-            FOREIGN_PLAIN.has(callee.name) || !!(functions.get(callee.name) ?? generators.get(callee.name))?.rawStrings
++            FOREIGN_PLAIN.has(callee.name) ||
++            hostPlainStringCalls.has(callee.name) ||
++            !!(functions.get(callee.name) ?? generators.get(callee.name))?.rawStrings
+         );
+     }
+-    return (
+-        callee.type === "MemberExpression" &&
+-        !callee.computed &&
+-        !!methods.get(callee.property.name)?.rawStrings &&
+-        isSignalCall(node, isSignal)
+-    );
++    if (callee.type !== "MemberExpression") return false;
++    if (hostPlainStringCalls.has(hostCallName(node))) return true;
++    return !callee.computed && !!methods.get(callee.property.name)?.rawStrings && isSignalCall(node, isSignal);
+ }
+ 
+ // Every double-quoted string is mini-notation, except where a plain string
+diff --git a/packages/core/index.mjs b/packages/core/index.mjs
+index 719907f..35c571b 100644
+--- a/packages/core/index.mjs
++++ b/packages/core/index.mjs
+@@ -4,6 +4,7 @@ export * from "./engine.mjs";
+ export * from "./graph.mjs";
+ export {setHost, setEditor} from "./host.mjs";
+ export {nextOrbitNumber} from "./kinds.mjs";
++export {registerPlainStringCall} from "./compile.mjs";
+ export * from "./editor.mjs";
+ export * from "./ops/index.mjs";
+ export * from "./control.mjs";
+diff --git a/packages/core/tests/compile.test.mjs b/packages/core/tests/compile.test.mjs
+index 66d0f16..4bb4ff9 100644
+--- a/packages/core/tests/compile.test.mjs
++++ b/packages/core/tests/compile.test.mjs
+@@ -4,7 +4,7 @@
+ 
+ import {describe, it} from "node:test";
+ import assert from "node:assert/strict";
+-import {compile} from "../compile.mjs";
++import {compile, registerPlainStringCall} from "../compile.mjs";
+ import {fn, generator, method} from "../define.mjs";
+ 
+ for (const name of ["sine", "saw", "sd", "mix", "sig", "plaits"]) generator(name, null, () => {});
+@@ -154,6 +154,18 @@ describe("strings", () => {
+         assert.equal(code('print("level", sd("bd"))', {offset: 0}), 'print("level", sd(p(mnot(18, "bd"))))');
+     });
+ 
++    it("a host call registered as plain keeps its strings", () => {
++        registerPlainStringCall("p1");
++        registerPlainStringCall("foxy");
++        const drums = code('p1.play("x.o-x.o-", {dur: 1/8, scale: "minor"})');
++        assert.ok(drums.includes('"x.o-x.o-"'), drums);
++        assert.ok(drums.includes('"minor"'), drums);
++        assert.ok(!drums.includes("mnot"), drums);
++        const named = code('foxy("drums").play("x.o", {dur: 1/4})');
++        assert.ok(named.includes('"drums"') && named.includes('"x.o"'), named);
++        assert.ok(!named.includes("mnot"), named);
++    });
++
+     it("a property name or a subscript is a plain string", () => {
+         assert.match(code('x = {"a b": 1}'), /"a b": 1/);
+         assert.equal(code('x = table["a b"]'), 'x = table["a b"]');

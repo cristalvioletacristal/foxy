@@ -1,0 +1,333 @@
+From 544160064f3bd7c56d3e1d83c84b808ad4c5e2a2 Mon Sep 17 00:00:00 2001
+From: violeta <violetapadilha@proton.me>
+Date: Wed, 9 Dec 2026 02:58:33 -0300
+Subject: [PATCH 3/4] feat(website): run Foxy live coding in the editor
+
+Install one Foxy session as an editor global: `foxy(name)`, `p1..p9` and
+`p(name)`. Foxy owns the pattern, clock and session semantics; superdough
+stays the audio backend, sharing webdron's AudioContext and tempo.
+
+Two seams decide whether this works at all:
+- webdron replaces superdough's destination connection, so the plugin takes
+  an orbit from the shared sequence and wires it into masterOutput.
+- webdron's compiler lowers double-quoted strings to mini-notation, so the
+  plugin registers its globals as plain-string calls and play strings arrive
+  as written.
+
+The `@foxy` alias points at the Foxy source next to this checkout; FOXY_SRC
+overrides it.
+---
+ packages/website/nuxt.config.ts         |  18 ++
+ packages/website/plugins/foxy.client.js | 267 ++++++++++++++++++++++++
+ 2 files changed, 285 insertions(+)
+ create mode 100644 packages/website/plugins/foxy.client.js
+
+diff --git a/packages/website/nuxt.config.ts b/packages/website/nuxt.config.ts
+index 2498ed8..e7e6a3b 100644
+--- a/packages/website/nuxt.config.ts
++++ b/packages/website/nuxt.config.ts
+@@ -5,6 +5,11 @@ import { fileURLToPath } from "url";
+ // nuxt.config.ts is always in packages/website/ — resolve project-root dirs from here
+ const websiteDir = dirname(fileURLToPath(import.meta.url));
+ 
++// This webdron checkout lives inside the Foxy repo; expose Foxy's source to the
++// webdron dev/build pipeline. Set FOXY_SRC to point at another checkout. Remove
++// the alias/fs.allow entries to drop Foxy support.
++const foxySrc = process.env.FOXY_SRC || resolve(websiteDir, "../../../src");
++
+ const baseURL = process.env.NUXT_APP_BASE_URL || "/";
+ 
+ export default defineNuxtConfig({
+@@ -107,6 +112,19 @@ export default defineNuxtConfig({
+     },
+   },
+   vite: {
++    // Foxy source lives one repo up (this webdron checkout is nested in Foxy).
++    resolve: {
++      alias: {
++        "@foxy": foxySrc,
++      },
++    },
++    server: {
++      fs: {
++        // Allow the webdron root, the enclosing Foxy repo, and any explicit
++        // FOXY_SRC override.
++        allow: [resolve(websiteDir, "../.."), resolve(websiteDir, "../../.."), foxySrc],
++      },
++    },
+     plugins: [tailwindcss()],
+     define: {
+       global: "globalThis",
+diff --git a/packages/website/plugins/foxy.client.js b/packages/website/plugins/foxy.client.js
+new file mode 100644
+index 0000000..05c26df
+--- /dev/null
++++ b/packages/website/plugins/foxy.client.js
+@@ -0,0 +1,267 @@
++/**
++ * Foxy livecoding bridge for webdron.
++ *
++ * Use from the webdron editor (Ctrl+Enter):
++ *
++ *   p1.play("x.o-x.o-", { dur: 1/4 })   // each character picks a sample
++ *   p2.play("saw", [0, 3, 5, 7], { dur: 1/4, oct: 4 })
++ *   foxy("drums").play("x.o.", { dur: 1/4 }) // named voices also work
++ *   foxy.stop("drums")
++ *   foxy.hush()
++ *   foxy.status()
++ *
++ * The player name is only a voice label; it does not select a sample. In a
++ * play string `x` is the kick, `o` the snare, `-` a closed hat and `.` is a
++ * rest (FoxDot writes rests as spaces; Foxy accepts either).
++ *
++ * Foxy owns the pattern/clock/session semantics; superdough is webdron's audio
++ * backend (the same one `sd()` uses). They share one AudioContext and tempo.
++ *
++ * `foxy` is installed synchronously so webdron's evaluator accepts the name:
++ * `session.mjs` treats `name in globalThis` as known and `with (scope)` falls
++ * through to real globals.
++ */
++import {registerPlainStringCall} from "@webdron/core";
++
++// webdron's compiler rewrites double-quoted strings into mini-notation before
++// user code runs. Foxy's editor globals need the literal play string, so
++// declare their `play` methods as plain-string calls up front.
++for (const name of ["p1", "p2", "p3", "p4", "p5", "p6", "p7", "p8", "p9", "p", "foxy"]) {
++    registerPlainStringCall(name);
++}
++
++export default defineNuxtPlugin(() => {
++    if (typeof window === "undefined") return;
++    const g = window;
++    if (g.__foxyInstalled) return;
++    g.__foxyInstalled = true;
++
++    let session = null;
++    let sessionPromise = null;
++    let audioContext = null;
++    let orbit = null;
++
++    function waitForAudio(context) {
++        return new Promise((resolve, reject) => {
++            const started = Date.now();
++            const check = () => {
++                // Existence is not enough: a context created before the user
++                // gesture is suspended at currentTime 0. Starting the clock
++                // there schedules every event in the past. Wait until audio is
++                // actually running (or has advanced at least once).
++                const ready =
++                    context &&
++                    (typeof context.state !== "string" || context.state === "running" || context.currentTime > 0);
++                if (ready) {
++                    resolve(context);
++                    return;
++                }
++                if (Date.now() - started > 15_000) {
++                    reject(new Error("[foxy] audio is not ready — click/start webdron audio first"));
++                    return;
++                }
++                setTimeout(check, 100);
++            };
++            check();
++        });
++    }
++
++    function readCps() {
++        const live = g.cps;
++        return typeof live === "number" && Number.isFinite(live) && live > 0 ? live : 0.5;
++    }
++
++    function ensureSession() {
++        if (session) return Promise.resolve(session);
++        if (sessionPromise) return sessionPromise;
++
++        sessionPromise = (async () => {
++            const foxy = await import("@foxy/index.js");
++            const core = await import("@webdron/core");
++            const superdough = await import("superdough");
++
++            // Bind to webdron's own audio graph. A bare `superdough` import can
++            // resolve to a separate module instance, and getAudioContext() would
++            // then lazily create a second, silent AudioContext whose clock never
++            // shares webdron's transport. Importing `ac` from @webdron/core and
++            // setting it on superdough guarantees one context and one master.
++            await Promise.race([
++                core.audioReadyPromise,
++                new Promise((_, reject) =>
++                    setTimeout(() => reject(new Error("[foxy] webdron audio did not initialise")), 15_000),
++                ),
++            ]);
++            const audio = await waitForAudio(core.ac);
++            superdough.setAudioContext(audio);
++            audioContext = audio;
++
++            // webdron disables superdough's direct destination connection and
++            // mixes every producer through masterOutput. Foxy speaks superdough
++            // directly, so borrow an orbit and wire it into that master chain.
++            orbit = core.nextOrbitNumber();
++            core.sdcontroller.getOrbit(orbit).output.connect(core.masterOutput);
++
++            const beatsPerCycle = 4;
++            const clock = new foxy.Clock({
++                bpm: foxy.cpsToBpm(readCps(), beatsPerCycle),
++                time: () => audio.currentTime,
++            });
++
++            const liveSession = foxy.createSession({
++                clock,
++                lookahead: 0.1,
++                defaultQuantise: "bar",
++                updateQuantise: "step",
++                onError: (payload) => {
++                    console.error(`[foxy] ${payload?.player ?? "session"}:`, payload?.error?.message ?? payload?.error);
++                },
++                sink: foxy.createSuperdoughSink({
++                    superdough: superdough.superdough,
++                    getTime: () => audio.currentTime,
++                    clock,
++                    latency: 0.1,
++                    cps: readCps,
++                    beatsPerCycle,
++                    orbit,
++                    onError: (error, event) => liveSession.reportError(error, event?.player ?? null, event),
++                }),
++            });
++
++            liveSession.start();
++
++            // Follow webdron's tempo continuously. The clock stays beat-continuous;
++            // only the rate changes, never the playhead.
++            const tempoTimer = setInterval(() => {
++                try {
++                    foxy.syncClockBpm(liveSession.clock, readCps, beatsPerCycle);
++                } catch (error) {
++                    console.error("[foxy] tempo sync:", error?.message ?? error);
++                }
++            }, 250);
++            liveSession.__tempoTimer = tempoTimer;
++
++            session = liveSession;
++            console.log('[foxy] ready — try: p1.play("x.o-x.o-", { dur: 1/4 })');
++            return liveSession;
++        })().catch((error) => {
++            sessionPromise = null;
++            console.error("[foxy] failed to initialize", error);
++            throw error;
++        });
++
++        return sessionPromise;
++    }
++
++    function normalizePlayArgs(a, b, c) {
++        // play("x.o-x.o-", {dur})            -> synth "play"
++        // play("play", "x.o-x.o-", {dur})    -> explicit synth
++        // play("saw", [0,3,7], {dur})        -> explicit synth
++        if (
++            typeof a === "string" &&
++            (typeof b !== "string" || (b && typeof b === "object" && !Array.isArray(b))) &&
++            c === undefined
++        ) {
++            if (typeof b === "object" && b !== null && !Array.isArray(b)) return ["play", a, b];
++            if (b === undefined) return ["play", a, {}];
++        }
++        if (typeof a === "string" && Array.isArray(b)) return [a, b, c ?? {}];
++        if (typeof a === "string" && typeof b === "string") return [a, b, c ?? {}];
++        if (typeof a === "string" && b === undefined) return ["play", a, {}];
++        return [a ?? "play", b, c ?? {}];
++    }
++
++    // One facade per name, so `foxy("drums") === foxy("drums")` and a stored handle
++    // keeps working across re-evaluations.
++    const facades = new Map();
++
++    const foxy = (name) => {
++        const key = String(name ?? "p1");
++        if (facades.has(key)) return facades.get(key);
++        const api = {
++            play(a, b, c) {
++                const [synth, value, options] = normalizePlayArgs(a, b, c);
++                ensureSession()
++                    .then((live) => live.play(key, synth, value, options ?? {}))
++                    .catch((error) => console.error("[foxy]", error));
++                return api;
++            },
++            stop() {
++                ensureSession()
++                    .then((live) => live.stop(key))
++                    .catch((error) => console.error("[foxy]", error));
++                return api;
++            },
++        };
++        facades.set(key, api);
++        return api;
++    };
++
++    foxy.play = (name, synth, value, options = {}) => foxy(name).play(synth, value, options);
++
++    foxy.stop = (name) => {
++        if (name === undefined) {
++            ensureSession()
++                .then((live) => live.hush())
++                .catch((error) => console.error("[foxy]", error));
++            return foxy;
++        }
++        return foxy(name).stop();
++    };
++
++    foxy.hush = () => {
++        ensureSession()
++            .then((live) => live.hush())
++            .catch((error) => console.error("[foxy]", error));
++        return foxy;
++    };
++
++    foxy.only = (name) => {
++        ensureSession()
++            .then((live) => live.only(name))
++            .catch((error) => console.error("[foxy]", error));
++        return foxy;
++    };
++
++    foxy.setBpm = (value, options) => {
++        ensureSession()
++            .then((live) => live.setBpm(value, options))
++            .catch((error) => console.error("[foxy]", error));
++        return foxy;
++    };
++
++    foxy.status = () => (session ? {ready: true, ...session.status()} : {ready: false});
++    foxy.audioStatus = () =>
++        audioContext
++            ? {
++                  state: audioContext.state,
++                  currentTime: audioContext.currentTime,
++                  sampleRate: audioContext.sampleRate,
++                  orbit,
++              }
++            : null;
++    foxy.session = () => session;
++
++    // Optional FoxDot-style globals. Stable facades: `p1.play(...)` survives
++    // re-evaluation because `p1` itself never changes identity.
++    for (let index = 1; index <= 9; index += 1) {
++        const name = `p${index}`;
++        if (name in g) continue;
++        const player = {
++            play(...args) {
++                foxy(name).play(...args);
++                return player;
++            },
++            stop() {
++                foxy(name).stop();
++                return player;
++            },
++        };
++        g[name] = player;
++    }
++
++    if (!("p" in g)) {
++        g.p = (name) => foxy(name);
++    }
++
++    g.foxy = foxy;
++});

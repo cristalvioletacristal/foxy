@@ -52,4 +52,6 @@ For audio or webdron changes, require honest claims: a green headless smoke with
 actually shows the route (`orbit`) or the emitted events, and say plainly what was and
 was not verified.
 
-Do not run `git reset --hard`, do not rewrite history, do not push `webdron/`.
+Do not run `git reset --hard`, do not rewrite history. `webdron/` is a gitignored
+local checkout built from `patches/webdron/`; it is never committed or pushed —
+webdron-side changes belong in the patch series.
