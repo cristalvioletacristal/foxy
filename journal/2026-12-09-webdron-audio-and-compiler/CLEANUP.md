@@ -57,12 +57,36 @@ why they had no effect.
 | Clock test flake (`0.99900007`) | Fixed by freezing clock time. |
 | Bypassing webdron's real audio context | Fixed earlier in the cycle (plugin binds `core.ac`). |
 | Webdron commit review for bloat (`d2f14ad..HEAD`) | Done. Only Foxy-support files changed: `audio.mjs`, `kinds.mjs`, `compile.mjs`, `nuxt.config.ts`, the plugin, the four examples. Nothing to revert. |
+| `TODO.md` had drifted behind the roadmap | Re-synced and marked as scratch; `docs/ROADMAP.md` and `journal/` are the source of truth. |
 | `package-lock.json` at the repo root | One-off artifact from an npm/npx run during the session (260 bytes, no dependencies). Deleted. It has not reappeared after `npm test` / `npm run test:webdron`. |
 | `opencode.json` briefly showed an `agent-hub` MCP block | Not present in the committed file; that edit was reverted. No action. |
 | Throwaway probes in `/tmp/opencode/` | Deliberately not committed. Their durable form is `tools/webdron-smoke.mjs`; the method is written down in `TECHNICAL-NOTES.md`. |
 | `.opencode/agent/` (wrong-format files) and `.opencode/command/` (empty) | Documented and removed; one idea salvaged as `.opencode/agents/reviewer.md`. See section 1. |
 | Historical journal examples that are now wrong | Left as written (they are snapshots), with a pointer at the top of the 2026-12-08 entry marking it historical. |
 | `FoxDot/` and `sc3-plugins/` | Untouched, as required. |
+
+## 2a. Unmerged branch: `foxdot-style-sugar`
+
+Not part of this session's work, but it is the one piece of unfinished history in
+the repo, so it should not be a surprise later.
+
+- Single commit `a669d05` ("feat: add FoxDot-style player syntax sugar") on a
+  branch that never merged into `main`.
+- It adds a proxied `Player` so `p1.pads(...)` works, a `session()` helper,
+  mutable `Scale`/`Root` defaults, `docs/FOXY-SYNTAX.md`, and
+  `test/syntax-sugar.test.js`.
+- It predates the v0.2 session layer. Its core-level `p1.play("x-o-")` short
+  form now overlaps with the host-level argument normalisation in the webdron
+  plugin (`normalizePlayArgs`), and it touches `src/player.js` and
+  `src/session.js`, which have changed substantially since.
+- **Decision needed, not taken here:** either rebase it onto `main`, drop the
+  duplicated play-string short form, and test the `p1.pads()` proxy against the
+  session semantics — or delete the branch. Do not merge it blind; it would
+  reintroduce the old `-`-as-filler examples and a second way to call `play`.
+
+The standalone demos (`demo/standalone.html`, `demo/synth-presets.html`) use the
+low-level `Player`/`Scheduler` API and `-` as a hi-hat in `x-o-`, which is
+musically correct. They were left unchanged.
 
 ## 3. Verification at close
 
@@ -75,34 +99,54 @@ why they had no effect.
 | Foxy working tree | clean after the closing commits |
 | Webdron working tree | clean; HEAD matches the recorded Foxy gitlink |
 | Submodule pointer | `7049821`, identical to `webdron` HEAD |
+| Foxy remote | none configured — local-only history until one is added |
 
 ## 4. Should we push?
 
-Not yet, and there is no technical pressure to.
+Not yet, but there is one fact worth knowing first: **the Foxy repo has no git
+remote at all.** `git remote -v` is empty, so "pushing" means choosing a host
+(GitHub, Codeberg, …) and adding it. Until then, every commit exists only on
+this machine — a local commit protects against mistakes, not against a dead
+disk.
 
-- All Foxy work is committed on `main`; all webdron work is committed locally
-  (ahead of `origin/master`, nothing pushed). A local commit is as durable as a
-  local branch — pushing only matters for backup and sharing.
-- The user's own criterion ("after I'm sure it's working fine") is the right
-  one. Suggested trigger: after one full rehearsal (multiple players, a tempo
-  change, `only`, `hush`, and edits mid-groove).
-- When pushing: webdron points at a Codeberg remote and is a nested checkout.
-  `AGENTS.md` says not to push or rewrite it unless asked. Decide separately
-  whether the webdron commits should go upstream at all, or stay as a local
-  integration branch.
-- Before or with the push, pick the version: `CHANGELOG.md` still has these
-  changes under `[Unreleased]`. The orbit support is a feature and the compiler
-  seam is a fix, so `0.2.1` (patch, since `orbit` is additive and nothing
-  breaks) or `0.3.0` (minor, if treated as a feature release). Nothing has been
-  tagged.
+What is ready:
+
+- Foxy: `main` is clean and fully committed through `8f6a37c` (plus the closed
+  `foxdot-style-sugar` branch, see section 2a).
+- webdron: clean, `master` is 8 commits ahead of `origin/master` (Codeberg).
+- The recorded webdron gitlink matches the webdron working tree.
+
+Why waiting is still fine:
+
+- The user's own criterion ("after I'm sure it's working fine") matches the
+  evidence: sound and in-place edits are confirmed, a full set is not.
+- Nothing about local commits degrades by waiting.
+
+When pushing:
+
+1. Decide on a Foxy remote and push `main`. That is the actual backup step.
+2. webdron points at `codeberg.org/ndr0n/webdron.git`, which is someone else's
+   upstream. `AGENTS.md` says not to push or rewrite it unless asked. Decide
+   separately whether those 8 Foxy-support commits become an upstream
+   contribution, a fork, or stay local.
+3. Pick a version for the `[Unreleased]` section at the same time: `0.2.1`
+   (patch; `orbit` is additive and nothing breaks) or `0.3.0` (minor, if treated
+   as a feature). Nothing is tagged.
+
+A pragmatic order: rehearse one full set → add a Foxy remote and push `main` →
+decide about webdron → bump and tag.
 
 ## 5. Genuinely open (not blocking closure)
 
-1. `registerPlainStringCall()` is a webdron core change made for Foxy. Upstream
+1. **No Foxy remote.** Add one and push `main` when ready; until then the history
+   is single-machine only.
+2. **Unmerged `foxdot-style-sugar` branch.** Rebase-and-keep or delete; do not
+   merge blind. See section 2a.
+3. `registerPlainStringCall()` is a webdron core change made for Foxy. Upstream
    it, or keep it documented as a host hook, rather than carrying it silently.
-2. No Strudel cycle/phase lock — Foxy follows tempo, not the transport position.
-3. Pitched synth mapping is basic (waveform names only; `pads` is silent unless
+4. No Strudel cycle/phase lock — Foxy follows tempo, not the transport position.
+5. Pitched synth mapping is basic (waveform names only; `pads` is silent unless
    the host registers it).
-4. No packaged build or types for Foxy.
-5. No full-set rehearsal yet: the manual check proved sound and in-place edits,
-   not a 30-minute set under edits.
+6. No packaged build or types for Foxy.
+7. No full-set rehearsal yet, and no Foxy-plus-`sd()` mix check: the manual check
+   proved sound and in-place edits, not a 30-minute set under edits.

@@ -161,10 +161,15 @@ Loose ends, leftover-agent salvage and the push decision are in
 - **Manual audible check: PASSED.** The user confirmed in a real browser that
   all four examples sound and that re-evaluating a block updates the voice in
   place. Everything the automated checks could not prove is now verified.
-- Decide whether to push the local webdron commits (`95819df`, `7049821`) and
-  the Foxy submodule pointer. Nothing has been pushed yet; see
-  [CLEANUP.md](CLEANUP.md#4-should-we-push) for the reasoning and the version
-  question.
+- **No Foxy remote is configured**, so nothing can be pushed yet; all history is
+  on this machine. Decide on a host, then push `main`. webdron is 8 commits
+  ahead of `origin/master` (someone else's Codeberg repo) — treat that decision
+  separately. See [CLEANUP.md](CLEANUP.md#4-should-we-push) for the reasoning
+  and the version question.
+- The unmerged `foxdot-style-sugar` branch predates the session layer and
+  duplicates the play-string short form now handled by the plugin. Rebase-and-
+  keep or delete; do not merge blind. See
+  [CLEANUP.md](CLEANUP.md#2a-unmerged-branch-foxdot-style-sugar).
 - `registerPlainStringCall` is a webdron core change made for Foxy. Worth
   upstreaming or documenting as a supported host hook rather than carrying it
   as a patch.

@@ -91,14 +91,17 @@ Nothing is pushed. Push when the user is confident; see
 ## Next steps
 
 1. **Rehearse one full set** in a real browser (multiple voices, tempo change,
-   `only`, `hush`, edits mid-groove). The audible check proved sound and
-   in-place updates, not endurance.
-2. **Then decide on pushing.** Pick `0.2.1` vs `0.3.0` for the `[Unreleased]`
-   section at the same time; nothing is tagged.
-3. Consider upstreaming `registerPlainStringCall` (or keeping it as a documented
+   `only`, `hush`, edits mid-groove, Foxy alongside `sd()`). The audible check
+   proved sound and in-place updates, not endurance.
+2. **Then add a Foxy git remote and push `main`.** There is no remote today, so
+   this is the real backup step. Pick `0.2.1` vs `0.3.0` for `[Unreleased]` at
+   the same time; nothing is tagged.
+3. Decide what to do with webdron's 8 local commits (they target someone else's
+   Codeberg repo) and with the unmerged `foxdot-style-sugar` branch.
+4. Consider upstreaming `registerPlainStringCall` (or keeping it as a documented
    host hook) instead of carrying it as a local patch.
-4. Remaining gaps: no Strudel cycle/phase lock (tempo only), basic pitched-synth
+5. Remaining gaps: no Strudel cycle/phase lock (tempo only), basic pitched-synth
    mapping, no packaged build/types, no Flok adapter.
-5. Optional cleanup done: `.opencode/agent/` and the empty `.opencode/command/`
+6. Optional cleanup done: `.opencode/agent/` and the empty `.opencode/command/`
    removed; one idea salvaged as `.opencode/agents/reviewer.md`. See
    `CLEANUP.md`.

@@ -1,5 +1,10 @@
 # TODO
 
+Scratch list. The source of truth for status is
+[`docs/ROADMAP.md`](docs/ROADMAP.md); session history is in
+[`journal/`](journal/). Keep this file short and move anything durable into
+those two.
+
 ## Done in v0.2
 
 - [x] `FoxySession` (`createSession`): one long-lived clock/scheduler/player
@@ -20,16 +25,30 @@
       sink latency follows the clock, smoke test requires `setcps`.
 - [x] In-editor test path: `foxy drums`, `foxy live set`, `foxy synth` and
       `foxy controls` examples auto-discovered by webdron (Settings → examples).
+- [x] Audible in webdron: the plugin reserves a superdough orbit and routes it
+      into `masterOutput`. Confirmed by ear in a real browser.
+- [x] Play strings survive webdron's compiler: `registerPlainStringCall()`
+      keeps `p1.play("x.o-x.o-")` literal instead of mini-notation.
+- [x] `.` as a rest; `p1..p9` as voice labels in examples and docs.
+- [x] Smoke test evaluates an example through the real editor/compiler.
 
 ## Next (integration)
 
+- [ ] Rehearse a full set in one browser session: several voices, tempo change,
+      `only`, `hush`, and edits mid-groove.
+- [ ] Push policy: Foxy has no git remote yet; webdron is 8 commits ahead of
+      `origin/master`. Decide when to push each, and whether to bump
+      `0.2.1` (fix) or `0.3.0` (feature).
+- [ ] Upstream `registerPlainStringCall()` to webdron, or document it as a
+      supported host hook instead of a local patch.
 - [ ] Strudel phase/transport lock: decide and implement sync depth beyond
       tempo. Options: drive Foxy from webdron's scheduler, or compile Foxy
       patterns into Strudel patterns/haps.
 - [ ] Pitched synth mapping: define how Foxy synth names (`pads`, etc.) map to
       webdron/superdough synths or webdron graph nodes.
 - [ ] Validate a full webdron set: multiple Foxy voices alongside `sd()`,
-      tempo changes, re-evaluation under load, browser reload.
+      tempo changes, re-evaluation under load, browser reload. (Foxy alone is
+      confirmed audible; the `sd()` + Foxy mix is not.)
 - [ ] Decide whether the nested-webdron plugin ships in the webdron fork or as
       an installable Foxy host package.
 
