@@ -10,16 +10,30 @@ WebAudio notes. A webdron plugin is included for live coding in the browser.
 
 ## Status
 
-v0.2 is implemented and tested: patterns, play strings, scales, clock,
+v0.3 is implemented and tested: patterns, play strings, scales, clock,
 scheduler, `TimeVar`, players, and `FoxySession` — the live-coding layer that
 keeps one player per name and applies edits on musical boundaries. Audio
 rendering is deliberately outside this package (the webdron plugin wires it to
 superdough).
 
+The package is prepared for publication on npm as **`foxy-live`** (`foxy` is
+taken on npm by an unrelated project). The repository is prepared for
+<https://codeberg.org/violeta/foxy>.
+
+## Install
+
+```bash
+npm install foxy-live
+```
+
+(`foxy-live` is not on npm yet — see [`docs/PUBLISHING.md`](docs/PUBLISHING.md).)
+
+The core is pure ESM with no runtime dependencies and ships as source.
+
 ## Quick start
 
 ```js
-import {Clock, Scheduler, Player} from "foxy";
+import {Clock, Scheduler, Player} from "foxy-live";
 
 const clock = new Clock({bpm: 120, meter: 4});
 const scheduler = new Scheduler({
@@ -49,7 +63,7 @@ One player can play a whole drum machine. Pass a play string to `play`; each
 character selects a sample, and `.` is a rest:
 
 ```js
-p1.play("x.o-x.o-", {dur: 1/4});
+p1.play("play", "x.o-x.o-", {dur: 1/4});
 ```
 
 The default character map is FoxDot-flavoured: `x` kick, `o` snare, `-` closed
@@ -58,7 +72,7 @@ FoxDot compatibility. A player name is only a voice label, so `p1` and `drums`
 play the same samples for the same string:
 
 ```js
-p1.play("x.o-x.o-", {dur: 1/4});
+p1.play("play", "x.o-x.o-", {dur: 1/4});
 drums.play("play", "x.o-x.o-", {dur: 1/4}); // explicit synth name
 ```
 
@@ -76,7 +90,7 @@ A performance needs one long-lived session, not a fresh script per
 `Ctrl+Enter`. `createSession()` owns the clock, scheduler, players and sink:
 
 ```js
-import {createSession} from "foxy";
+import {createSession} from "foxy-live";
 
 const session = createSession({
   sink: (event) => render(event),
@@ -114,7 +128,7 @@ See `docs/LIVECODING.md` for the full contract.
 ## Patterns
 
 ```js
-import {P, PGroup, PRand, parsePlayString} from "foxy";
+import {P, PGroup, PRand, parsePlayString} from "foxy-live";
 
 P([0, 1, 2])                 // cycles forever
 P(0, 2, 4)                   // PGroup: simultaneous values (a chord)
@@ -133,7 +147,7 @@ functions such as `add(a, b)` and `pipe(a, b)` are also exported.
 ## Scales and time
 
 ```js
-import {Scale, midi, midiToFreq, V} from "foxy";
+import {Scale, midi, midiToFreq, V} from "foxy-live";
 
 midi(Scale.major, 5, 0);      // 60
 midiToFreq(69);               // 440
@@ -189,24 +203,50 @@ npm test
 ```
 
 The suite uses Node's built-in test runner and compares pattern, play-string,
-scale, and `midi()` behaviour against fixtures extracted from the vendored
+scale, and `midi()` behaviour against fixtures extracted from a checkout of
 FoxDot source:
 
 ```bash
+git clone https://github.com/Qirky/FoxDot.git FoxDot   # once
 python3 tools/extract-fixtures.py
 ```
 
-This script only reads `FoxDot/`.
+This script only reads `FoxDot/`, which is not part of this repository.
 
 ## Documents
 
+- `docs/RUNNING.md` — how to run the tests, the webdron editor, the demos and the headless smoke test.
+- `docs/PUBLISHING.md` — how the repository and the npm package are published.
 - `docs/SPEC.md` — core contract and error model.
 - `docs/LIVECODING.md` — live session semantics, quantization and errors.
 - `docs/WEBDRON-INTEGRATION.md` — the webdron plugin and superdough sink.
 - `docs/FOXDOT-PARITY.md` — what is copied, changed, and not implemented.
+- `patches/webdron/README.md` — how Foxy is added to webdron without forking it.
 - `docs/adr/` — architecture decisions (session layer, tempo continuity).
 
-## Non-goals for v0.2
+## The editor host
+
+Foxy runs in the [webdron](https://codeberg.org/ndr0n/webdron) browser
+editor. webdron is not vendored here: the changes it needs to host Foxy live
+in `patches/webdron/` as a patch series, and `tools/setup-webdron.sh` builds
+the checkout from upstream plus that series.
+
+```bash
+tools/setup-webdron.sh
+cd webdron && pnpm install && pnpm build:core && pnpm dev
+```
+
+## Licence
+
+AGPL-3.0-or-later (see [`LICENSE`](LICENSE)). The parity fixtures in
+`tools/fixtures/` are derived from FoxDot (CC BY-SA 4.0) — attribution is in
+[`tools/fixtures/README.md`](tools/fixtures/README.md).
+
+The agent skills vendored under `.agents/skills/` come from
+[claude-skills-pro](https://github.com/Hahaknight/claude-skills-pro) (MIT);
+`skills-lock.json` records the exact revisions.
+
+## Non-goals for v0.3
 
 Python `>>` syntax, the FoxDot IDE, OSC/SuperCollider transport, MIDI, FoxDot
 sample banks, Strudel phase/cycle lock, and 1:1 SuperCollider synth/effect
