@@ -58,15 +58,25 @@ Committed v0.2 work:
 - `b13f020` fix: harden live-session edge cases
 - `71e07d5` test: make live coding testable from the webdron editor
 - `b0b3d20` chore(webdron): point submodule at the Foxy examples
+- `08edf29` docs(journal): record the editor-testability commits
+- `0fb540c` test: verify the webdron audio binding and be honest about headless audio
+- `6403d64` chore(webdron): point submodule at the shared-AudioContext fix
+- `71c24c4` docs: note webdron's registered synth names and assert status.ready
+- `5dedeae` chore(webdron): point submodule at the stable status.ready field
 
-Current state: clean except untracked `.opencode/agent/` (local config).
+`docs/ROADMAP.md`, `docs/PERFORMANCE-CHECKLIST.md`, `CHANGELOG.md`, `AGENTS.md`,
+and the project `foxy-live` skill / `livecheck` command are committed with the
+documentation pass.
 
 ### Webdron (submodule)
 
 - `34c30ec` feat: run one Foxy live session in the editor
 - `dc12099` feat: add Foxy live-coding examples
+- `f3f0179` fix: bind Foxy to webdron's AudioContext
+- `b343f55` fix: give foxy.status() a stable ready field
+- `cd90c07` fix: use the facade key as the player name
 
-`webdron` is ahead of `origin/master`; nothing has been pushed.
+`webdron` is ahead of `origin/master` by six commits; nothing has been pushed.
 
 ## How to use right now (webdron livecoding)
 

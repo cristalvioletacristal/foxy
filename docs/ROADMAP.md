@@ -1,0 +1,53 @@
+# Foxy roadmap
+
+Foxy is a small JavaScript, FoxDot-style live-coding library: a long-lived session owns the beat clock, named players, and a pluggable audio/event sink so a performer can re-evaluate code without restarting the music. v0.2 delivers that session layer and a working webdron adapter; deeper transport lock and packaging are next.
+
+## Phase status
+
+| Phase | Status | What shipped | Remaining |
+| --- | --- | --- | --- |
+| 0. Live-coding contract / ADR | Done | [LIVECODING.md](LIVECODING.md), ADR [0001](adr/0001-live-session.md) (session owns identity/scheduling), ADR [0002](adr/0002-clock-tempo-continuity.md) (piecewise tempo map). | Revisit only if a later phase changes the contract. |
+| 1. Rehearsal harness | Done | Fake-clock/fake-sink live-coding tests in `test/livecoding.test.js`. | Keep adding a regression test for every live-coding change. |
+| 2. Session layer and adapters | Done | `FoxySession` / `createSession`: clock, scheduler, name->Player registry, sink, quantisation, errors, lifecycle. `createFoxyRuntime` and `createWebdronBridge` are thin adapters (bridge memoizes players). | None for the core seam. |
+| 3. Live edit semantics | Done | New player starts next bar by default; re-evaluated player keeps `nextBeat` and restarts pattern cursor at the edit boundary; update default quantise is `"step"`; `play()` start-vs-update; review hardening. | Optional opt-ins already exist (`quantise: "bar"`/`"now"`/`false`); no new semantics planned. |
+| 4. Tempo continuity | Done | Piecewise beat-continuous tempo map. `clock.bpm = x` immediate/continuous; `session.setBpm(x)` next-bar quantised; numeric past beats throw `RangeError`; `clock.beatDuration(beats, atBeat)` for tempo-aware durations; sink latency follows clock. Webdron follows live `cps` (1 cycle = 4 beats) every 250 ms. | Strudel cycle/phase lock (tempo sync only today). |
+| 5. Error isolation | Done | Per-player `try/catch` in scheduler tick; `{error, player, time, event}` to `session.on("error")`/`onError`; failing voice quarantined (definition kept for status), clock and other players keep running. `status()` never throws. | No richer recovery UI beyond the error channel. |
+| 6. One editor adapter | Done (webdron) | Nuxt client plugin `webdron/packages/website/plugins/foxy.client.js` installs global `foxy(name)`, `p1..p9`, `p(name)`; `@foxy` Vite alias to Foxy `src`; binds webdron `ac` from `@webdron/core` into superdough (one AudioContext); follows live `cps`; exposes `foxy.audioStatus()`. Four auto-discovered examples: `foxy drums`, `foxy live set`, `foxy synth`, `foxy controls`. | Flok adapter; other editors. Decide whether the webdron plugin ships in the webdron fork or as an installable Foxy host package. |
+| 7. Rehearse + release | Partial | v0.2.0 released (package version 0.2.0). Automated tests pass; webdron smoke passes wiring checks. | Manual audible rehearsal in a real browser session (headless cannot hear). Push local webdron commits when ready. |
+
+## Architecture (v0.2)
+
+```mermaid
+flowchart LR
+    Host["Host / editor\n(webdron plugin, script)"] -->|play/stop/hush| Session["FoxySession\nregistry + quantise + errors"]
+    Session --> Clock["Clock\npiecewise tempo map"]
+    Session --> Scheduler["Scheduler\nlookahead tick"]
+    Scheduler --> Player["Player (one per name)"]
+    Player -->|event| Sink["Sink\n(superdough / custom)"]
+    Sink --> Audio["Audio backend\n(shared AudioContext)"]
+```
+
+## What v0.2 guarantees
+
+- **Identity:** `session.player(name)` / `foxy(name)` is stable. Re-evaluating a name updates the same player; it does not create a second scheduler entry.
+- **Timing:** a new player starts at the next bar by default. A re-evaluated playing player keeps `nextBeat` and restarts its pattern cursor at the edit boundary. Update default quantise is `"step"`; `"bar"` is opt-in. `stop()` is graceful (before the next step); `hush()` silences now.
+- **Tempo:** the clock is beat-continuous across tempo changes (no playhead jump). `clock.bpm = x` is immediate; `session.setBpm(x)` is next-bar quantised. Numeric past tempo beats throw `RangeError`. Audio durations use `clock.beatDuration(beats, atBeat)`.
+- **Errors:** a throwing player is isolated, reported as `{error, player, time, event}`, and quarantined; the clock and other players keep running. Sink errors are reported and do not stop the clock.
+- **Lifecycle:** `start`/`pause`/`dispose`/`status` are available. `status()` never throws and reports running state, bpm, beat/bar, players, and last error.
+
+## Next milestones (ordered)
+
+1. **Manual audible rehearsal (human).** Acceptance: in a real browser with audio device, load `foxy drums`, hear sound, re-evaluate a voice without duplication, change tempo without a playhead jump, trigger a bad block and confirm other players continue, `foxy.hush()` silences. (Headless automation cannot verify this.)
+2. **Push/ship webdron Foxy commits.** Acceptance: the six local webdron commits through `cd90c07` are reviewed and pushed in the webdron fork; plugin/examples/audio-binding work the same after a clean clone + install.
+3. **Strudel cycle/phase lock.** Acceptance: Foxy and webdron/Strudel patterns share a defined cycle/phase relationship (not just tempo); a documented test/demo shows aligned downbeats after tempo changes.
+4. **Pitched synth mapping.** Acceptance: common Foxy synth names are mapped/documented for the superdough backend; waveform/supersaw behavior remains; unmapped names fail with a clear, reported error (no silent wrong sound).
+5. **Packaged build and types.** Acceptance: publishable ESM build, type definitions (`.d.ts` or JSDoc TS), release metadata/changelog entry; `npm test` green.
+6. **Flok adapter.** Acceptance: standalone Foxy runs in a Flok session (no webdron dependency), with init/play/stop/tempo-sync surface and a real-audio manual check.
+
+## Non-goals for 0.2
+
+- Distributed/collaborative clock sync.
+- Full FoxDot parity (`>>`, `PlayerKey`, `follow`, `solo`, `Pvar`, full synth/effect parity).
+- Strudel cycle/phase lock (tempo sync only).
+- A packaged build/types release pipeline (source exports only).
+- Flok adapter.

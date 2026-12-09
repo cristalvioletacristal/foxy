@@ -1,0 +1,56 @@
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html) while pre-1.0.
+
+## [Unreleased]
+
+No notable unreleased changes recorded.
+
+## [0.2.0] - 2026-12-08
+
+### Added
+
+- `FoxySession` / `createSession()` live-coding session layer: owns clock, scheduler, name->Player registry, sink, quantisation, errors, and lifecycle (`start`/`pause`/`dispose`/`status`). Stable `player(name)` identity.
+- Session play/control API: `play`, `stop`, `hush`, `only`, `setBpm`, and `status()` (never throws).
+- Beat-continuous piecewise tempo map in `Clock`: `clock.beatDuration(beats, atBeat)` for tempo-aware durations; `clock.scheduleBpm(...)` / quantised tempo changes.
+- Per-player scheduler error isolation and quarantine policy. Errors reported as `{error, player, time, event}` via `session.on("error")` / `onError`; sink errors reported without stopping the clock.
+- Webdron integration path (Foxy-side): thin `createFoxyRuntime` / `createWebdronBridge` adapters over `FoxySession`; superdough sink uses tempo-aware timing/latency from clock.
+- Webdron editor support (webdron repo, local commits): Nuxt client plugin installs global `foxy(name)`, `p1..p9`, `p(name)`, binds webdron `AudioContext` (`@webdron/core`) into superdough, follows live `cps` (1 cycle = 4 beats) every 250 ms, and exposes `foxy.audioStatus()`.
+- Webdron examples auto-discovered: `foxy drums`, `foxy live set`, `foxy synth`, `foxy controls`.
+- Live-coding tests (`test/livecoding.test.js`) and webdron smoke test (`npm run test:webdron`, requires webdron dev server + Chromium).
+
+### Changed
+
+- **Breaking:** runtime/bridge adapters now delegate to `FoxySession` instead of keeping their own registries. `createWebdronBridge().player(name)` is memoized; `session.player(name)` is the stable identity.
+- **Breaking:** new players start at the next bar by default (`defaultQuantise: "bar"`). Existing-player updates keep `nextBeat` and restart the pattern cursor at the edit boundary; update default quantise is `"step"`.
+- **Breaking:** `clock.bpm = x` is immediate and beat-continuous (no playhead jump). `session.bpm = x` / `session.setBpm(x)` is next-bar quantised by default; `setBpm(x, {at: "now"})` is immediate.
+- **Breaking:** `Player.play(...)` distinguishes start vs update (same player, no duplicate scheduler entry).
+- Webdron plugin uses `@foxy` Vite alias to Foxy `src` (override with `FOXY_SRC`), not a hardcoded `/@fs` path.
+- Audio durations use `clock.beatDuration(beats, atBeat)`; `beatsToSeconds()` remains an absolute-position conversion.
+
+### Fixed
+
+- Tempo changes no longer reinterpret the whole timeline / jump the playhead (piecewise tempo map).
+- A throwing player no longer starves the scheduler or other players (per-player isolation + quarantine).
+- `stop()` cancels staged edits; `only()` silences foreign scheduler players; quarantine keeps the player definition for status.
+- Numeric past tempo beats throw `RangeError` instead of being silently moved.
+- Sink latency follows the clock; webdron smoke requires `setcps`/tempo path checks.
+- Webdron smoke reports `schedulingVerified: false` when headless Chromium freezes `AudioContext.currentTime` (no audio device), instead of claiming audible scheduling.
+
+### Docs
+
+- Added live-coding contract (`docs/LIVECODING.md`), ADRs for session ownership and tempo continuity, webdron integration notes, roadmap, performance checklist, and session journal.
+- Documented the manual audible check required because headless Chromium cannot verify sound.
+
+### Tests
+
+- `npm test`: 137 pass, 0 fail (Node built-in test runner).
+- `npm run test:webdron`: passes wiring checks; audible scheduling is not verified in headless Chromium (`schedulingVerified: false` when `currentTime` stalls).
+
+### Notes
+
+- Webdron-side commits referenced by this release work are local in the nested `webdron` repo (six commits through `cd90c07`, ahead of `origin/master`) and were not pushed as part of this changelog entry.
+- Known gaps: no Strudel cycle/phase lock (tempo sync only), pitched synth names mostly pass through to superdough (waveforms/supersaw work; others need mapping), no packaged build/types, no Flok adapter.

@@ -1,0 +1,44 @@
+# Agent instructions (Foxy)
+
+Foxy is a pure-ESM JavaScript FoxDot-style live-coding library. Keep changes small, factual, and consistent with existing code/docs.
+
+## Run tests
+
+- `npm test` — run all tests (`node --test test/`). Requires Node >= 20.
+- `npm run test:webdron` — webdron smoke test. Requires the webdron dev server running at `http://localhost:3000/` (`cd webdron && pnpm dev`) and Chromium (`CHROME`/`CDP_PORT`/`WEBDRON_URL` env vars optional).
+- Headless webdron smoke may report `schedulingVerified: false` because headless Chromium can freeze `AudioContext.currentTime` with no audio device. Treat that as wiring-only; do a manual audible check in a real browser before claiming sound works.
+
+## Invariants (do not break)
+
+- One live player per name. `session.player(name)` / `foxy(name)` must return/update the same player; never create a second scheduler entry for the same name.
+- Never construct a `Player` outside the session registry in host integrations. Hosts call `createSession()` / `session.play(...)`; adapters (`createFoxyRuntime`, `createWebdronBridge`) must stay thin and must not keep their own registries.
+- Clock is monotonic across tempo changes. Do not reintroduce timeline jumps. `clock.bpm = x` is immediate/beat-continuous; `session.setBpm(x)` is next-bar quantised by default. Numeric past tempo beats throw `RangeError`.
+- Player errors must not stop the scheduler or other players. A throwing player is reported (`{error, player, time, event}`) and quarantined; sink errors are reported but do not quarantine/stop the clock.
+- New players default to next-bar start; re-evaluated players keep `nextBeat` and restart pattern cursor at the edit boundary (update quantise default `"step"`).
+- Audio durations use `clock.beatDuration(beats, atBeat)`. `beatsToSeconds()` is for absolute positions, not tempo-aware note duration.
+- Every live-coding behavior change needs a re-evaluation/regression test (fake clock/sink harness in `test/livecoding.test.js`).
+- Keep the event object contract stable unless an ADR amends it.
+
+## Boundaries
+
+- Do not touch `FoxDot/` or `sc3-plugins/`.
+- `webdron/` changes are only for Foxy support. This repo may contain a nested webdron checkout/submodule with local commits; do not push or rewrite it unless asked.
+- Do not add runtime dependencies. Core is pure ESM.
+- Do not add `eval`/REPL to Foxy core; hosts evaluate code and call the session API.
+- Prefer existing docs as source of truth: [docs/LIVECODING.md](docs/LIVECODING.md), [docs/SPEC.md](docs/SPEC.md), [docs/WEBDRON-INTEGRATION.md](docs/WEBDRON-INTEGRATION.md), [docs/ROADMAP.md](docs/ROADMAP.md), [docs/PERFORMANCE-CHECKLIST.md](docs/PERFORMANCE-CHECKLIST.md), [docs/adr/](docs/adr/).
+
+## Key files
+
+- `src/session.js` — `FoxySession` / `createSession` (identity, quantisation, lifecycle, errors).
+- `src/clock.js` — piecewise tempo map / beat-second conversion / beat duration; `Scheduler` lookahead tick and per-player isolation.
+- `src/player.js` — player play/stop/reset, start-vs-update semantics.
+- `src/sinks/superdough.js` — event -> superdough mapping.
+- `src/runtime.js`, `src/sinks/webdron.js` — thin adapters over session.
+- `test/livecoding.test.js` — live-coding contract gate.
+- `tools/webdron-smoke.mjs` — headless webdron wiring smoke.
+
+## Commits
+
+- Use Conventional Commits (`feat:`, `fix:`, `test:`, `docs:`, `chore:` ...), small and logical.
+- Do not commit unrelated files or secrets. Treat unfamiliar changes as user work; investigate before overwriting.
+- Before claiming a live-coding fix works, run `npm test`; for webdron integration also run/report `npm run test:webdron` and state whether manual audible verification was done.

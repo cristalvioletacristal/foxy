@@ -1,0 +1,73 @@
+# Performance checklist
+
+Practical checklist for running Foxy live in webdron. Written for a non-expert performer.
+
+Related: [WEBDRON-INTEGRATION.md](WEBDRON-INTEGRATION.md), [LIVECODING.md](LIVECODING.md), [ROADMAP.md](ROADMAP.md).
+
+## 5-minute smoke (before a session)
+
+1. Start webdron: `cd webdron && pnpm dev`, open `http://localhost:3000/`.
+2. **Unlock audio:** click once in the page or press a key, then start webdron transport/play. Browsers keep audio suspended until a real user gesture.
+3. Open **Settings -> examples** and load **foxy drums**. Evaluate the whole document (`Ctrl+Shift+Enter`) or the block (`Ctrl+Enter`).
+4. **Hear it:** confirm the drum pattern is audible.
+5. **Edit a voice:** change the kick line (for example `foxy("bd").play("x---x-------x---", {dur: 1/4})`) and evaluate that block again. The pattern should change without a second copy starting.
+6. **Change tempo:** evaluate `foxy.setBpm(150)` (or use the **foxy controls** example). The groove should speed up without a jump/restart.
+7. **Silence:** evaluate `foxy.hush()`. Sound stops.
+
+If any step fails, use the troubleshooting section before performing.
+
+## Panic / recovery
+
+| Need | What to do |
+| --- | --- |
+| Silence everything now | Evaluate `foxy.hush()` (or the hush block in **foxy controls**). |
+| Stop one voice | Evaluate `foxy("bd").stop()` (replace `bd` with the voice name). |
+| Keep only one voice | Evaluate `foxy.only("bd")`. |
+| Check what Foxy thinks is happening | Evaluate `foxy.status()` and look at `running`, `bpm`, `players`, `lastError`. |
+| Check audio engine | Evaluate `foxy.audioStatus()` and confirm `state: "running"` and `currentTime` increasing. |
+| Bad edit broke a voice | Fix the code and re-evaluate that block. The broken voice is quarantined; other voices keep playing. |
+| Nothing recovers | Reload the page, click to unlock audio, start transport, evaluate again. |
+
+## Nothing is audible
+
+Work down this list in order:
+
+1. **Audio unlocked/running?** Evaluate `foxy.audioStatus()`. Expect `state: "running"` and a `currentTime` that keeps increasing. If not running, click the page / press a key and start transport.
+2. **Transport started?** Foxy schedules events, but the browser audio context must be running. Start webdron audio/transport.
+3. **Tab focused / device ok?** Make sure the browser tab is active and system output is not muted.
+4. **Volume/gain?** Check system volume, browser tab mute, and any `amp`/gain values in the pattern.
+5. **Did the code run?** Confirm the block was evaluated (Ctrl+Enter). Re-evaluate the block.
+6. **Console errors?** Open browser devtools console. A JS error may have prevented evaluation; a player error is also reported by `foxy.status().lastError`.
+7. **Correct name/value?** For drums use a play string like `"x-o-"` (or `synth "play"`). For pitched sounds, waveform names like `saw`/sine/square work; many other Foxy synth names pass through to superdough and only sound if that backend name exists.
+
+## Edits are late or duplicated
+
+- **Late by about a bar:** normal for a new player. New players start at the next bar by default. Use `{quantise: false}` / `"now"` only when you intentionally want an immediate start.
+- **Updated voice changed late:** updates default to `"step"` (next generated step). Use `{quantise: "bar"}` when you want the swap to land on a bar boundary.
+- **Duplicated sound:** do not create players outside the session. Use `foxy("name")` / `session.play("name", ...)` so the name maps to one stable player. Re-evaluating the same name should update, not duplicate.
+- **Still feels off:** there is a small scheduling lookahead/latency trade-off. Very low latency can make timing fragile; the default is tuned for stable playback. Report the exact case if it is musically noticeable.
+
+## Bad code / player errors
+
+- A player error is isolated: the failing voice is quarantined and reported; the clock and other players keep running.
+- Check `foxy.status()` for `lastError` and the player's `errored` state.
+- Recover by fixing the block and evaluating it again. You do not need to restart the whole set.
+- `foxy.hush()` is always available as a clean silence.
+
+## Pre-show run sheet
+
+- [ ] `cd webdron && pnpm dev` running; page loaded.
+- [ ] Browser audio unlocked (click/keypress) and transport started.
+- [ ] `foxy.audioStatus()` shows `state: "running"` and moving `currentTime`.
+- [ ] Load **foxy drums**; confirm sound.
+- [ ] Re-evaluate one voice; confirm no duplicate.
+- [ ] Run `foxy.setBpm(...)`; confirm no jump.
+- [ ] Run `foxy.hush()`; confirm silence.
+- [ ] Keep the **foxy controls** example handy for `status`, `only`, `hush`, tempo.
+- [ ] Know the recovery path: fix block -> re-evaluate; if stuck -> `foxy.hush()` or reload.
+
+## Known limitation (automated/headless check)
+
+`npm run test:webdron` requires the webdron dev server on `localhost:3000` and Chromium. It verifies wiring (plugin installed, player identity/memoization, examples present, tempo/cps path, no page exception) but may print `schedulingVerified: false`.
+
+Reason: headless Chromium often has no audio device and `AudioContext.currentTime` can freeze around ~0.04 s, so the test cannot prove audible scheduling. Treat `schedulingVerified: false` as "wiring passed, audible sound not verified". Always do the manual 5-minute smoke above before a performance.
