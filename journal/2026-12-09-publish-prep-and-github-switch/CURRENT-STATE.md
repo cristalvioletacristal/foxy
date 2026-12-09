@@ -16,10 +16,10 @@ series, and the move to GitHub)
     vary with the run window
   - Foxy has a routed superdough orbit, `schedulingVerified: true`
   - `setcps(1)` → 240 bpm; no page exceptions, no `[foxy]` errors
-- A GitHub Actions workflow runs `npm test` on Node 20, 22, 24 and 26. The
-  first public run failed on Node 22 and 24 — `node --test test/` stopped
-  meaning "search this directory" there — so the test script now names the
-  files explicitly.
+- A GitHub Actions workflow runs `npm test` on Node 20, 22, 24 and 26, and
+  is **green**. The first public run failed on Node 22 and 24 —
+  `node --test test/` stopped meaning "search this directory" there — so the
+  test script now names the files explicitly.
 - `npm pack` produces 14 files / 38 kB (the `files` allowlist works).
 - The licence, package metadata, run guide and publishing runbook are in place.
 
@@ -28,7 +28,7 @@ series, and the move to GitHub)
 | | Why |
 | --- | --- |
 | **Not published to npm** | Deferred on purpose — no consumer yet, and npm's version numbers are permanent. The trigger is in `docs/PUBLISHING.md`. |
-| **The public CI run was red on Node 22/24** | Fixed in this session by naming the test files explicitly; needs a push to go green. |
+| ~~The public CI run was red on Node 22/24~~ | Fixed and pushed: the suite names the test files explicitly, and CI is green on Node 20, 22, 24 and 26. |
 | **No long rehearsal** | A full set (several voices, tempo change, `only`, `hush`, edits mid-groove) is still unproven by ear. |
 | **No upstream webdron PR** | Needs an issue first, and disclosure of the AI assistance (Codeberg's rules). |
 

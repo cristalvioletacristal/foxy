@@ -69,15 +69,13 @@ the npm package. Left alone.
 
 ## 6. Left to do, in order
 
-1. **Push this session's changes.** The repository is already published
-   (`cristalvioletacristal/foxy`, `main` and `v0.3.0` on the remote), but
-   the fixes made in this session — the test script that works on Node 22
-   and 24, the install instructions, and the corrected docs — are not yet on
-   it. Until they are, the public CI badge is red and the public README
-   still tells readers to install a package that does not exist.
+1. **Done: pushed.** `main` is on GitHub at `86d009c` with the test script
+   that works on Node 22 and 24, the corrected install instructions and the
+   corrected docs. The CI badge is green on Node 20, 22, 24 and 26.
 
-   Then enable Issues and Actions, and set the description
-   ("FoxDot-style live coding for JavaScript — npm: foxy-live") and topics.
+   Still to do in the repository settings: enable Issues and Actions, and set
+   the description ("FoxDot-style live coding for JavaScript — npm:
+   foxy-live") and the topics.
 
 2. **Publish to npm — deferred on purpose.** The trigger is in
    `docs/PUBLISHING.md`: a consumer, a published dependency, a tutorial, or a
