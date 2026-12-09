@@ -54,16 +54,15 @@ Committed v0.2 work:
 - `cd42209` chore(release): 0.2.0
 - `117557b` docs(journal): record the v0.2 live-coding session state
 - `b13f020` fix: harden live-session edge cases
+- `71e07d5` test: make live coding testable from the webdron editor
+- `b0b3d20` chore(webdron): point submodule at the Foxy examples
 
-New in the current (uncommitted) editor-testability phase:
-- `docs/WEBDRON-INTEGRATION.md`, `TODO.md`, this journal
-- `tools/webdron-smoke.mjs` (example-chip and pitched-voice checks)
+Current state: clean except untracked `.opencode/agent/` (local config).
 
 ### Webdron (submodule)
 
 - `34c30ec` feat: run one Foxy live session in the editor
-- uncommitted: `packages/website/examples/foxy-*.txt` (drums, live set, synth,
-  controls)
+- `dc12099` feat: add Foxy live-coding examples
 
 `webdron` is ahead of `origin/master`; nothing has been pushed.
 
