@@ -1,4 +1,4 @@
-From 544160064f3bd7c56d3e1d83c84b808ad4c5e2a2 Mon Sep 17 00:00:00 2001
+From ccd28d00a1650b5f828b80ac344fd3bdb7acc821 Mon Sep 17 00:00:00 2001
 From: violeta <violetapadilha@proton.me>
 Date: Wed, 9 Dec 2026 02:58:33 -0300
 Subject: [PATCH 3/4] feat(website): run Foxy live coding in the editor
@@ -18,8 +18,8 @@ The `@foxy` alias points at the Foxy source next to this checkout; FOXY_SRC
 overrides it.
 ---
  packages/website/nuxt.config.ts         |  18 ++
- packages/website/plugins/foxy.client.js | 266 +++++++++++++++++++++++++
- 2 files changed, 284 insertions(+)
+ packages/website/plugins/foxy.client.js | 288 ++++++++++++++++++++++++
+ 2 files changed, 306 insertions(+)
  create mode 100644 packages/website/plugins/foxy.client.js
 
 diff --git a/packages/website/nuxt.config.ts b/packages/website/nuxt.config.ts
@@ -60,10 +60,10 @@ index 2498ed8..e7e6a3b 100644
        global: "globalThis",
 diff --git a/packages/website/plugins/foxy.client.js b/packages/website/plugins/foxy.client.js
 new file mode 100644
-index 0000000..f44dbff
+index 0000000..d4883e3
 --- /dev/null
 +++ b/packages/website/plugins/foxy.client.js
-@@ -0,0 +1,266 @@
+@@ -0,0 +1,288 @@
 +/**
 + * Foxy livecoding bridge for webdron.
 + *
@@ -183,6 +183,10 @@ index 0000000..f44dbff
 +                lookahead: 0.1,
 +                defaultQuantise: "bar",
 +                updateQuantise: "step",
++                // Drive the scheduler from webdron's audio-thread clock. A
++                // setInterval tick is throttled in a background tab; the
++                // worklet keeps ticking on the real-time thread.
++                tickSource: (callback) => core.onClockTick(callback),
 +                onError: (payload) => {
 +                    console.error(`[foxy] ${payload?.player ?? "session"}:`, payload?.error?.message ?? payload?.error);
 +                },
@@ -201,15 +205,33 @@ index 0000000..f44dbff
 +            liveSession.start();
 +
 +            // Follow webdron's tempo continuously. The clock stays beat-continuous;
-+            // only the rate changes, never the playhead.
-+            const tempoTimer = setInterval(() => {
++            // only the rate changes, never the playhead. Prefer the host's event;
++            // keep the poll only as a fallback for a build without it.
++            const applyTempo = (cps) => {
 +                try {
-+                    foxy.syncClockBpm(liveSession.clock, readCps, beatsPerCycle);
++                    foxy.syncClockBpm(liveSession.clock, cps, beatsPerCycle);
 +                } catch (error) {
 +                    console.error("[foxy] tempo sync:", error?.message ?? error);
 +                }
-+            }, 250);
-+            liveSession.__tempoTimer = tempoTimer;
++            };
++            const tempoUnsubscribe =
++                typeof core.onTempoChange === "function"
++                    ? core.onTempoChange((cps) => applyTempo(cps))
++                    : null;
++            let tempoTimer = null;
++            if (!tempoUnsubscribe) {
++                tempoTimer = setInterval(() => applyTempo(readCps()), 250);
++                liveSession.__tempoTimer = tempoTimer;
++            }
++
++            // The plugin owns this session and its host subscriptions, so
++            // dispose must release them before tearing the session down.
++            const disposeSession = liveSession.dispose.bind(liveSession);
++            liveSession.dispose = () => {
++                if (typeof tempoUnsubscribe === "function") tempoUnsubscribe();
++                if (tempoTimer) clearInterval(tempoTimer);
++                disposeSession();
++            };
 +
 +            session = liveSession;
 +            console.log('[foxy] ready — try: p1.play("x.o-x.o-", { dur: 1/4 })');
