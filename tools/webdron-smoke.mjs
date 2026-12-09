@@ -156,6 +156,7 @@ async function run() {
     status = await evaluate("foxy.status()");
 
     assert(status.running, "session is not running");
+    assert(status.ready === true, "status() does not report ready after init");
     assert(status.players.length === 1, `expected 1 player, got ${status.players.length}`);
     assert(status.players[0].name === "bd", "unexpected player name");
     assert(status.players[0].playing, "player did not start");

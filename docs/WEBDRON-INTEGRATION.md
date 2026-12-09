@@ -105,6 +105,14 @@ foxy.setBpm(140)                 // next bar
 foxy.setBpm(140, {at: "now"})    // immediate, beat-continuous
 ```
 
+### Synth names in webdron
+
+Foxy passes a pitched synth name through as superdough's `s`. webdron registers
+`sine`, `triangle`, `square`, `sawtooth` (aliases `sin`, `tri`, `sqr`, `saw`)
+and `supersaw`. Names like `pads` are valid Foxy synth names but are silent in
+webdron unless the host registered them; use a waveform name in the examples
+while testing.
+
 ### Play argument shapes
 
 ```js
