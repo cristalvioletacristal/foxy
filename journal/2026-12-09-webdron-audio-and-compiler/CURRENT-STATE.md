@@ -1,8 +1,10 @@
 # Current State (pickup notes)
 
-**Snapshot time:** 2026-12-09 (after the audio-route and compiler fixes)
+**Snapshot time:** 2026-12-09 (after the audio-route and compiler fixes, and the
+user's audible confirmation)
 **Repo:** `/home/violeta/git-repos/foxy`
-**History:** [README.md](README.md) (what happened), [TECHNICAL-NOTES.md](TECHNICAL-NOTES.md) (mechanisms).
+**History:** [README.md](README.md) (what happened), [TECHNICAL-NOTES.md](TECHNICAL-NOTES.md)
+(mechanisms), [CLEANUP.md](CLEANUP.md) (loose ends, leftover agents, push decision).
 
 ## What works now
 
@@ -18,11 +20,13 @@
   - no page exceptions, no `[foxy]` console errors
   - `schedulingVerified: true` when the headless audio clock advances
 
-## Not verified
+## Verified by the user
 
-- **Audibility in a real browser.** Headless Chromium can report a running
-  `AudioContext` whose `currentTime` never advances. A running clock, a routed
-  orbit and scheduled events prove wiring, not sound. This is the user's check.
+- **Audible playback in a real browser: PASS.** All four examples sound, and
+  re-evaluating a block updates that voice in place. This closes the one item no
+  headless run could sign off.
+- Not yet proven: a long set under constant editing (tempo changes, `only`,
+  `hush`, many in-place updates). Worth one rehearsal before performing.
 
 ## How to use it
 
@@ -71,20 +75,30 @@ Both are covered by tests. If a new Foxy global takes a string, register it.
 - `87e0962` test(webdron): verify orbit routing and p1 voice labels
 - `631002f` docs: document voice labels, dot rests and the webdron audio route
 - `6ccbc3a` chore(webdron): point submodule at the audio-routing fix
-- next commit: the compiler-seam fix, docs and this journal entry
+- `3b34ddf` test(webdron): evaluate an example through the compiler
+- `d6bf018` chore(webdron): point submodule at the compiler string fix
+- closing commits: reviewer agent, seam notes in `AGENTS.md`/`foxy-live`, audible
+  confirmation in the docs, this journal
 
 ### Webdron (submodule, ahead of `origin/master`, nothing pushed)
 
 - `95819df` fix(foxy): route audio through the master and clarify drum strings
-- next commit: `registerPlainStringCall()` + plugin registration + compile test
+- `7049821` fix(foxy): keep play strings literal in the compiler
+
+Nothing is pushed. Push when the user is confident; see
+`CLEANUP.md#4-should-we-push`.
 
 ## Next steps
 
-1. **User does the manual audible check** with sound on.
-2. Decide whether to push the webdron commits and the Foxy submodule pointer.
+1. **Rehearse one full set** in a real browser (multiple voices, tempo change,
+   `only`, `hush`, edits mid-groove). The audible check proved sound and
+   in-place updates, not endurance.
+2. **Then decide on pushing.** Pick `0.2.1` vs `0.3.0` for the `[Unreleased]`
+   section at the same time; nothing is tagged.
 3. Consider upstreaming `registerPlainStringCall` (or keeping it as a documented
    host hook) instead of carrying it as a local patch.
 4. Remaining gaps: no Strudel cycle/phase lock (tempo only), basic pitched-synth
    mapping, no packaged build/types, no Flok adapter.
-5. `.opencode/agent/` is an untracked leftover (old-format agent files; the
-   tracked ones are in `.opencode/agents/`). Left untouched.
+5. Optional cleanup done: `.opencode/agent/` and the empty `.opencode/command/`
+   removed; one idea salvaged as `.opencode/agents/reviewer.md`. See
+   `CLEANUP.md`.

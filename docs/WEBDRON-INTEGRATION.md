@@ -222,6 +222,11 @@ non-zero on failure. Override `WEBDRON_URL`, `CHROME` or `CDP_PORT` as needed.
 Manual check: play a Foxy pattern and an `sd()` pattern together; change webdron
 tempo and confirm both stay aligned without a Foxy playhead jump.
 
+Confirmed working in a real browser on 2026-12-09: the four examples sound, and
+re-evaluating a block updates that voice in place. Headless runs still cannot
+prove audibility; treat a `schedulingVerified: true` run as wiring evidence
+only.
+
 ## Standalone / other hosts
 
 `createSession()` is host-agnostic. `createFoxyRuntime` and

@@ -1,5 +1,11 @@
 # Session Journal: Foxy livecoding + webdron integration (real audio)
 
+> **Historical snapshot. Continued by
+> [`../2026-12-09-webdron-audio-and-compiler/`](../2026-12-09-webdron-audio-and-compiler/).**
+> Examples here use the old drum-named voice labels (`foxy("bd")`), `-` as a
+> filler character and no orbit routing; they are kept as written, not updated.
+> For current syntax use `p1..p9` and `.` rests.
+
 - **Date (local):** 2026-12-08
 - **Repo:** `/home/violeta/git-repos/foxy` (git `main`)
 - **Authoring context:** OpenCode agent session (assistant) working with user `violeta`

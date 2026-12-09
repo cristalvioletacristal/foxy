@@ -25,6 +25,7 @@ and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2
 - `npm test`: 140 pass, 0 fail.
 - `npm run test:webdron`: passes wiring + orbit + scheduling checks (`schedulingVerified: true` when the headless clock advances), and evaluates a Foxy example through the real editor/compiler path.
 - webdron `packages/core/tests/compile.test.mjs`: covers `registerPlainStringCall()`, including the `foxy("drums").play(...)` wrapper.
+- Manual audible check in a real browser (webdron, 2026-12-09): passed. Drums, live set, synth and controls all sound; edits update in place.
 
 ## [0.2.0] - 2026-12-08
 

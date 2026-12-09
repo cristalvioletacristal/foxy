@@ -135,6 +135,10 @@ That was the moment the cause became obvious.
 | `npm test` (Foxy) | 140 pass, 0 fail |
 | webdron `compile.test.mjs` | 41 pass, 0 fail |
 | `npm run test:webdron` | PASS — `schedulingVerified: true`, orbit `0`, `exceptions: 0`, compiled example players `p1/p2/p3` playing with `15/15/60` events |
+| Manual audible check (user, real browser) | **PASS** — all four examples sound; edits update in place |
+
+Loose ends, leftover-agent salvage and the push decision are in
+[CLEANUP.md](CLEANUP.md).
 
 ## 7. Decisions worth keeping
 
@@ -154,14 +158,21 @@ That was the moment the cause became obvious.
 
 ## 8. What is left
 
-- **Manual audible check by the user** in a real browser with sound. This is
-  the one thing no headless run can sign off.
-- Decide whether to push the local webdron commits (`95819df` and the compiler
-  seam) and the Foxy submodule pointer. Nothing has been pushed.
+- **Manual audible check: PASSED.** The user confirmed in a real browser that
+  all four examples sound and that re-evaluating a block updates the voice in
+  place. Everything the automated checks could not prove is now verified.
+- Decide whether to push the local webdron commits (`95819df`, `7049821`) and
+  the Foxy submodule pointer. Nothing has been pushed yet; see
+  [CLEANUP.md](CLEANUP.md#4-should-we-push) for the reasoning and the version
+  question.
 - `registerPlainStringCall` is a webdron core change made for Foxy. Worth
   upstreaming or documenting as a supported host hook rather than carrying it
   as a patch.
 - No Strudel cycle/phase lock (tempo sync only); basic pitched-synth mapping;
   no packaged build/types.
-- `.opencode/agent/` is an untracked leftover with old-format agent files;
-  tracked equivalents live in `.opencode/agents/`. Left untouched.
+- No full-set rehearsal yet: the manual check proved sound and in-place edits,
+  not a long set under constant editing.
+- `.opencode/agent/` (wrong-format agent files) and `.opencode/command/` (empty)
+  were leftovers from an earlier config attempt. Their one useful idea became
+  `.opencode/agents/reviewer.md`; both directories were removed. Details in
+  [CLEANUP.md](CLEANUP.md).
