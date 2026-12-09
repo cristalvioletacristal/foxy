@@ -4,6 +4,10 @@
  * `p1.play("pads", [0, 2, 4], {dur: 0.5})` replaces `p1 >> pads([0,2,4], dur=0.5)`.
  * The player owns the pattern cursor and emits plain event objects to a sink.
  * It never touches WebAudio or the network.
+ *
+ * A player can be started and then updated in place. Updating a playing player
+ * keeps its timing (`nextBeat`) and restarts the pattern cursor at the swap
+ * boundary, which is what a live-coding re-evaluation should do.
  */
 
 import {GeneratorPattern, Pattern, PGroup, asPattern} from "./patterns/pattern.js";
@@ -56,8 +60,25 @@ const CORE_OPTIONS = new Set([
     "delay",
 ]);
 
+/** Turn a play() call into a definition that can be installed now or staged. */
+function buildDefinition(synth, value, options) {
+    const parsedOptions = {};
+    for (const [key, option] of Object.entries(options)) {
+        if (key === "quantise") continue;
+        parsedOptions[key] = asOption(option, {arrayAsPattern: key !== "scale"});
+    }
+    return {
+        synth,
+        value: synth === "play" && typeof value === "string" ? parsePlayString(value) : asPattern(value),
+        options: parsedOptions,
+    };
+}
+
 export class Player {
-    constructor(name = "p1", {clock = getDefaultClock(), scheduler = null} = {}) {
+    constructor(
+        name = "p1",
+        {clock = getDefaultClock(), scheduler = null, defaultQuantise, updateQuantise} = {},
+    ) {
         this.name = String(name);
         this.clock = clock;
         this.scheduler = scheduler;
@@ -69,36 +90,82 @@ export class Player {
         this.playing = false;
         this.stopping = false;
         this.eventsPlayed = 0;
+        this.pending = null;
+        this.errored = null;
+        // Raw players keep the historical "start now" default. A session sets
+        // these to "bar"/"step" for FoxDot-style live behaviour.
+        this.defaultQuantise = defaultQuantise;
+        this.updateQuantise = updateQuantise;
         if (scheduler) scheduler.add(this);
     }
 
     /**
      * Start or update this player.
      *
+     * A stopped player starts at the quantise boundary (default: now for a raw
+     * player, next bar inside a session). A playing player is updated in place:
+     * its timing is preserved and the new pattern starts at step 0 on the next
+     * generated step (or at the requested boundary).
+     *
      * @param {string} synth  synth/sample-player name, e.g. "pads" or "play"
      * @param {*} value       number, array, Pattern, PGroup, or play string
-     * @param {object} options dur/sus/amp/oct/root/scale/rate/pan/sample/delay
+     * @param {object} options dur/sus/amp/oct/root/scale/rate/pan/sample/delay,
+     *                         plus `quantise`: "now"|"step"|"beat"|"bar"|<beat>
      */
     play(synth, value = 0, options = {}) {
         if (typeof synth !== "string" || synth.length === 0) {
             throw new TypeError("Player.play() needs a non-empty synth name");
         }
-        this.synth = synth;
-        this.value =
-            synth === "play" && typeof value === "string"
-                ? parsePlayString(value)
-                : asPattern(value);
-        this.options = {};
-        for (const [key, option] of Object.entries(options)) {
-            this.options[key] = asOption(option, {arrayAsPattern: key !== "scale"});
+        const definition = buildDefinition(synth, value, options);
+        const quantise =
+            options.quantise !== undefined
+                ? options.quantise
+                : this.playing
+                  ? this.updateQuantise
+                  : this.defaultQuantise;
+
+        if (!this.playing) {
+            const at = this._quantiseBeat(quantise, true);
+            this._install(definition);
+            this.step = 0;
+            this.nextBeat = Math.max(at, this.clock.now());
+            this.playing = true;
+            this.stopping = false;
+            this.pending = null;
+            this.errored = null;
+            this.eventsPlayed = 0;
+            if (this.scheduler && !this.scheduler.players.has(this)) this.scheduler.add(this);
+            return this;
         }
-        this.step = 0;
-        this.nextBeat = this.clock.now();
-        this.playing = true;
+
+        // An update cancels a pending graceful stop: the performer redefined the
+        // voice, which means it should keep playing.
         this.stopping = false;
-        this.eventsPlayed = 0;
-        if (this.scheduler && !this.scheduler.players.has(this)) this.scheduler.add(this);
+        const at = this._quantiseBeat(quantise, false);
+        if (at <= this.nextBeat + EPSILON) {
+            this._install(definition);
+            this.step = 0;
+            this.pending = null;
+        } else {
+            this.pending = {...definition, atBeat: at};
+        }
         return this;
+    }
+
+    _install(definition) {
+        this.synth = definition.synth;
+        this.value = definition.value;
+        this.options = definition.options;
+    }
+
+    _quantiseBeat(quantise, starting) {
+        const policy = quantise ?? (starting ? "now" : "step");
+        if (policy === false || policy === "now") return -Infinity;
+        if (typeof policy === "number" && Number.isFinite(policy)) return policy;
+        if (policy === "bar" || policy === true) return this.clock.nextBar();
+        if (policy === "beat") return this.clock.nextAt(1);
+        if (policy === "step") return starting ? Math.max(this.nextBeat, this.clock.now()) : this.nextBeat;
+        throw new TypeError("quantise must be 'now', 'step', 'beat', 'bar', false, or a beat number");
     }
 
     /** Stop before the next step is emitted. */
@@ -116,8 +183,15 @@ export class Player {
         this.nextBeat = this.clock.now();
         this.playing = false;
         this.stopping = false;
+        this.pending = null;
+        this.errored = null;
         this.eventsPlayed = 0;
         return this;
+    }
+
+    /** Silence now, cancelling any staged update. */
+    hush() {
+        return this.reset();
     }
 
     _option(name, step, beat, fallback) {
@@ -260,14 +334,28 @@ export class Player {
         if (this.stopping) {
             this.playing = false;
             this.stopping = false;
+            this.pending = null;
             return this;
         }
 
-        const skipPast = this.eventsPlayed === 0;
+        const applyPending = () => {
+            if (!this.pending || this.nextBeat < this.pending.atBeat - EPSILON) return;
+            const pending = this.pending;
+            this.pending = null;
+            this._install(pending);
+            this.step = 0;
+        };
+
+        applyPending();
+
+        // Steps older than the caller's `notBefore` threshold are history,
+        // whether this is a fresh player or one resuming after a pause.
+        // Emitting them now would schedule a burst of stale notes.
         let guard = 0;
         while (this.playing && this.nextBeat <= horizonBeat + EPSILON) {
+            applyPending();
             const dur = this._duration(this.step, this.nextBeat);
-            if (skipPast && this.nextBeat < notBefore - EPSILON) {
+            if (this.nextBeat < notBefore - EPSILON) {
                 this.nextBeat += dur;
                 this.step += 1;
                 guard += 1;

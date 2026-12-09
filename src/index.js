@@ -53,6 +53,7 @@ export {
 } from "./timevar.js";
 
 export {Player, player} from "./player.js";
+export {FoxySession, createSession} from "./session.js";
 
 export {
   DEFAULT_PLAY_SAMPLE_MAP,
