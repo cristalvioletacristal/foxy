@@ -29,16 +29,68 @@ describe("superdough sink", () => {
     assert.deepEqual(value, {s: "bd", n: 2, speed: 2, gain: 0.7, pan: -0.2});
   });
 
+  it("plays nothing for an unmapped play char", () => {
+    const clock = new Clock({bpm: 120, time: () => 0});
+    const calls = [];
+    const sink = createSuperdoughSink({
+      superdough: (value) => calls.push(value),
+      getTime: () => 0,
+      clock,
+    });
+    sink({
+      player: "p1",
+      synth: "play",
+      degree: "h", // FoxDot's finger snaps: no faithful sample in the pack
+      dur: 1,
+      sus: 1,
+      seconds: 0,
+      beat: 0,
+      delay: 0,
+      step: 0,
+    });
+    assert.deepEqual(calls, []);
+  });
+
   it("can disable or override default play sample mapping", () => {
     const event = {synth: "play", degree: "x", sample: 0, dur: 1, sus: 1, seconds: 0, beat: 0, delay: 0};
-    assert.equal(eventToSuperdough(event, {useDefaultSampleMap: false}).s, "x");
+    assert.equal(eventToSuperdough(event, {useDefaultSampleMap: false}), null);
     assert.equal(eventToSuperdough(event, {sampleMap: {x: "kick"}}).s, "kick");
     assert.equal(DEFAULT_PLAY_SAMPLE_MAP["o"], "sd");
   });
 
-  it("leaves unknown play chars unchanged by default", () => {
-    const value = eventToSuperdough({synth: "play", degree: "Z", sample: 1, dur: 1, sus: 1, seconds: 0, beat: 0, delay: 0});
-    assert.deepEqual(value, {s: "Z", n: 1});
+  it("maps play characters to FoxDot's own sample meanings", () => {
+    const sound = (degree) =>
+      eventToSuperdough({synth: "play", degree, dur: 1, sus: 1, seconds: 0, beat: 0, delay: 0})?.s;
+    // FoxDot's character table (FoxDot/FoxDot/lib/Buffers.py:54-91).
+    assert.equal(sound("x"), "bd"); // Bass drum
+    assert.equal(sound("o"), "sd"); // Snare drum
+    assert.equal(sound("-"), "hh"); // Hi hat closed
+    assert.equal(sound("="), "oh"); // Hi hat open
+    assert.equal(sound("*"), "cp"); // Clap
+    assert.equal(sound("H"), "cp"); // Clap
+    assert.equal(sound("#"), "cr"); // Crash
+    assert.equal(sound("~"), "rd"); // Ride cymbal
+    assert.equal(sound("s"), "sh"); // Shaker
+    assert.equal(sound("S"), "tb"); // Tamborine
+    assert.equal(sound("t"), "rim"); // Rimshot
+    assert.equal(sound("T"), "cb"); // Cowbell
+    assert.equal(sound("D"), "sd"); // Dirty snare
+  });
+
+  it("treats an unmapped play char as silence, as FoxDot does", () => {
+    // "h" is FoxDot's finger snaps, "d" its woodblock: the loaded sample pack
+    // has no faithful target, so they are silent rather than wrong.
+    for (const degree of ["h", "d", "Z", "?", "0"]) {
+      assert.equal(
+        eventToSuperdough({synth: "play", degree, dur: 1, sus: 1, seconds: 0, beat: 0, delay: 0}),
+        null,
+      );
+    }
+  });
+
+  it("can pass an unmapped play char through as a raw sample name", () => {
+    const event = {synth: "play", degree: "Z", sample: 1, dur: 1, sus: 1, seconds: 0, beat: 0, delay: 0};
+    assert.deepEqual(eventToSuperdough(event, {unknownSample: "name"}), {s: "Z", n: 1});
   });
 
   it("maps pitched events to note values", () => {

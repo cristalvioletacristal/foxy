@@ -22,33 +22,47 @@ const DRUM_ALIASES = {
 };
 
 /**
- * Default mapping from FoxDot `play` string characters to common
- * Dirt-Samples/superdough bank names. Override/extend with `sampleMap`.
+ * FoxDot play characters mapped to the sample banks a host provides.
  *
- * `.` and whitespace are rests handled by the player, not sample characters.
+ * FoxDot resolves a play character to a sample folder: letters to
+ * `<letter>/lower|upper`, punctuation to `_/<longname>`
+ * (`FoxDot/FoxDot/lib/Buffers.py:31-124`), with the meanings documented in
+ * `DESCRIPTIONS` (`Buffers.py:54-91`). The targets below are the banks the
+ * webdron host loads (`tidalcycles/uzu-drumkit`: bd brk cb cp cr hh ht lt
+ * misc mt oh rd rim sd sh tb).
+ *
+ * Characters with no faithful target are left out on purpose: in FoxDot an
+ * unmapped character is silence (`Buffers.py:239-249`), and pointing it at an
+ * unrelated sound would be worse than silence.
  */
 export const DEFAULT_PLAY_SAMPLE_MAP = {
-  // FoxDot basics
-  x: "bd",
-  X: "bd",
-  o: "sd",
-  O: "sd",
-  "-": "hh",
-  "=": "oh",
-  "*": "cp",
-  "+": "hh",
-  "~": "cr",
-  "#": "cr",
-  "^": "hh",
-  h: "hh",
-  H: "hh",
-  r: "rd",
-  R: "rd",
-  s: "sd",
-  S: "sd",
-  d: "bd",
-  D: "bd",
-  // leave unknown chars to fall back to the char itself
+  x: "bd", // Bass drum
+  X: "bd", // Heavy kick (the pack has no heavier kick)
+  o: "sd", // Snare drum
+  O: "sd", // Heavy snare (the pack has no heavier snare)
+  "-": "hh", // Hi hat closed
+  "=": "oh", // Hi hat open
+  "*": "cp", // Clap
+  H: "cp", // Clap
+  "#": "cr", // Crash
+  "~": "rd", // Ride cymbal
+  s: "sh", // Shaker
+  S: "tb", // Tamborine
+  t: "rim", // Rimshot
+  T: "cb", // Cowbell
+  e: "cb", // Electronic cowbell
+  D: "sd", // Dirty snare
+  v: "bd", // Soft kick
+  V: "bd", // Hard kick
+  i: "sd", // Jungle snare
+  I: "sd", // Rock snare
+  u: "sd", // Soft snare
+  k: "sh", // Wood shaker
+  m: "mt", // 808 toms
+  M: "mt", // Acoustic toms
+  a: "hh", // Gameboy hihat
+  A: "bd", // Gameboy kick drum
+  ":": "hh", // Hi-hats
 };
 
 function noteName(midinote) {
@@ -66,7 +80,10 @@ function resolvePlaySound(event, options = {}) {
     ...(options.sampleMap ?? null),
   };
   if (Object.prototype.hasOwnProperty.call(map, char)) return map[char];
-  return char;
+  // An unmapped character is silence, as in FoxDot. A host that wants the
+  // character used as a raw sample name asks for it explicitly.
+  if (options.unknownSample === "name") return char;
+  return null;
 }
 
 function soundFor(event, options = {}) {
@@ -106,11 +123,14 @@ export function syncClockBpm(clock, cps, beatsPerCycle = 4) {
  * not forwarded as a superdough effect field.
  *
  * @param {object} event
- * @param {{mapEvent?: (value: object, event: object) => object, sampleMap?: Record<string,string>, useDefaultSampleMap?: boolean}} [options]
- * @returns {object}
+ * @param {{mapEvent?: (value: object, event: object) => object, sampleMap?: Record<string,string>, useDefaultSampleMap?: boolean, unknownSample?: "silence"|"name"}} [options]
+ * @returns {object|null} `null` when the event has no sound: an unmapped play
+ *   character is silence, as in FoxDot.
  */
 export function eventToSuperdough(event, options = {}) {
-  const value = {s: soundFor(event, options)};
+  const sound = soundFor(event, options);
+  if (sound === null) return null;
+  const value = {s: sound};
 
   if (event.synth === "play") {
     if (event.sample !== undefined && event.sample !== null) value.n = event.sample;
@@ -179,6 +199,7 @@ export function eventToSuperdough(event, options = {}) {
  * @param {(value: object, event: object) => object} [options.mapEvent] Final escape hatch for value shaping; receives mapped value.
  * @param {Record<string,string>} [options.sampleMap] Extra/override FoxDot play-char -> sample-name mappings.
  * @param {boolean} [options.useDefaultSampleMap=true] Use built-in FoxDot play-char mappings.
+ * @param {"silence"|"name"} [options.unknownSample="silence"] What an unmapped play character does: silence (FoxDot's rule) or pass the character through as a raw sample name.
  * @param {number} [options.orbit] Superdough orbit number. The host must route
  *   this orbit into its master output; superdough alone does not connect it.
  * @param {(error: unknown, event: object) => void} [options.onError]
@@ -193,6 +214,7 @@ export function createSuperdoughSink(options = {}) {
     mapEvent,
     sampleMap,
     useDefaultSampleMap = true,
+    unknownSample = "silence",
     orbit,
     onError = (error) => console.error("[foxy] superdough sink:", error),
   } = options;
@@ -250,7 +272,8 @@ export function createSuperdoughSink(options = {}) {
       const delaySeconds = durationAt(event.delay ?? 0);
       const deadline = originAudio + (event.seconds ?? 0) + delaySeconds + latency;
       const durationSeconds = Math.max(0.001, durationAt(event.sus ?? event.dur ?? 0.25));
-      const value = eventToSuperdough(event, {mapEvent, sampleMap, useDefaultSampleMap});
+      const value = eventToSuperdough(event, {mapEvent, sampleMap, useDefaultSampleMap, unknownSample});
+      if (value === null) return; // an unmapped play character is silence
       if (orbit !== undefined) value.orbit = orbit;
       const cps = readCps();
       const begin = (event.beat ?? 0) / beatsPerCycle;
