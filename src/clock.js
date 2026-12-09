@@ -262,18 +262,22 @@ export class Scheduler {
         const resumeAfter = this.resumeAfter ?? this.clock.beatDuration(this.clock.barLength(), nowBeat);
         const resumed = Number.isFinite(previous) && effective - previous > resumeAfter;
         const lookaheadBeats = (this.clock.bpm / 60) * this.lookahead;
-        // After a real gap the backlog is history: skip it, keeping the phase.
-        const skipped = nowBeat - lookaheadBeats;
+        // How late a step may be, in beats: a duration is converted with the
+        // tempo at the current beat, never with an absolute position.
+        const graceBeats = graceSeconds / this.clock.beatDuration(1, nowBeat);
         for (const player of [...this.players]) {
             try {
-                // A player that has not played yet has no history to keep: it
-                // starts at the current position, not a beat ago.
-                const threshold = player.eventsPlayed === 0
-                    ? skipped
-                    : resumed
-                        ? skipped
-                        : this._graceBeat(player, nowBeat, graceSeconds);
-                player.advanceUntil(horizonBeat, this.sink, threshold);
+                // A player that has not advanced a step yet has no history to
+                // keep: it starts at the current position, not a beat ago.
+                // Rests do not emit events, so "has it played" is not the test.
+                const fresh = !(player.step > 0);
+                const threshold = fresh || resumed ? nowBeat - lookaheadBeats : nowBeat - graceBeats;
+                // A step may be late by less than its own length. The rule is
+                // evaluated per step, with that step's own duration.
+                const stepThreshold = !fresh && !resumed && typeof player.currentStepDuration === "function"
+                    ? (dur) => nowBeat - dur
+                    : null;
+                player.advanceUntil(horizonBeat, this.sink, threshold, stepThreshold);
             } catch (error) {
                 // One bad player must not starve the rest of the set.
                 if (this.onError) this.onError(error, player);
@@ -281,24 +285,6 @@ export class Scheduler {
             }
         }
         return this;
-    }
-
-    /**
-     * How late a player's next step may be and still be emitted, in beats.
-     *
-     * The rule is musical: a step that is later than its own length has
-     * overlapped the step after it, so it is dropped rather than played late.
-     * A player that cannot report its step duration falls back to the
-     * configured grace (one beat by default).
-     */
-    _graceBeat(player, nowBeat, graceSeconds) {
-        const duration = typeof player.currentStepDuration === "function"
-            ? player.currentStepDuration()
-            : null;
-        const beats = Number.isFinite(duration) && duration > 0
-            ? duration
-            : this.clock.secondsToBeats(graceSeconds);
-        return Math.min(nowBeat, nowBeat - beats);
     }
 
     /**
@@ -322,8 +308,11 @@ export class Scheduler {
     }
 
     stop() {
-        if (this._unsubscribe) this._unsubscribe();
+        // Release the field first: a throwing unsubscribe must not wedge the
+        // scheduler, and a later start() must be able to subscribe again.
+        const unsubscribe = this._unsubscribe;
         this._unsubscribe = null;
+        if (unsubscribe) unsubscribe();
         return this;
     }
 }

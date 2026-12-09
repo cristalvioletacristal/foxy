@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 
 import {
     Clock,
+    PRand,
     Player,
     Scheduler,
     createFoxyRuntime,
@@ -238,6 +239,102 @@ describe("live edits", () => {
         r.session.start();
         r.session.dispose();
         assert.equal(unsubscribed, 1);
+    });
+
+    it("judges lateness against each step's own duration", () => {
+        // A 16/4 bar, so a gap of a few beats is a lateness and not a resume.
+        let seconds = 0;
+        const clock = new Clock({bpm: 120, meter: [16, 4], time: () => seconds});
+        const events = [];
+        const scheduler = new Scheduler({clock, sink: (event) => events.push(event)});
+        const session = createSession({clock, scheduler});
+        // A duration pattern: the first step lasts a beat, the second four,
+        // the third a quarter.
+        session.play("p", "pads", [0, 1, 2], {dur: [1, 4, 0.25], quantise: false});
+        scheduler.tick(0); // beat 0, step 0 (one beat long)
+
+        seconds = 2.8;
+        scheduler.tick(2.8); // beat 5.6
+
+        // The step at beat 1 lasts four beats and is more than four beats
+        // late: dropped. The step at beat 5 lasts a quarter of a beat and is
+        // 0.6 beats late: dropped. The step at beat 5.25 lasts a beat and is
+        // 0.35 beats late: kept.
+        assert.deepEqual(events.map((event) => event.beat), [0, 5.25]);
+    });
+
+    it("does not consume generator randomness on idle ticks", () => {
+        const seeded = () => new PRand([2, 3], {rng: 42});
+        const first = rig();
+        first.session.play("p", "pads", [0], {dur: seeded(), quantise: false});
+        first.tick(0);
+        first.at(2);
+        first.tick(2);
+
+        const second = rig();
+        second.session.play("p", "pads", [0], {dur: seeded(), quantise: false});
+        second.tick(0);
+        for (let i = 1; i <= 5; i += 1) {
+            second.at(i * 0.1);
+            second.tick(i * 0.1); // idle ticks: nothing is due
+        }
+        second.at(2);
+        second.tick(2);
+
+        // The same draws, in the same order: an idle tick must not ask the
+        // generator for a duration it does not need.
+        assert.deepEqual(
+            first.events.map((event) => [event.beat, event.dur]),
+            second.events.map((event) => [event.beat, event.dur]),
+        );
+    });
+
+    it("keeps the first sounding step of a pattern that starts with a rest", () => {
+        const r = rig();
+        r.session.play("p", "play", ".x", {dur: 1, quantise: false});
+        r.tick(0); // beat 0: a rest, no event
+
+        r.at(0.75);
+        r.tick(0.75); // beat 1.5
+
+        // The step at beat 1 is half a beat late, less than its own length,
+        // so it is kept even though the rest before it emitted nothing.
+        assert.deepEqual(r.events.map((event) => event.beat), [1]);
+    });
+
+    it("does not stay running when the tick source throws", () => {
+        const r = rig({
+            tickSource: () => {
+                throw new Error("no audio thread");
+            },
+        });
+        assert.throws(() => r.session.start(), /no audio thread/);
+        assert.equal(r.session.running, false);
+
+        // The session can still be started later with a working source.
+        r.session.scheduler.tickSource = () => () => {};
+        r.session.start();
+        assert.equal(r.session.running, true);
+    });
+
+    it("releases a throwing unsubscribe", () => {
+        const r = rig({
+            tickSource: () => () => {
+                throw new Error("cannot unsubscribe");
+            },
+        });
+        r.session.start();
+        assert.throws(() => r.session.pause(), /cannot unsubscribe/);
+        // The scheduler is not wedged: a later start works.
+        r.session.scheduler.tickSource = () => () => {};
+        r.session.start();
+        assert.equal(r.session.running, true);
+    });
+
+    it("forwards the scheduler options to an injected scheduler", () => {
+        const r = rig({lateGrace: 2, resumeAfter: 30});
+        assert.equal(r.scheduler.lateGrace, 2);
+        assert.equal(r.scheduler.resumeAfter, 30);
     });
 
     it("keeps a step that is late by less than its own length", () => {

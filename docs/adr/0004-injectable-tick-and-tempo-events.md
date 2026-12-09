@@ -56,19 +56,29 @@ the tempo follows the host's event.**
 - A host supplies the tick source: the webdron plugin passes
   `onClockTick`, so the scheduler is driven by the audio thread and cannot be
   throttled by the browser. The tick callback takes no argument; the scheduler
-  reads the clock's own time, so the worklet's timestamp and the clock's
-  timestamp cannot drift apart.
+  reads the clock's own time, so the tick source and the clock cannot disagree
+  about the time. They agree exactly when the clock's time provider is the
+  same clock the host ticks from, as in the webdron plugin, where both are
+  `audioContext.currentTime`.
 - **A step may be late by at most its own length.** The lateness a step may
-  have and still be emitted is the player's own step duration: a step that is
-  later than its own length has already overlapped the step after it, so it is
-  dropped rather than played late. This replaces the bar-sized window, which
-  turned a one-second stall into a burst of stale notes.
+  have and still be emitted is that step's own duration: a step later than its
+  own length has already overlapped the step after it, so it is dropped rather
+  than played late. The rule is judged per step, with that step's own
+  duration, so a pattern whose durations vary is judged correctly, and asking
+  for a duration never happens speculatively — a tick that has nothing to do
+  does not consume a generator's randomness. This replaces the bar-sized
+  window, which turned a one-second stall into a burst of stale notes. At
+  exactly its own length the step is kept and coincides with the next step; the
+  boundary is recorded here rather than hidden.
 - **After a real gap the backlog is history.** A gap longer than a bar (a
   background tab, a long GC) skips the missed steps, keeping their beat and
-  their pattern step, so the phase survives and nothing stale is scheduled.
+  their pattern step, so the phase survives; up to one lookahead of steps may
+  still be emitted.
 - The sink clamps a deadline that is already in the past to "now", so a step
   that is slightly late still sounds instead of being refused by the audio
-  backend.
+  backend. **A sink may therefore receive an event whose `seconds` are in the
+  past.** A custom sink must clamp its deadline the same way, or accept that a
+  late note is silent.
 - The sink's audio origin defaults to the **clock's** origin, so deadlines
   live in one clock domain and the gap between "when the clock was created" and
   "when the sink was created" is not added to every note.
@@ -95,7 +105,9 @@ the tempo follows the host's event.**
 - Deadlines are no longer offset by the clock/sink creation gap. A host that
   relied on that offset must pass `originAudio` explicitly.
 - The decision is reversible: the tick source is an option, the two lateness
-  thresholds are options, and the default behaviour is what Foxy does today.
+  thresholds are options, and the default tick source is what Foxy does today.
+  The lateness rule and the deadline clamping are deliberate changes, and they
+  are covered by tests.
 - Cycle-grid phase lock is **not** part of this ADR. It is ADR 0005, and it is
   gated on what a rehearsal shows: webdron exposes no public cycle-boundary
   callback, but it does expose `scheduler` and `getCps()`

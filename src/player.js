@@ -416,7 +416,18 @@ export class Player {
      * Called by Scheduler. Steps older than `notBefore` are skipped so a late
      * scheduler never replays musical history.
      */
-    advanceUntil(horizonBeat, sink, notBefore = -Infinity) {
+    /**
+     * Emit events until `horizonBeat`.
+     *
+     * @param {number} horizonBeat The last beat to schedule.
+     * @param {(event: object) => void} sink Where the events go.
+     * @param {number} [notBefore] Steps before this beat are history.
+     * @param {(dur: number) => number} [stepThreshold] A per-step threshold:
+     *   a step is skipped when it is later than the beat this returns. It
+     *   lets a step be late by less than its own length, which is evaluated
+     *   per step, with that step's own duration.
+     */
+    advanceUntil(horizonBeat, sink, notBefore = -Infinity, stepThreshold = null) {
         if (!this.playing) return this;
         if (this.stopping) {
             this.playing = false;
@@ -435,14 +446,20 @@ export class Player {
 
         applyPending();
 
-        // Steps older than the caller's `notBefore` threshold are history,
-        // whether this is a fresh player or one resuming after a pause.
-        // Emitting them now would schedule a burst of stale notes.
+        // Steps older than the caller's threshold are history, whether this is
+        // a fresh player or one resuming after a pause. Emitting them now
+        // would schedule a burst of stale notes. With a per-step threshold the
+        // lateness is judged against each step's own duration, so a step that
+        // is later than its own length is dropped and the next one still
+        // sounds.
         let guard = 0;
         while (this.playing && this.nextBeat <= horizonBeat + EPSILON) {
             applyPending();
             const dur = this._duration(this.step, this.nextBeat);
-            if (this.nextBeat < notBefore - EPSILON) {
+            const tooLate = stepThreshold
+                ? this.nextBeat < stepThreshold(dur) - EPSILON
+                : this.nextBeat < notBefore - EPSILON;
+            if (tooLate) {
                 this.nextBeat += dur;
                 this.step += 1;
                 guard += 1;

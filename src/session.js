@@ -87,6 +87,7 @@ export class FoxySession {
             intervalMs = 25,
             tickSource = null,
             lateGrace = null,
+            resumeAfter = null,
             defaultQuantise = "bar",
             updateQuantise = "step",
             onError = null,
@@ -131,9 +132,16 @@ export class FoxySession {
         // A provided scheduler still routes through the session.
         this.scheduler.sink = safeSink;
         this.scheduler.onError = (error, player) => this._handlePlayerError(error, player);
-        // A tick source applies to an injected scheduler too: the host's
+        // The scheduler options apply to an injected scheduler too: the host's
         // audio-thread clock should drive the session whoever built it.
-        if (tickSource) this.scheduler.tickSource = tickSource;
+        if (tickSource !== null) {
+            if (typeof tickSource !== "function") {
+                throw new TypeError("session tickSource must be a function");
+            }
+            this.scheduler.tickSource = tickSource;
+        }
+        if (lateGrace !== null) this.scheduler.lateGrace = Number(lateGrace);
+        if (resumeAfter !== null) this.scheduler.resumeAfter = Number(resumeAfter);
 
         if (typeof onError === "function") this.on("error", onError);
         if (autoStart) this.start();
@@ -224,8 +232,13 @@ export class FoxySession {
 
     start(options = {}) {
         if (this._running) return this;
+        // Start first: a tick source that throws must not leave the session
+        // marked as running, or it could never be started again.
+        this.scheduler.start({
+            intervalMs: options.intervalMs ?? this._intervalMs,
+            tickSource: options.tickSource ?? this.scheduler.tickSource,
+        });
         this._running = true;
-        this.scheduler.start({intervalMs: options.intervalMs ?? this._intervalMs});
         return this;
     }
 

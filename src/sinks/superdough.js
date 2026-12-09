@@ -193,7 +193,7 @@ export function eventToSuperdough(event, options = {}) {
  * @param {import("../clock.js").Clock} options.clock Foxy clock (used for beat->seconds).
  * @param {number} [options.latency] Scheduling lookahead in seconds. Defaults to
  *   `clock.latency` (0.1).
- * @param {number} [options.originAudio] Audio time corresponding to Foxy clock origin. Defaults to getTime() at sink creation.
+ * @param {number} [options.originAudio] Audio time corresponding to Foxy clock origin. Defaults to the audio time of the clock's own origin.
  * @param {number|(() => number)} [options.cps] Cycles per second passed to superdough. May be a function for live tempo sync. Defaults to clock.bpm/60/4 (1 cycle = 4 beats).
  * @param {number} [options.beatsPerCycle=4] Beat-to-cycle mapping used for superdough's `begin` value.
  * @param {(value: object, event: object) => object} [options.mapEvent] Final escape hatch for value shaping; receives mapped value.
@@ -237,10 +237,13 @@ export function createSuperdoughSink(options = {}) {
 
   // One clock domain: by default the audio origin is the audio time of the
   // clock's own origin, so the gap between "when the clock was created" and
-  // "when the sink was created" is not added to every deadline.
+  // "when the sink was created" is not added to every deadline. A clock
+  // without a `timestamp` cannot be placed in that domain and falls back to
+  // the sink's own creation time.
+  const clockTimestamp = Number(clock.timestamp);
   const originAudio =
     options.originAudio === undefined
-      ? getTime() - (Number(clock.timestamp) || 0)
+      ? getTime() - (Number.isFinite(clockTimestamp) ? clockTimestamp : 0)
       : Number(options.originAudio);
   if (!Number.isFinite(originAudio)) {
     throw new TypeError("createSuperdoughSink needs a finite originAudio");
