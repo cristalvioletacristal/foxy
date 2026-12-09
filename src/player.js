@@ -37,6 +37,18 @@ function isAlignedQuantise(quantise) {
     return typeof quantise === "number" && Number.isFinite(quantise);
 }
 
+/** Validate a quantisation policy. The accepted set is `_quantiseBeat`'s. */
+function assertQuantise(policy) {
+    if (policy === true || policy === false) return policy;
+    if (policy === "now" || policy === "step" || policy === "beat" || policy === "bar") {
+        return policy;
+    }
+    if (typeof policy === "number" && Number.isFinite(policy)) return policy;
+    throw new TypeError(
+        `quantise must be "now"|"step"|"beat"|"bar"|true|false|<beat>, got ${JSON.stringify(policy)}`,
+    );
+}
+
 function resolve(value, step, beat) {
     if (value instanceof TimeVar) return value.now(beat);
     // A PGroup is already the whole simultaneity; indexing it would drop notes.
@@ -112,6 +124,23 @@ export class Player {
         this.defaultQuantise = defaultQuantise;
         this.updateQuantise = updateQuantise;
         if (scheduler) scheduler.add(this);
+    }
+
+    /**
+     * Choose when a re-evaluation of this player is heard.
+     *
+     * - `"step"` (the default, and FoxDot's behaviour): the new pattern is
+     *   heard at the next step, mid-bar if the step is mid-bar.
+     * - `"bar"`, `"beat"` or a beat number: the new pattern is heard on that
+     *   boundary, and restarts from the first step of the pattern.
+     * - `"now"` / `false`: as soon as possible.
+     *
+     * The setting is sticky: it applies to every later re-evaluation of this
+     * player until it is changed again.
+     */
+    setQuantise(policy) {
+        this.updateQuantise = assertQuantise(policy);
+        return this;
     }
 
     /**

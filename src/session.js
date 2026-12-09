@@ -55,6 +55,10 @@ function createVoice(player) {
             player.hush();
             return voice;
         },
+        setQuantise(policy) {
+            player.setQuantise(policy);
+            return voice;
+        },
     };
     for (const key of ["clock", "scheduler", "playing", "synth", "nextBeat", "eventsPlayed", "errored"]) {
         Object.defineProperty(voice, key, {
@@ -62,6 +66,10 @@ function createVoice(player) {
             get: () => player[key],
         });
     }
+    Object.defineProperty(voice, "quantise", {
+        enumerable: true,
+        get: () => player.updateQuantise,
+    });
     return Object.freeze(voice);
 }
 
@@ -168,6 +176,18 @@ export class FoxySession {
         if (name === undefined) return this.hush();
         const player = this.players.get(String(name));
         if (player) player.stop();
+        return this;
+    }
+
+    /**
+     * Choose when a re-evaluation of a voice is heard.
+     *
+     * `"step"` (the default, and FoxDot's behaviour) swaps the pattern at the
+     * next step; `"bar"` swaps it on the next bar and restarts the pattern
+     * from its first step. The setting is sticky per player.
+     */
+    setQuantise(name, policy) {
+        this.player(name).setQuantise(policy);
         return this;
     }
 

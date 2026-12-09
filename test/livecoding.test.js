@@ -192,6 +192,42 @@ describe("live edits", () => {
         assert.equal(r.events.at(-1).beat, 7);
     });
 
+    it("swaps a voice at the next bar when its quantise policy says so", () => {
+        const r = rig();
+        r.session.play("p", "pads", [0, 1, 2, 3], {dur: 1});
+        r.at(2);
+        r.tick(2); // beat 4, step 0
+        r.at(2.5);
+        r.tick(2.5); // beat 5, step 1
+        r.at(3);
+        r.tick(3); // beat 6, step 2
+
+        r.session.setQuantise("p", "bar");
+        r.session.play("p", "pads", [7, 8, 9, 10], {dur: 1});
+        r.at(3.5);
+        r.tick(3.5); // beat 7: the old pattern finishes its bar
+        r.at(4);
+        r.tick(4); // beat 8: the swap lands, from the top of the new pattern
+
+        assert.deepEqual(r.events.map((event) => event.degree), [0, 1, 2, 3, 7]);
+        assert.equal(r.events.at(-1).beat, 8);
+    });
+
+    it("keeps the per-player quantise policy until it is changed", () => {
+        const r = rig();
+        const voice = r.session.voice("p");
+        assert.equal(voice.quantise, "step");
+
+        voice.setQuantise("bar");
+        assert.equal(voice.quantise, "bar");
+        assert.equal(r.session.player("p").updateQuantise, "bar");
+
+        // A per-call policy still wins for that call only.
+        r.session.play("p", "pads", [0, 1, 2, 3], {dur: 1, quantise: "step"});
+        assert.equal(voice.quantise, "bar");
+        assert.throws(() => voice.setQuantise("whenever"), TypeError);
+    });
+
     it("cancels a graceful stop when the voice is redefined in the same edit", () => {
         const r = rig();
         r.session.play("p", "pads", [0, 1, 2, 3], {dur: 1});
