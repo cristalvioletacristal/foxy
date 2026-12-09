@@ -23,6 +23,7 @@ and the webdron integration no longer needs a modified copy of webdron.
 - `patches/webdron/` — the webdron support as a reviewable patch series over a pinned upstream commit, plus `tools/setup-webdron.sh` to build the checkout. No fork, no vendored modification.
 - `docs/RUNNING.md` (how to run everything) and `docs/PUBLISHING.md` (how the repository and package are published).
 - `LICENSE` (AGPL-3.0 text) and attribution for the FoxDot-derived fixtures.
+- A GitHub Actions workflow running `npm test` on Node 20, 22 and 24.
 
 ### Fixed
 
@@ -38,6 +39,7 @@ and the webdron integration no longer needs a modified copy of webdron.
 
 - The webdron delta against upstream shrank from 402 to 385 added lines, and its **core** part from 70 to 53: `connectOrbitToMaster()` re-implemented APIs upstream already exports, so the core change is now a single exported orbit counter. The two core patches are written to be upstreamable on their own — each one leaves webdron's core loadable on its own.
 - `npm publish` would have packed the vendored checkouts — 81 MB unpacked, 44 MB as a tarball; `package.json` now sets `"files": ["src/"]`, so the package is 14 files and 37 kB.
+- The repository is hosted on GitHub (`cristalvioletacristal/foxy`), and `package.json` `repository`, `homepage` and `bugs` point there.
 
 ### Tests
 

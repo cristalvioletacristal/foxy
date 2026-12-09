@@ -1,13 +1,13 @@
 # Publishing Foxy
 
-How Foxy is published: the git remote on Codeberg, the npm package, and
-what has to be true before either.
+How Foxy is published: the Git remote on GitHub, the npm package, and what
+has to be true before either.
 
 ## Where things live
 
 | Thing | Location |
 | --- | --- |
-| Repository | <https://codeberg.org/violeta/foxy> |
+| Repository | <https://github.com/cristalvioletacristal/foxy> |
 | npm package | `foxy-live` (to be published; <https://www.npmjs.com/package/foxy-live>) |
 | Licence | AGPL-3.0-or-later (`LICENSE`) |
 | Editor host | webdron, extended by a patch series — see [`patches/webdron/README.md`](../patches/webdron/README.md) |
@@ -17,24 +17,41 @@ published as `foxy-live`. The repository keeps the shorter name.
 
 ## First push
 
-The repository has no remote yet. Create the empty repository on Codeberg
-first (no README, no licence — the history comes from here), then:
+The repository has no remote yet. Create the empty repository on GitHub first
+(no README, no licence — the history comes from here), then:
 
 ```bash
-git remote add origin https://codeberg.org/violeta/foxy.git
+# with the GitHub CLI
+gh repo create cristalvioletacristal/foxy --public --source=. --remote=origin --push
+```
+
+Without the CLI, create it in the web UI and push by hand:
+
+```bash
+git remote add origin https://github.com/cristalvioletacristal/foxy.git
 git push -u origin main
+git push origin v0.3.0
 ```
 
-Tags and releases are pushed with the branch:
+`v0.3.0` already exists locally; `--tags` would push every tag, including
+any you have not looked at yet, so name the tag instead.
 
-```bash
-git tag -a v0.3.0 -m "v0.3.0"
-git push origin main --tags
-```
+Then turn on the repository settings that matter: **Issues** (the `bugs` URL
+in `package.json` points there) and **Actions** for the test workflow.
 
 Nothing in this repository points at a fork of webdron any more: the
 webdron support is a patch series under `patches/webdron/`, applied by
 `tools/setup-webdron.sh`. A clone of Foxy is therefore self-contained.
+
+## Continuous integration
+
+`.github/workflows/test.yml` runs `npm test` on Node 20, 22 and 24 for every
+push and pull request. It needs no secrets and no install step, because the
+core has no dependencies.
+
+The webdron smoke test is **not** in CI on purpose: it needs a browser with an
+audio device and a patched webdron checkout, and a headless pass only proves
+wiring. Run it by hand before a release.
 
 ## Release checklist
 
@@ -46,9 +63,16 @@ webdron support is a patch series under `patches/webdron/`, applied by
 4. `git commit` the version bump.
 5. `npm version 0.3.0` — refuses a dirty tree, so it comes after the commit;
    it writes the version and creates the annotated tag.
-6. `git push origin main --tags`.
+6. `git push origin main` then `git push origin v0.3.0` (name the tag — do not
+   use `--tags`).
 7. `npm publish` (after `npm login`). `publishConfig.access` is already
    `public`, so no extra flag is needed.
+
+To publish with a provenance attestation instead of a plain upload, run
+`npm publish --provenance` from a GitHub Actions job with
+`permissions: id-token: write` and an `NPM_TOKEN` repository secret. That
+binds the tarball to the workflow run; it is optional and can be added later
+without changing the package.
 
 ## What ships on npm
 

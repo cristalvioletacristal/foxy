@@ -1,0 +1,28 @@
+name: test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [20, 22, 24]
+    name: node ${{ matrix.node }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      # The core has no dependencies, so there is nothing to install.
+      - run: npm test
+      # The webdron smoke test is not run here: it needs a patched webdron
+      # checkout, a browser and an audio device, and a headless pass proves
+      # wiring only. Run it by hand before a release (docs/RUNNING.md).

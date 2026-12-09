@@ -14,13 +14,13 @@
     "patterns",
     "music"
   ],
-  "homepage": "https://codeberg.org/violeta/foxy#readme",
+  "homepage": "https://github.com/cristalvioletacristal/foxy#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://codeberg.org/violeta/foxy.git"
+    "url": "git+https://github.com/cristalvioletacristal/foxy.git"
   },
   "bugs": {
-    "url": "https://codeberg.org/violeta/foxy/issues"
+    "url": "https://github.com/cristalvioletacristal/foxy/issues"
   },
   "exports": {
     ".": "./src/index.js",

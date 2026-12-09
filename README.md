@@ -17,8 +17,8 @@ rendering is deliberately outside this package (the webdron plugin wires it to
 superdough).
 
 The package is prepared for publication on npm as **`foxy-live`** (`foxy` is
-taken on npm by an unrelated project). The repository is prepared for
-<https://codeberg.org/violeta/foxy>.
+taken on npm by an unrelated project). The repository lives at
+<https://github.com/cristalvioletacristal/foxy>.
 
 ## Install
 
@@ -235,6 +235,22 @@ the checkout from upstream plus that series.
 tools/setup-webdron.sh
 cd webdron && pnpm install && pnpm build:core && pnpm dev
 ```
+
+## How this was built
+
+Foxy was built with heavy AI assistance: an agent wrote most of the code and
+the owner directed, reviewed and tested it. The repository carries the
+evidence rather than asking you to take that on trust.
+
+- `npm test` — 140 cases, including the live-coding contract gate.
+- `npm run test:webdron` — drives the real webdron editor and its compiler.
+- Audible playback was confirmed by ear in a real browser; a headless pass
+  cannot prove sound, so it is reported as wiring evidence only.
+- `journal/` records what was tried, what failed, and how each fix was checked.
+- `docs/adr/` records the decisions and what they trade away.
+
+AI-assisted contributions are welcome. A patch nobody can explain or verify,
+that no test covers, will be closed.
 
 ## Licence
 
