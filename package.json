@@ -1,21 +1,26 @@
 {
   "name": "foxy",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "FoxDot-style live coding for JavaScript and WebAudio",
   "type": "module",
   "license": "AGPL-3.0-or-later",
   "exports": {
     ".": "./src/index.js",
+    "./session": "./src/session.js",
+    "./runtime": "./src/runtime.js",
     "./patterns": "./src/patterns/pattern.js",
     "./playstring": "./src/patterns/playstring.js",
     "./scale": "./src/scale.js",
     "./clock": "./src/clock.js",
     "./timevar": "./src/timevar.js",
-    "./player": "./src/player.js"
+    "./player": "./src/player.js",
+    "./sinks/superdough": "./src/sinks/superdough.js",
+    "./sinks/webdron": "./src/sinks/webdron.js"
   },
   "scripts": {
     "test": "node --test test/",
-    "test:watch": "node --test --watch test/"
+    "test:watch": "node --test --watch test/",
+    "test:webdron": "node tools/webdron-smoke.mjs"
   },
   "engines": {
     "node": ">=20"
