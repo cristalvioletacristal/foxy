@@ -29,6 +29,7 @@ export function createWebdronBridge(options = {}) {
         sampleMap,
         useDefaultSampleMap = true,
         mapEvent,
+        orbit,
         onError,
     } = options;
 
@@ -59,6 +60,7 @@ export function createWebdronBridge(options = {}) {
             sampleMap,
             useDefaultSampleMap,
             mapEvent,
+            orbit,
             onError: (error, event) => session.reportError(error, event?.player ?? null, event),
         }),
     });

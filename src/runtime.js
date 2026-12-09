@@ -22,6 +22,7 @@ export function createFoxyRuntime(options = {}) {
         sampleMap,
         useDefaultSampleMap = true,
         mapEvent,
+        orbit,
         onError,
         defaultQuantise = "bar",
         updateQuantise = "step",
@@ -52,6 +53,7 @@ export function createFoxyRuntime(options = {}) {
             sampleMap,
             useDefaultSampleMap,
             mapEvent,
+            orbit,
             onError: (error, event) => session.reportError(error, event?.player ?? null, event),
         }),
     });
@@ -72,7 +74,7 @@ export function createFoxyRuntime(options = {}) {
         return session;
     }
 
-    // Convenient callable: foxy("bd").play("play", "x-o-", {dur:1/2})
+    // Convenient callable: foxy("drums").play("play", "x.o-x.o-", {dur:1/4})
     function foxy(name) {
         return session.player(name);
     }

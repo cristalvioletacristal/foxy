@@ -24,6 +24,8 @@ const DRUM_ALIASES = {
 /**
  * Default mapping from FoxDot `play` string characters to common
  * Dirt-Samples/superdough bank names. Override/extend with `sampleMap`.
+ *
+ * `.` and whitespace are rests handled by the player, not sample characters.
  */
 export const DEFAULT_PLAY_SAMPLE_MAP = {
   // FoxDot basics
@@ -177,6 +179,8 @@ export function eventToSuperdough(event, options = {}) {
  * @param {(value: object, event: object) => object} [options.mapEvent] Final escape hatch for value shaping; receives mapped value.
  * @param {Record<string,string>} [options.sampleMap] Extra/override FoxDot play-char -> sample-name mappings.
  * @param {boolean} [options.useDefaultSampleMap=true] Use built-in FoxDot play-char mappings.
+ * @param {number} [options.orbit] Superdough orbit number. The host must route
+ *   this orbit into its master output; superdough alone does not connect it.
  * @param {(error: unknown, event: object) => void} [options.onError]
  * @returns {(event: object) => void}
  */
@@ -189,6 +193,7 @@ export function createSuperdoughSink(options = {}) {
     mapEvent,
     sampleMap,
     useDefaultSampleMap = true,
+    orbit,
     onError = (error) => console.error("[foxy] superdough sink:", error),
   } = options;
 
@@ -217,6 +222,9 @@ export function createSuperdoughSink(options = {}) {
   if (!Number.isFinite(beatsPerCycle) || beatsPerCycle <= 0) {
     throw new RangeError("createSuperdoughSink needs a positive beatsPerCycle");
   }
+  if (orbit !== undefined && (!Number.isInteger(orbit) || orbit < 0)) {
+    throw new RangeError("createSuperdoughSink orbit must be a non-negative integer");
+  }
 
   const cpsOption = options.cps;
   const readCps = () => {
@@ -243,6 +251,7 @@ export function createSuperdoughSink(options = {}) {
       const deadline = originAudio + (event.seconds ?? 0) + delaySeconds + latency;
       const durationSeconds = Math.max(0.001, durationAt(event.sus ?? event.dur ?? 0.25));
       const value = eventToSuperdough(event, {mapEvent, sampleMap, useDefaultSampleMap});
+      if (orbit !== undefined) value.orbit = orbit;
       const cps = readCps();
       const begin = (event.beat ?? 0) / beatsPerCycle;
       // superdough may return a Promise; do not let rejections crash the scheduler.

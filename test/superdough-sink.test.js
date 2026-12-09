@@ -90,6 +90,29 @@ describe("superdough sink", () => {
     assert.equal(begin, 0.25); // beat 1 / 4 beats-per-cycle
   });
 
+  it("puts the host's orbit into the superdough value", () => {
+    const clock = new Clock({bpm: 120, meter: [4, 4], time: () => 0});
+    const calls = [];
+    const sink = createSuperdoughSink({
+      superdough: (...args) => calls.push(args),
+      getTime: () => 0,
+      clock,
+      latency: 0,
+      orbit: 7,
+    });
+
+    sink({synth: "play", degree: "x", dur: 1, sus: 1, seconds: 0, delay: 0, beat: 0});
+    assert.equal(calls[0][0].orbit, 7);
+  });
+
+  it("rejects an invalid orbit number", () => {
+    const clock = new Clock({bpm: 120, meter: [4, 4], time: () => 0});
+    assert.throws(
+      () => createSuperdoughSink({superdough: () => {}, getTime: () => 0, clock, orbit: 1.5}),
+      RangeError,
+    );
+  });
+
   it("defaults the deadline latency from the clock", () => {
     const clock = new Clock({bpm: 120, meter: [4, 4], time: () => 0, latency: 0.2});
     const calls = [];
