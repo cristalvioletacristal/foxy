@@ -1,17 +1,29 @@
 # Foxy + webdron integration
 
-This documents the integration path for Foxy with webdron/superdough.
+This documents how Foxy runs inside webdron. Changes inside `webdron/` are
+limited to adding Foxy support.
 
 ## Chosen boundary
 
-Foxy stays the **pattern/clock/player** layer. webdron/superdough stays the
+Foxy stays the **pattern/clock/session** layer. webdron/superdough stays the
 **audio** layer.
 
-Integration is a Foxy sink: `createSuperdoughSink(...)` maps each Foxy event to
-one `superdough(value, deadline, hapDuration, cps, begin)` call.
+```
+webdron editor (Ctrl+Enter)
+        │  evaluates JS with `foxy` in scope
+        ▼
+FoxySession  ── clock, scheduler, player registry, quantization, errors
+        │  events
+        ▼
+createSuperdoughSink  ── superdough(value, deadline, hapDuration, cps, begin)
+        │
+        ▼
+webdron AudioContext / sample loader
+```
 
-This keeps FoxDot-style scheduling semantics in Foxy (`Clock`/`Scheduler`/`Player`)
-and avoids coupling Foxy to webdron's graph runtime.
+`foxy(...)` is installed as a global by the webdron plugin. webdron's evaluator
+accepts it because it treats `name in globalThis` as known and its `with(scope)`
+proxy falls through to real globals.
 
 ## What "Foxy + sd()" means
 
@@ -23,11 +35,64 @@ and avoids coupling Foxy to webdron's graph runtime.
   sound. They can run alongside webdron's own `sd()` because they share the
   same `AudioContext` and superdough backend.
 
-## Contract
+## Usage (inside webdron)
 
-Input: Foxy event (from `Scheduler`/`Player`).
+Open webdron, start audio, then evaluate blocks in the editor:
 
-Output: superdough call:
+```js
+foxy("bd").play("x-o-", {dur: 1/2})
+foxy("hh").play("----", {dur: 1/4})
+foxy("bass").play("saw", [0, 3, 5, 7], {dur: 1/4, oct: 4})
+
+// Re-evaluate a line to update that voice. It keeps playing; no duplicate.
+foxy("bd").play("x--o", {dur: 1/2})
+
+foxy("bd").stop()   // graceful, before the next step
+foxy.hush()         // silence everything now
+foxy.only("bd")     // keep one voice
+foxy.status()       // {running, bpm, beat, bar, players, lastError}
+```
+
+`foxy("bd")` is memoized: two calls return the same facade, and the underlying
+`session.player("bd")` is always the same `Player`.
+
+FoxDot-style globals are also installed: `p1..p9` and `p("name")`.
+
+```js
+p1.play("saw", [0, 3, 7], {dur: 1/4, oct: 4})
+p2.play("x-o-", {dur: 1/2})
+```
+
+Tempo follows webdron's live `cps` (`1 cycle = 4 beats`), polled every 250 ms.
+The Foxy clock is beat-continuous, so a tempo change never jumps the playhead.
+Foxy's own quantized tempo API is available too:
+
+```js
+foxy.setBpm(140)                 // next bar
+foxy.setBpm(140, {at: "now"})    // immediate, beat-continuous
+```
+
+### Play argument shapes
+
+```js
+foxy("bd").play("x-o-", {dur: 1/2})                 // synth "play" (drums)
+foxy("bd").play("play", "x-o-", {dur: 1/2})         // explicit
+foxy("lead").play("saw", [0, 3, 7], {dur: 1/4})     // explicit synth + value
+```
+
+## Implementation files
+
+| File | Purpose |
+| --- | --- |
+| `webdron/packages/website/plugins/foxy.client.js` | Creates one `FoxySession`, installs `foxy`/`p1..p9`, follows cps. |
+| `webdron/packages/website/nuxt.config.ts` | Vite alias `@foxy` → Foxy `src` and `server.fs.allow` for the enclosing repo. |
+| `src/session.js` | `FoxySession`: registry, quantization, lifecycle, errors. |
+| `src/sinks/superdough.js` | Event → superdough mapping and timing. |
+
+The alias defaults to `../../../src` (this checkout is nested inside the Foxy
+repo) and can be overridden with `FOXY_SRC=/path/to/foxy/src`.
+
+## Contract (event → superdough)
 
 - `value.s`: sample/sound name. For Foxy `synth === "play"` this is mapped via
   `DEFAULT_PLAY_SAMPLE_MAP` (e.g. `x -> bd`, `o -> sd`, `- -> hh`) unless
@@ -37,74 +102,50 @@ Output: superdough call:
 - `value.note`: note name from `midinote` for pitched synth events.
 - `value.freq`: fallback when no `midinote` is present.
 - `value.gain` / `value.pan`: from `amp` / `pan`.
-- `deadline`: `originAudio + event.seconds + beatsToSeconds(event.delay) + latency`.
-- `hapDuration`: `beatsToSeconds(event.sus ?? event.dur)`.
+- `deadline`: `originAudio + event.seconds + delayDuration + latency`.
+- `hapDuration`: `clock.beatDuration(event.sus ?? event.dur, event.beat)`.
 - `cps`: cycles per second passed to superdough (default `clock.bpm / 60 / 4`,
   i.e. 1 cycle = 4 beats), can be a function for live tempo sync.
 - `begin`: Foxy beat / beatsPerCycle.
 
-## Why this fits webdron
-
-webdron's own pattern bridge already terminates in the same primitive:
-
-```js
-superdough.superdough(val, t, hapDuration, cps, hap.whole?.begin.valueOf());
-```
-
-So Foxy can feed webdron's existing audio/sample stack without importing webdron
-internals or modifying `webdron/`.
-
-## Usage (standalone / host-side)
-
-```js
-import {Clock, Scheduler, Player, createSuperdoughSink} from "foxy";
-import {superdough, getAudioContext} from "superdough"; // host-provided
-
-const clock = new Clock({bpm: 120});
-const audio = getAudioContext();
-const scheduler = new Scheduler({
-  clock,
-  sink: createSuperdoughSink({
-    superdough,
-    getTime: () => audio.currentTime,
-    clock,
-    latency: 0.1,
-    // sampleMap/useDefaultSampleMap/mapEvent optional
-  }),
-});
-
-const bd = new Player("bd", {clock, scheduler});
-bd.play("play", "x-o-", {dur: 0.5});
-
-scheduler.start();
-```
-
-## Usage (inside webdron runtime)
-
-```js
-import {createWebdronBridge} from "foxy";
-const bridge = createWebdronBridge({
-  audioContext: core.ac,
-  superdough,
-  getCps: core.getCps, // live webdron cps
-});
-const bd = bridge.player("bd");
-bd.play("play", "x-o-", {dur: 1/2});
-bridge.scheduler.start();
-```
+Durations use the tempo segment active at the event's beat; a tempo change does
+not stretch or compress already-scheduled notes.
 
 ## Real-audio test
 
-- Standalone (no webdron build): `python3 -m http.server 4173 --bind 127.0.0.1` then open
-  `http://127.0.0.1:4173/demo/standalone.html`.
-- Webdron bridge demo (shares webdron runtime): run `pnpm --filter website dev` in
-  `webdron/`, open webdron, then open
-  `http://localhost:3000/@fs/home/violeta/git-repos/foxy/demo/webdron-bridge.html`.
+With the webdron dev server running (`cd webdron && pnpm dev`):
+
+```bash
+npm run test:webdron
+```
+
+It launches headless Chromium, loads webdron, starts audio, plays and
+re-evaluates a Foxy player, follows a `setcps(1)` tempo change, and exits
+non-zero on failure. Override `WEBDRON_URL`, `CHROME` or `CDP_PORT` as needed.
+
+Manual check: play a Foxy pattern and an `sd()` pattern together; change webdron
+tempo and confirm both stay aligned without a Foxy playhead jump.
+
+## Standalone / other hosts
+
+`createSession()` is host-agnostic. `createFoxyRuntime` and
+`createWebdronBridge` are thin adapters over it for scripts and older demos.
+The core still does not import webdron:
+
+```js
+import {Clock, createSession, createSuperdoughSink} from "foxy";
+
+const clock = new Clock({bpm: 120});
+const session = createSession({
+  clock,
+  sink: createSuperdoughSink({superdough, getTime, clock}),
+});
+```
 
 ## Gaps / next steps
 
-- Tempo can be synced (`cps` function / `syncClockBpm`), but there is no
-  Strudel-cycle/phase lock between Foxy scheduler and webdron scheduler.
+- No Strudel-cycle/phase lock between the Foxy scheduler and webdron scheduler;
+  tempo is synced only.
 - Pitched Foxy synth names are passed through as `s`; they only sound if the
   backend has that synth/sample name registered.
 - No packaged ESM build/types/release metadata yet.

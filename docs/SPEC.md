@@ -1,13 +1,13 @@
-# Foxy — v1 specification
+# Foxy — specification
 
 Foxy is a FoxDot-style live-coding layer for JavaScript. It keeps FoxDot's
 discrete event model and vocabulary, and renders through a pluggable sink so it
-can sit on top of WebAudio (and later on webdron's graph engine). It does not
-embed SuperCollider, Python, or a second audio engine.
+can sit on top of WebAudio (and webdron's superdough backend). It does not embed
+SuperCollider, Python, or a second audio engine.
 
-**Status:** Phase 1. The pure event core is implemented and covered by the test
-suite. Audio is not implemented yet. The core emits deterministic events; a sink
-decides what to do with them.
+**Status:** v0.2. The event core and the live `FoxySession` are implemented and
+covered by the test suite. Audio rendering is still a sink concern; the bundled
+webdron plugin wires the sink to superdough.
 
 ## Goal
 
@@ -20,19 +20,26 @@ Give JavaScript users the FoxDot feel:
 - scales, roots, octaves, MIDI/frequency conversion
 - `TimeVar`s (`var([0, 2], 4)`, `linvar`, `expvar`)
 
-## Non-goals for v1
+## Non-goals for v0.2
 
 - Python's `>>` syntax or a Python parser. Foxy uses JavaScript method calls.
 - FoxDot IDE, REPL, UDP/OSC/SuperCollider transport, MIDI, FoxDot sample banks.
 - 1:1 SuperCollider synth/effect parity. Foxy emits events; sound design is a
   separate backend concern.
-- Full generator-pattern library. v1 covers the container/sequence core below.
+- Strudel cycle/phase lock, Flok, collab sync, or a second scheduler.
+- Full generator-pattern library. v0.2 covers the container/sequence core below.
 
 ## Public API
 
 ```js
-import {Clock, Scheduler, Player, P, PGroup, parsePlayString, Scale, midi, midiToFreq, V} from "foxy";
+import {createSession, Clock, Scheduler, Player, P, PGroup, parsePlayString, Scale, midi, midiToFreq, V} from "foxy";
 
+// Recommended host API: one long-lived session per performance.
+const session = createSession({sink: (event) => {}, bpm: 120});
+session.start();
+session.play("bd", "play", "x-o-", {dur: 0.5});
+
+// Low-level API (standalone scripts, tests, custom hosts).
 const clock = new Clock({bpm: 120, meter: 4});
 const scheduler = new Scheduler({clock, sink: (event) => {}});
 
@@ -42,6 +49,11 @@ p1.play("pads", [0, 2, 4], {dur: 0.5, scale: "major", oct: 5});
 const bd = new Player("bd", {clock, scheduler});
 bd.play("play", "x-o-", {dur: 0.5});
 ```
+
+`FoxySession` (`docs/LIVECODING.md`) is the identity/lifecycle layer: it owns the
+clock, scheduler, name → `Player` registry, sink, quantization policy and error
+routing. Adapters such as `createFoxyRuntime` and `createWebdronBridge` are thin
+wrappers over it and must not keep their own registries.
 
 `Player#play(synth, value, options)`:
 
@@ -65,7 +77,7 @@ P("x-o-")         // parsed play string
 P([0, 1, 2]).add(7).rotate(1)
 ```
 
-## Supported pattern surface (v1)
+## Supported pattern surface
 
 - construction from arrays, scalars, strings, nested arrays
 - infinite modular indexing, negative indices
@@ -85,10 +97,22 @@ work element-wise with patterns (`p.add(P([0, 1]))`).
 
 - Beats are the canonical musical time. `Clock#now()` returns beats measured
   from the clock's creation; `Clock#timestamp` is seconds from that origin.
-- `Clock#beatsToSeconds(beat)` and `Clock#secondsToBeats(sec)` are linear.
+- Tempo is a piecewise map of `(startBeat, startSeconds, bpm)` segments, not a
+  single linear factor. `Clock#beatsToSeconds(beat)` and
+  `Clock#secondsToBeats(sec)` use the segment covering that position, so
+  `Clock#now()` is continuous across tempo changes and never jumps.
+- `Clock#beatDuration(beats, atBeat = now())` converts a *duration* using the
+  tempo active at `atBeat`. Use it for audio durations; `beatsToSeconds()` is an
+  absolute position conversion and only equals a duration while tempo is
+  constant.
+- `clock.bpm = x` applies immediately and beat-continuously (safe for external
+  cps followers). `clock.scheduleBpm(x, {at})` and `session.bpm = x` default to
+  the next bar.
 - `Scheduler#tick(nowSeconds)` schedules all events whose beat is before
   `nowSeconds + lookahead` (default 0.1 s). `nowSeconds` is clock-relative. It
   never emits an event twice and never rewinds.
+- `Scheduler#tick()` isolates players: a throwing player is reported and cannot
+  starve the rest of the set (see `LIVECODING.md` for the quarantine policy).
 - `Scheduler#start()`/`stop()` drive `tick()` with `setInterval` for browser
   hosts; tests should call `tick()` directly.
 - Each event contains at least:
@@ -118,6 +142,24 @@ work element-wise with patterns (`p.add(P([0, 1]))`).
 For `synth === "play"`, `degree` is the sample character and `freq`/`midinote`
 are `null`.
 
+## Live session contract
+
+`FoxySession` is the supported live-coding surface. The full table lives in
+`docs/LIVECODING.md`; the invariants are:
+
+- `session.player(name)` returns the same `Player` for a name, forever.
+- New players start at `nextBar()` unless `{quantise: false}`/`"now"` is passed.
+- Re-evaluating a playing player keeps `nextBeat` and resets the pattern cursor
+  at the swap boundary; `{quantise: "bar"}` stages the swap to the next bar.
+- `session.bpm = x` / `session.setBpm(x)` apply at the next bar;
+  `setBpm(x, {at: "now"})` applies immediately without moving the playhead.
+- `stop()` is graceful (before the next step). `hush()` stops all players and
+  cancels pending edits now. `only(name)` keeps one voice.
+- Player errors are quarantined by default: the error is reported, that player
+  stops, and the clock plus every other player continue.
+- `status()` never throws and reports `{running, bpm, beat, bar, players,
+  lastError}`.
+
 ## Error model
 
 - Invalid play strings throw `PlayStringError` with the offending input and
@@ -127,8 +169,11 @@ are `null`.
 - Arithmetic on non-pattern values follows JavaScript (`NaN` stays `NaN`).
   Division by zero mirrors FoxDot and yields `0`.
 - `Clock` rejects non-finite bpm, meter, or lookahead.
+- A throwing player is caught per scheduler tick, surfaced through
+  `session.on("error")`/`onError`, and quarantined by default. A throwing sink
+  is caught too and never stops the clock.
 
-## Test scenarios (v1 gate)
+## Test scenarios (v0.2 gate)
 
 1. `P([0,1,2])[0..7]` cycles; negative index works.
 2. Nested lacing matches FoxDot's oracle fixture.
@@ -142,14 +187,25 @@ are `null`.
 10. Scheduler emits each event exactly once and at the right beat.
 11. A player's events advance by `dur` and resolve per-event attributes.
 12. `stop()` stops at the next step; `reset()` makes a player replayable.
+13. Re-evaluating a name keeps one player and does not duplicate events.
+14. A new session player starts at the next bar; `quantise: false` starts now.
+15. Updating a playing player preserves `nextBeat` and restarts its cursor.
+16. A 120 → 240 bpm change keeps `clock.now()` continuous; durations use the
+    tempo active at the event beat.
+17. `session.setBpm` waits for the next bar; `{at: "now"}` applies immediately.
+18. One throwing player does not stop the scheduler or the other players.
+19. `hush()`, `only()` and `status()` behave without throwing.
 
-## Integration boundary (later phases)
+## Integration boundary
 
-A WebAudio sink converts an event into a node/voice. A webdron bridge maps
-`synth` names to webdron signals and reuses its engine/crossfade behavior.
-Neither is part of this package's core; Foxy must not import webdron yet.
+A sink converts an event into audio. `createSuperdoughSink` maps events to
+superdough; the bundled webdron plugin (`webdron/packages/website/plugins/
+foxy.client.js`) creates one `FoxySession` bound to webdron's AudioContext and
+live `cps`. Foxy core must not import webdron internals.
 
 ## Rollout
 
 Pure ESM package, no runtime dependencies, Node's built-in test runner. No
-changes to `FoxDot/`, `sc3-plugins/`, or `webdron/` in this phase.
+changes to `FoxDot/` or `sc3-plugins/`. Changes inside `webdron/` are limited to
+adding Foxy support. v0.2 owns the live session and is a deliberate pre-1.0 API
+break; the event object contract is unchanged.

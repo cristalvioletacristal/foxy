@@ -26,16 +26,23 @@ not implemented yet. Oracle checks run against the vendored `FoxDot/` tree with
 - **No operator overloading.** JavaScript cannot overload `+`/`|`/`&`, so Foxy
   uses `.add()`, `.mul()`, `.pipe()`, `.zip()`, etc. Free helpers mirror names.
 - **No `>>`.** `p1.play("pads", ...)` replaces `p1 >> pads(...)`.
-- **No globals by default.** Clock, scheduler, and players are explicit objects.
-  `V()` can use a module-level default clock for convenience.
+- **No globals in the core.** Clock, scheduler, and players are explicit
+  objects. `V()` can use a module-level default clock for convenience, and a
+  host (the webdron plugin) may install `p1..p9`/`foxy` globals.
 - **Sink boundary.** FoxDot sends OSC to SuperCollider. Foxy calls a `sink`
   function; the sink decides how to render.
 - **Deterministic tests.** Random patterns accept a seeded RNG; FoxDot uses the
   global `random` module.
+- **Two tempo setters.** Low-level `clock.bpm = x` is immediate and
+  beat-continuous (for external cps followers). The live-coding setter
+  `session.bpm = x` is quantized to the next bar, matching FoxDot's default.
+- **Update boundary.** Re-evaluating a playing player keeps its `nextBeat` and
+  restarts the pattern cursor on the next generated step by default; pass
+  `{quantise: "bar"}` to stage the swap at the next bar.
 
 ## Partial or not implemented
 
-| Area | v1 status |
+| Area | v0.2 status |
 | --- | --- |
 | `()` play-string lacing | implemented |
 | `[]` play-string sub-hits | parsed into a tagged group; sink decides |
@@ -47,8 +54,10 @@ not implemented yet. Oracle checks run against the vendored `FoxDot/` tree with
 | `mapvar`, `PlayerKey`, `follow`, `solo` | not yet |
 | Effects (`verb`, `delay`, `room`, …) | passed through as options only |
 | Synth definitions / sample banks | backend concern |
-| Tempo changes scheduled at next bar | v1 applies immediately |
-| `Clock.clear()` / global player registry | scheduler-level only |
+| Tempo changes scheduled at next bar | implemented (`session.setBpm`; `clock.bpm = x` remains immediate/continuous) |
+| Live player registry / re-evaluation | implemented (`FoxySession`; one player per name) |
+| Player error quarantine | implemented (session default; opt out with `onPlayerError: "continue"`) |
+| `Clock.clear()` global stop | implemented as `session.hush()` / `scheduler.clear()` |
 | Pattern comparisons (`==`, `>`, …) | not yet |
 | `PRand` parity in tests | seeded, so values are deterministic but not FoxDot-identical |
 

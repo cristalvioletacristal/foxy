@@ -6,13 +6,15 @@ music — players, lacing patterns, play strings, scales, and `TimeVar`s — wit
 embedding Python, SuperCollider, or a second audio engine.
 
 The core is pure ESM with no runtime dependencies. A sink turns events into
-WebAudio notes; a webdron bridge can be added later.
+WebAudio notes. A webdron plugin is included for live coding in the browser.
 
 ## Status
 
-Phase 1 is implemented and tested: patterns, play strings, scales, clock,
-scheduler, `TimeVar`, and players. Audio rendering is deliberately outside this
-package.
+v0.2 is implemented and tested: patterns, play strings, scales, clock,
+scheduler, `TimeVar`, players, and `FoxySession` — the live-coding layer that
+keeps one player per name and applies edits on musical boundaries. Audio
+rendering is deliberately outside this package (the webdron plugin wires it to
+superdough).
 
 ## Quick start
 
@@ -40,6 +42,47 @@ scheduler.start();
 
 `Player` registers itself with the scheduler. `p1.stop()` stops at the next
 step; `p1.reset()` clears the player so it can be reused.
+
+## Live coding
+
+A performance needs one long-lived session, not a fresh script per
+`Ctrl+Enter`. `createSession()` owns the clock, scheduler, players and sink:
+
+```js
+import {createSession} from "foxy";
+
+const session = createSession({
+  sink: (event) => render(event),
+  bpm: 120,
+  defaultQuantise: "bar",   // new players start on the next bar
+  updateQuantise: "step",   // re-evaluated players keep their phase
+});
+
+session.start();
+
+session.play("bd", "play", "x-o-", {dur: 0.5});
+session.play("bd", "play", "x--o", {dur: 0.5}); // updates the same player
+session.stop("bd");
+session.hush();
+
+session.bpm = 140;                 // queued for the next bar
+session.setBpm(140, {at: "now"});  // immediate, beat-continuous
+session.status();                  // bar/beat/players/last error
+```
+
+Rules that matter live:
+
+- `session.player(name)` is stable; re-evaluating a name never creates a second
+  scheduler entry.
+- New players start at `nextBar()`. Existing players keep `nextBeat` and restart
+  their pattern cursor at the swap boundary.
+- Tempo changes are quantized by default; the playhead never jumps when bpm
+  changes.
+- A player that throws is quarantined, reported, and does not stop the clock or
+  the other players.
+- `hush()` silences everything now; `only(name)` keeps one voice.
+
+See `docs/LIVECODING.md` for the full contract.
 
 ## Patterns
 
@@ -130,11 +173,15 @@ This script only reads `FoxDot/`.
 
 ## Documents
 
-- `docs/SPEC.md` — v1 contract and error model.
+- `docs/SPEC.md` — core contract and error model.
+- `docs/LIVECODING.md` — live session semantics, quantization and errors.
+- `docs/WEBDRON-INTEGRATION.md` — the webdron plugin and superdough sink.
 - `docs/FOXDOT-PARITY.md` — what is copied, changed, and not implemented.
+- `docs/adr/` — architecture decisions (session layer, tempo continuity).
 
-## Non-goals for v1
+## Non-goals for v0.2
 
 Python `>>` syntax, the FoxDot IDE, OSC/SuperCollider transport, MIDI, FoxDot
-sample banks, and 1:1 SuperCollider synth/effect parity. `FoxDot/`,
-`sc3-plugins/`, and `webdron/` are untouched by this package.
+sample banks, Strudel phase/cycle lock, and 1:1 SuperCollider synth/effect
+parity. `FoxDot/` and `sc3-plugins/` are untouched by this package. Changes
+inside `webdron/` are limited to adding Foxy support.
