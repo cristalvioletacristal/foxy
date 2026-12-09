@@ -1,8 +1,8 @@
 Run the Foxy live-coding checks and report the result.
 
-1. Run `npm test` in `/home/violeta/git-repos/foxy`.
+1. Run `npm test` in the repository root.
 2. Check whether the webdron dev server is reachable at `http://localhost:3000/` (for example `curl -s -o /dev/null -w "%{http_code}" http://localhost:3000/`).
-3. If reachable, run `npm run test:webdron` in `/home/violeta/git-repos/foxy`. If not reachable, skip it and say why (needs `cd webdron && pnpm dev` and Chromium).
+3. If reachable, run `npm run test:webdron` in the repository root. If not reachable, skip it and say why (needs `tools/setup-webdron.sh` then `cd webdron && pnpm dev`, and Chromium).
 4. Summarize:
    - `npm test`: pass/fail and counts if shown.
    - `npm run test:webdron`: pass/fail/skipped.

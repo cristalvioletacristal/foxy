@@ -15,7 +15,7 @@
 <body>
   <h1>Foxy + webdron/superdough (real livecoding test)</h1>
   <p class="muted">This page runs inside webdron's Vite dev server so Foxy shares webdron's <code>superdough</code> + <code>AudioContext</code>. It proves Foxy can play alongside webdron <code>sd()</code>.</p>
-  <p class="muted">Open via webdron dev server: <code>http://localhost:3000/@fs/home/violeta/git-repos/foxy/demo/webdron-bridge.html</code></p>
+  <p class="muted">Open via webdron dev server: <code>http://localhost:3000/@fs/&lt;repo&gt;/demo/webdron-bridge.html</code></p>
   <p>
     <button id="start">1. Start audio + load samples</button>
     <button id="play-foxy" disabled>2. Play Foxy</button>
@@ -40,9 +40,13 @@
       try {
         setStatus('loading webdron + foxy...');
         // Import from local source served by webdron's Vite dev server.
-        core = await import('/@fs/home/violeta/git-repos/foxy/webdron/packages/core/index.mjs');
-        const transport = await import('/@fs/home/violeta/git-repos/foxy/webdron/packages/core/transport.mjs');
-        foxy = await import('/@fs/home/violeta/git-repos/foxy/src/index.js');
+        // The page itself is opened as /@fs/<repo>/demo/webdron-bridge.html,
+        // so the repository root follows from the URL — no absolute path
+        // needs to be baked in.
+        const repoRoot = location.pathname.replace(/\/demo\/webdron-bridge\.html$/, '');
+        core = await import(`${repoRoot}/webdron/packages/core/index.mjs`);
+        const transport = await import(`${repoRoot}/webdron/packages/core/transport.mjs`);
+        foxy = await import(`${repoRoot}/src/index.js`);
         const superdoughMod = await import('superdough');
         const getCps = core.getCps ?? transport.getCps;
 
@@ -87,7 +91,7 @@
       } catch (err) {
         setStatus('error (see log)');
         log('init error:', err?.stack || err);
-        log('If imports fail: open this page through webdron dev server (pnpm --filter website dev) at /@fs/home/violeta/git-repos/foxy/demo/webdron-bridge.html');
+        log('If imports fail: open this page through webdron dev server (pnpm --filter website dev) at /@fs/<repo>/demo/webdron-bridge.html');
       }
     };
 
