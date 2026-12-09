@@ -5,7 +5,7 @@
 > for the current state. This file is kept as the v0.2 snapshot.
 
 **Snapshot time:** 2026-12-08 (after v0.2 + webdron audio routing)
-**Repo:** `/home/violeta/git-repos/foxy`
+**Repo:** `<home>/git-repos/foxy`
 
 ## What was done
 

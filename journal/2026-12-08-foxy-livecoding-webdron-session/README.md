@@ -7,7 +7,7 @@
 > For current syntax use `p1..p9` and `.` rests.
 
 - **Date (local):** 2026-12-08
-- **Repo:** `/home/violeta/git-repos/foxy` (git `main`)
+- **Repo:** `<home>/git-repos/foxy` (git `main`)
 - **Authoring context:** OpenCode agent session (assistant) working with user `violeta`
 - **Purpose of this entry:** capture what was built, what broke during real-audio testing, what was fixed, and how to reproduce/run Foxy in a livecoding environment (standalone + webdron).
 
@@ -86,7 +86,7 @@ User also emphasized performance/context: this is for live music performance (au
 
 To run webdron locally (needed for real integration testing), the agent:
 
-- Installed/used local pnpm (`/home/violeta/.local/share/pnpm/bin/pnpm`) (already present).
+- Installed/used local pnpm (`<home>/.local/share/pnpm/bin/pnpm`) (already present).
 - Initialized missing webdron submodule dependency:
   - `git -C webdron submodule update --init -- packages/core/webmi/module`
   - This checked out `packages/core/webmi/module` (webmi) so core build could succeed.
@@ -101,7 +101,7 @@ During debugging of the Nuxt/route issue, the agent killed the nuxt dev process 
 
 - Dev server restarted and confirmed reachable:
   - `http://localhost:3000/` => 200
-  - `http://localhost:3000/@fs/home/violeta/git-repos/foxy/demo/webdron-bridge.html` => 200
+  - `http://localhost:3000/@fs<home>/git-repos/foxy/demo/webdron-bridge.html` => 200
 - Current running dev process observed on port 3000 (`node-MainThread`, pid around 36609 at time of check).
 
 ### 5.4 Livecoding-in-editor bridge for webdron (committed in webdron repo)
@@ -115,7 +115,7 @@ User needed Foxy usable **from inside the webdron editor** (Ctrl+Enter blocks), 
 - Webdron commit: `d2f14ad` `feat: expose Foxy livecoding API in webdron`
 - File: `webdron/packages/website/plugins/foxy.client.js`
 - What it does:
-  - Imports Foxy from local filesystem via Vite `/@fs/...` path (`/@fs/home/violeta/git-repos/foxy/src/index.js`)
+  - Imports Foxy from local filesystem via Vite `/@fs/...` path (`/@fs<home>/git-repos/foxy/src/index.js`)
   - Imports webdron audio/transport from local webdron packages (`audio.mjs`, `transport.mjs`)
   - Imports `superdough`
   - Creates Foxy `Clock` + `Scheduler` + `createSuperdoughSink(...)`
@@ -132,7 +132,7 @@ User needed Foxy usable **from inside the webdron editor** (Ctrl+Enter blocks), 
 
 ## 6. Commits created during this session
 
-### Foxy repo (`/home/violeta/git-repos/foxy`, branch `main`)
+### Foxy repo (`<home>/git-repos/foxy`, branch `main`)
 
 - `f42fb36` `fix: initialize standalone demo log before use`
 - `bb7f555` `fix: make standalone demo show load errors`
@@ -140,7 +140,7 @@ User needed Foxy usable **from inside the webdron editor** (Ctrl+Enter blocks), 
   - Added `src/runtime.js`
   - Exported `createFoxyRuntime` from `src/index.js`
 
-### Webdron repo (`/home/violeta/git-repos/foxy/webdron`, branch `master`, local ahead of origin)
+### Webdron repo (`<home>/git-repos/foxy/webdron`, branch `master`, local ahead of origin)
 
 - `d2f14ad` `feat: expose Foxy livecoding API in webdron`
   - Added `packages/website/plugins/foxy.client.js`
@@ -198,7 +198,7 @@ Important:
 
 - **Phase/cycle lock with Strudel/webdron scheduler is not implemented.** Only tempo sync (cps -> bpm) is in place.
 - Pitched synth mapping in superdough sink is still basic / needs design (FoxDot synth semantics vs available superdough synths).
-- The webdron plugin currently uses hardcoded absolute `/@fs/home/violeta/git-repos/foxy/...` imports (good for local dev, not portable). Needs a portable dev/package strategy.
+- The webdron plugin currently uses hardcoded absolute `/@fs<home>/git-repos/foxy/...` imports (good for local dev, not portable). Needs a portable dev/package strategy.
 - The webdron plugin starts Foxy scheduler eagerly and syncs every 250ms; may want lifecycle hooks tied to webdron audio start/stop and better cleanup.
 - `createFoxyRuntime` (`src/runtime.js`) exists but is not yet the single shared runtime used by both demos and webdron plugin (duplication remains).
 - Validate Foxy+webdron together in an actual performance-like flow (multiple players, stop/hush, tempo changes, pattern replacement) and document pitfalls.

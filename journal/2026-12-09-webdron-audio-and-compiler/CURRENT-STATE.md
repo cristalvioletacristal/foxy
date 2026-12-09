@@ -2,7 +2,7 @@
 
 **Snapshot time:** 2026-12-09 (after the audio-route and compiler fixes, and the
 user's audible confirmation)
-**Repo:** `/home/violeta/git-repos/foxy`
+**Repo:** `<home>/git-repos/foxy`
 **History:** [README.md](README.md) (what happened), [TECHNICAL-NOTES.md](TECHNICAL-NOTES.md)
 (mechanisms), [CLEANUP.md](CLEANUP.md) (loose ends, leftover agents, push decision).
 

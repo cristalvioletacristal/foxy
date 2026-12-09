@@ -1,7 +1,7 @@
 # Session Journal: audible Foxy + play strings that survive webdron's compiler
 
 - **Date (local):** 2026-12-09
-- **Repo:** `/home/violeta/git-repos/foxy` (git `main`), nested `webdron/` checkout
+- **Repo:** `<home>/git-repos/foxy` (git `main`), nested `webdron/` checkout
 - **Authoring context:** OpenCode agent session (assistant) working with user `violeta`
 - **Continues:** [`../2026-12-08-foxy-livecoding-webdron-session/`](../2026-12-08-foxy-livecoding-webdron-session/)
 - **Purpose of this entry:** close out the two things that stopped Foxy being usable in
