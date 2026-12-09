@@ -229,16 +229,50 @@ async function run() {
     // Run the real path: load an example chip and evaluate it with Ctrl+Shift+Enter.
     await evaluate(`foxy.hush()`);
     await sleep(500);
-    await evaluate(
+    // The chip inserts the example into the editor's CodeMirror instance. The
+    // chip's handler needs `editor.cm`, which is set when the editor mounts —
+    // on a cold start that is after the first paint, so a single early click
+    // inserts nothing and the document stays empty. Click until the example
+    // shows up in a pane.
+    const chipFound = await evaluate(
         `(() => {
             const chip = [...document.querySelectorAll(".chip")]
                 .find((candidate) => candidate.textContent.trim() === "foxy drums");
+            if (!chip) return false;
             chip.click();
             return true;
         })()`,
     );
-    await sleep(300);
-    await evaluate(`document.querySelector(".cm-content")?.focus()`);
+    assert(chipFound, "the foxy drums example chip was not found");
+    let exampleText = "";
+    for (let attempt = 0; attempt < 40; attempt += 1) {
+        if (attempt > 0) {
+            await evaluate(
+                `(() => {
+                    const chip = [...document.querySelectorAll(".chip")]
+                        .find((candidate) => candidate.textContent.trim() === "foxy drums");
+                    chip?.click();
+                    return true;
+                })()`,
+            );
+        }
+        await sleep(250);
+        exampleText = await evaluate(
+            `[...document.querySelectorAll(".cm-content")]
+                .map((pane) => pane.innerText || "")
+                .find((text) => text.includes("p1.play")) || ""`,
+        );
+        if (exampleText.includes("p1.play")) break;
+    }
+    assert(
+        exampleText.includes("p1.play"),
+        `the example did not reach the editor (got ${JSON.stringify(exampleText.slice(0, 120))})`,
+    );
+    await evaluate(
+        `[...document.querySelectorAll(".cm-content")]
+            .find((pane) => (pane.innerText || "").includes("p1.play"))
+            ?.focus()`,
+    );
     await send("Input.dispatchKeyEvent", {
         type: "keyDown",
         key: "Enter",
