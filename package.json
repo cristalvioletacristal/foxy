@@ -1,9 +1,27 @@
 {
-  "name": "foxy",
-  "version": "0.2.0",
+  "name": "foxy-live",
+  "version": "0.3.0",
   "description": "FoxDot-style live coding for JavaScript and WebAudio",
   "type": "module",
   "license": "AGPL-3.0-or-later",
+  "author": "violeta",
+  "keywords": [
+    "live-coding",
+    "livecoding",
+    "foxdot",
+    "webaudio",
+    "superdough",
+    "patterns",
+    "music"
+  ],
+  "homepage": "https://codeberg.org/violeta/foxy#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://codeberg.org/violeta/foxy.git"
+  },
+  "bugs": {
+    "url": "https://codeberg.org/violeta/foxy/issues"
+  },
   "exports": {
     ".": "./src/index.js",
     "./session": "./src/session.js",
@@ -15,7 +33,17 @@
     "./timevar": "./src/timevar.js",
     "./player": "./src/player.js",
     "./sinks/superdough": "./src/sinks/superdough.js",
-    "./sinks/webdron": "./src/sinks/webdron.js"
+    "./sinks/webdron": "./src/sinks/webdron.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "src/"
+  ],
+  "sideEffects": [
+    "./src/patterns/playstring.js"
+  ],
+  "publishConfig": {
+    "access": "public"
   },
   "scripts": {
     "test": "node --test test/",

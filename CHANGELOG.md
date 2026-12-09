@@ -7,23 +7,42 @@ and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-09
+
+First public release: the repository and the npm package are now publishable,
+and the webdron integration no longer needs a modified copy of webdron.
+
+### ⚠️ Breaking
+
+- The npm package is named **`foxy-live`**, not `foxy` — the name `foxy` is taken on npm by an unrelated project, so `from "foxy-live"` is the import. Nothing was ever published under the name `foxy`. The repository keeps the name `foxy`.
+- The repository no longer contains the `FoxDot/`, `sc3-plugins/` and `webdron/` checkouts. They were gitlinks without a `.gitmodules` file, so a fresh clone could not resolve them — the webdron commit existed on no remote at all. The directories are now gitignored; see `docs/RUNNING.md` for how to obtain them.
+
 ### Added
 
 - `.` as an explicit rest in play strings (`"x.o."`); whitespace remains a rest for FoxDot compatibility. Each character still selects a sample, so one player can play a whole drum machine.
+- `patches/webdron/` — the webdron support as a reviewable patch series over a pinned upstream commit, plus `tools/setup-webdron.sh` to build the checkout. No fork, no vendored modification.
+- `docs/RUNNING.md` (how to run everything) and `docs/PUBLISHING.md` (how the repository and package are published).
+- `LICENSE` (AGPL-3.0 text) and attribution for the FoxDot-derived fixtures.
 
 ### Fixed
 
 - Foxy audio in webdron: the plugin now reserves a superdough orbit and connects it to webdron's `masterOutput`. webdron disables superdough's direct destination path, so Foxy previously scheduled silently.
 - `p1.play("x.o-x.o-")` in the webdron editor threw `TypeError: Player.play() needs a non-empty synth name`. webdron's compiler rewrites double-quoted strings into mini-notation, so Foxy received a `Pattern` instead of a play string. `registerPlainStringCall()` in webdron core lets the plugin declare `p1..p9`/`foxy` as plain-string hosts; single quotes also work.
 - The webdron smoke now evaluates an example through the real editor and compiler instead of only using `Runtime.evaluate`, which bypassed the string lowering that caused the bug.
+- The webdron smoke now clicks the example chip until it lands in the editor. The chip's handler needs the editor's CodeMirror instance, which is created after the first paint, so on a cold start the click was dropped and the document stayed empty.
 - `foxy.audioStatus()` reports the routed `orbit` number.
 - Webdron examples and docs use `p1..p9` as voice labels instead of drum names, so `p1.play("x.o-x.o-")` reads as one drum machine rather than a kick-only player.
 - The webdron smoke now waits for the first scheduled event when the audio clock advances and checks the routed orbit, rather than always reporting `schedulingVerified: false`.
 
+### Changed
+
+- The webdron delta against upstream shrank from 402 to 385 added lines, and its **core** part from 70 to 53: `connectOrbitToMaster()` re-implemented APIs upstream already exports, so the core change is now a single exported orbit counter. The two core patches are written to be upstreamable on their own — each one leaves webdron's core loadable on its own.
+- `npm publish` would have packed the vendored checkouts — 81 MB unpacked, 44 MB as a tarball; `package.json` now sets `"files": ["src/"]`, so the package is 14 files and 37 kB.
+
 ### Tests
 
 - `npm test`: 140 pass, 0 fail.
-- `npm run test:webdron`: passes wiring + orbit + scheduling checks (`schedulingVerified: true` when the headless clock advances), and evaluates a Foxy example through the real editor/compiler path.
+- `npm run test:webdron`: passes wiring + orbit + scheduling checks (`schedulingVerified: true` when the headless clock advances), and evaluates a Foxy example through the real editor/compiler path. Verified against a webdron checkout built from `patches/webdron/` alone: `p1`/`p2`/`p3` playing with 15/14/58 events, 0 page exceptions.
 - webdron `packages/core/tests/compile.test.mjs`: covers `registerPlainStringCall()`, including the `foxy("drums").play(...)` wrapper.
 - Manual audible check in a real browser (webdron, 2026-12-09): passed. Drums, live set, synth and controls all sound; edits update in place.
 
