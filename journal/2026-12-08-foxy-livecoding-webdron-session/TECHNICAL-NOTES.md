@@ -76,6 +76,12 @@ foxy.status()
   smoke test. Confirms `window.foxy`, one player after re-evaluation, memoized
   facade, the four Foxy example chips, a pitched `saw` voice, live
   `setcps(1)` -> 240 bpm, and zero page exceptions.
+- The plugin now binds webdron's real `ac` (from `@webdron/core`) into
+  superdough, so Foxy cannot create a second silent AudioContext.
+- **Headless audio limitation:** Chromium reports `state: "running"` but freezes
+  `currentTime` near 0.04 s with no audio device, so the smoke test cannot prove
+  audible scheduling. It prints `schedulingVerified: false` and leaves the
+  audible last mile to the manual checklist.
 
 ## Known limitations / risks
 

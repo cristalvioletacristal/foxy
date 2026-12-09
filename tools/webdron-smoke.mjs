@@ -117,23 +117,58 @@ async function run() {
     }
     assert(foxyType === "function", "window.foxy was not installed");
 
-    // Start audio the way a user would.
+    // Start audio the way a user would. A programmatic button.click() is not a
+    // trusted gesture, so the AudioContext can stay suspended at currentTime 0
+    // and nothing ever schedules. Dispatch a real key event through CDP to
+    // unlock audio, then click the transport button for good measure.
+    await send("Input.dispatchKeyEvent", {
+        type: "keyDown",
+        key: "a",
+        code: "KeyA",
+        windowsVirtualKeyCode: 65,
+        nativeVirtualKeyCode: 65,
+    });
+    await send("Input.dispatchKeyEvent", {
+        type: "keyUp",
+        key: "a",
+        code: "KeyA",
+        windowsVirtualKeyCode: 65,
+        nativeVirtualKeyCode: 65,
+    });
     await evaluate(`(() => {
         const button = [...document.querySelectorAll("button")]
             .find((candidate) => /start|play|audio|sound/i.test(candidate.textContent || ""));
         if (button) button.click();
         return Boolean(button);
     })()`);
-    await sleep(1500);
 
     await evaluate(`foxy("bd").play("x---", {dur: 1})`);
-    await sleep(2500);
 
-    const status = await evaluate("foxy.status()");
+    // New players start at the next bar and the session only initialises once
+    // audio is running, so poll for readiness rather than guessing a wait.
+    let status = {ready: false};
+    for (let attempt = 0; attempt < 40; attempt += 1) {
+        status = await evaluate("foxy.status()");
+        if (status?.running) break;
+        await sleep(250);
+    }
+    await sleep(1500);
+    status = await evaluate("foxy.status()");
+
     assert(status.running, "session is not running");
     assert(status.players.length === 1, `expected 1 player, got ${status.players.length}`);
     assert(status.players[0].name === "bd", "unexpected player name");
     assert(status.players[0].playing, "player did not start");
+
+    const audio = await evaluate("foxy.audioStatus()");
+    assert(audio, "foxy.audioStatus() is empty; the plugin did not bind an AudioContext");
+    assert(audio.state === "running", `AudioContext is ${audio.state}, not running`);
+
+    // Headless Chromium reports a running context whose clock stalls at ~0.04s
+    // when there is no audio device, so event emission is not a reliable
+    // assertion here. When the clock does advance, verify it; otherwise say so
+    // and leave the audible check to a human.
+    const schedulingVerified = status.players[0].eventsPlayed > 0;
 
     const reeval = await evaluate(`(() => {
         const before = foxy.session().players.size;
@@ -162,12 +197,12 @@ async function run() {
     await evaluate(
         `foxy("bass").play("saw", [0, 0, 7, 5], {dur: 1/2, oct: 2, amp: 0.2, scale: "minor"})`,
     );
-    await sleep(800);
-    const voices = await evaluate("foxy.status().players.map((player) => [player.name, player.playing])");
-    assert(
-        voices.some(([name, playing]) => name === "bass" && playing),
-        `pitched voice did not start: ${JSON.stringify(voices)}`,
+    await sleep(2500);
+    const voices = await evaluate(
+        "foxy.status().players.map((player) => [player.name, player.playing, player.eventsPlayed])",
     );
+    const bass = voices.find(([name]) => name === "bass");
+    assert(bass && bass[1], `pitched voice did not start: ${JSON.stringify(voices)}`);
 
     let tempo = null;
     const hasSetcps = await evaluate('typeof setcps === "function"');
@@ -187,6 +222,8 @@ async function run() {
                 reeval,
                 examples: foxyChips,
                 voices,
+                audio,
+                schedulingVerified,
                 bpm: tempo ?? status.bpm,
                 exceptions: exceptions.length,
             },
@@ -194,11 +231,18 @@ async function run() {
             2,
         ),
     );
+
+    if (!schedulingVerified) {
+        console.warn(
+            "NOTE: headless Chromium's audio clock stalled, so audible scheduling was not verified.\n" +
+                "      Play a Foxy example in the webdron editor with sound on to check the last mile.",
+        );
+    }
 }
 
 try {
     await run();
-    console.log("PASS: webdron Foxy live-coding smoke test");
+    console.log("PASS: webdron Foxy live-coding wiring");
 } catch (error) {
     console.error("FAIL:", error?.message ?? error);
     process.exitCode = 1;

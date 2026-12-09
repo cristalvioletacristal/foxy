@@ -35,10 +35,16 @@ proxy falls through to real globals.
   sound. They can run alongside webdron's own `sd()` because they share the
   same `AudioContext` and superdough backend.
 
+The plugin takes `ac` from `@webdron/core` and binds it with
+`superdough.setAudioContext(ac)`. Importing bare `superdough` from a plugin can
+resolve to a separate module instance; without this step `getAudioContext()`
+would create a second, silent context whose clock is not webdron's transport.
+
 ## Try it in the editor (2 minutes)
 
 1. Start webdron: `cd webdron && pnpm dev`, open `http://localhost:3000/`.
-2. Click the play/transport button once so the `AudioContext` is running.
+2. Click once in the page or press a key, then click the play/transport button.
+   Browsers keep audio suspended until a real user gesture.
 3. Open **Settings → examples** and click **foxy drums** (or **foxy live set**).
 4. Press `Ctrl+Shift+Enter` to evaluate the whole document, or put the cursor in
    one blank-line-separated block and press `Ctrl+Enter`. Only that voice is
@@ -48,10 +54,18 @@ proxy falls through to real globals.
    player is updated in place, not duplicated.
 6. **foxy controls** has `foxy.status()`, `foxy.setBpm(150)`, `foxy.only("bd")`,
    `p1.play(...)` and `foxy.hush()` blocks to try while playing.
+7. If you hear nothing, evaluate `foxy.audioStatus()`. It should report
+   `state: "running"` and a `currentTime` that keeps increasing.
 
 The headless equivalent is `npm run test:webdron` (requires the dev server and
-Chromium); it checks the chips are present, a pitched voice starts, re-evaluation
-does not duplicate, `setcps(1)` reaches 240 bpm, and no page exception fires.
+Chromium). It checks the plugin installs, one player survives re-evaluation,
+`foxy(name)` is memoized, the example chips are present, a pitched voice starts,
+`setcps(1)` reaches 240 bpm, and no page exception fires.
+
+Headless Chromium has no audio device, so its `AudioContext` often reports
+`running` while `currentTime` stalls around 0.04 s. In that case the test says
+`schedulingVerified: false` and asks for the audible manual check above; it does
+not pretend to have heard anything.
 
 ## Usage (inside webdron)
 
@@ -69,6 +83,7 @@ foxy("bd").stop()   // graceful, before the next step
 foxy.hush()         // silence everything now
 foxy.only("bd")     // keep one voice
 foxy.status()       // {running, bpm, beat, bar, players, lastError}
+foxy.audioStatus()  // {state, currentTime, sampleRate} — "why is it silent?"
 ```
 
 `foxy("bd")` is memoized: two calls return the same facade, and the underlying

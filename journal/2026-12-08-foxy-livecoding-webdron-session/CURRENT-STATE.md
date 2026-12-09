@@ -29,16 +29,18 @@ webdron through a real Nuxt plugin.
 ## Verification
 
 - `npm test` -> **137 pass, 0 fail**.
-- `npm run test:webdron` (dev server on `localhost:3000`) -> **PASS**:
-  - `window.foxy` installed
+- `npm run test:webdron` (dev server on `localhost:3000`) -> **PASS (wiring)**:
+  - `window.foxy` installed and bound to webdron's own `AudioContext`
   - one player after re-evaluation
   - `foxy(name)` memoized
   - four Foxy example chips discovered
   - a pitched `saw` voice starts
   - `setcps(1)` -> 240 bpm
   - zero page exceptions
-- Manual browser use is still worth repeating (audible playback, alongside
-  `sd()`).
+- **Not automatically verified:** audible scheduling. Headless Chromium stalls
+  the audio clock at ~0.04 s with no output device, so the test reports
+  `schedulingVerified: false`. `docs/WEBDRON-INTEGRATION.md` has the 2-minute
+  manual checklist; `foxy.audioStatus()` diagnoses a silent `AudioContext`.
 
 ## Git state
 
