@@ -1,5 +1,13 @@
 # Session Journal: the live-coding syntax, and what the audio actually does
 
+> **Historical snapshot. The cursor behaviour measured in §3a was changed by
+> [ADR 0003](../../docs/adr/0003-phase-continuous-reevaluation.md): a
+> re-evaluated player now keeps its pattern cursor instead of restarting it.
+> Continued by
+> [`../2026-12-09-foxdot-parity-and-phase-continuity/`](../2026-12-09-foxdot-parity-and-phase-continuity/).**
+> The `dur`-unit hypothesis in §3a was also disproved after this entry — the
+> units were right all along; the phase was not.
+
 - **Date (local):** 2026-12-09
 - **Repo:** `<home>/git-repos/foxy` (git `main`), nested `webdron/` checkout
 - **Authoring context:** OpenCode agent session (assistant) working with user `violeta`
@@ -95,7 +103,14 @@ step cursor: 1   nextBeat: 0.75
 
 The kick that was due at beat 0.25 moved to beat 0.5. Every re-evaluation moves
 the pattern by up to one step relative to the bar, so a line that is re-evaluated
-often drifts across the beat instead of locking to it. That part is a
+often drifts across the beat instead of locking to it.
+
+> **Superseded (measured after this entry): the cursor is no longer reset.**
+> [ADR 0003](../../docs/adr/0003-phase-continuous-reevaluation.md) made
+> re-evaluation phase-continuous: a playing player keeps its step counter and
+> indexes the new pattern by `step % newLength`, as FoxDot does, so the
+> pattern no longer drifts across the beat. The measurement above describes
+> the behaviour before that change. That part is a
 quantisation/phase decision, and the owner is right that it is a quantisation
 matter — but "quantisation" here means *pattern phase*, not *when the swap
 happens*.
