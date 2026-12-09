@@ -27,6 +27,11 @@ repository) with
 - **No operator overloading.** JavaScript cannot overload `+`/`|`/`&`, so Foxy
   uses `.add()`, `.mul()`, `.pipe()`, `.zip()`, etc. Free helpers mirror names.
 - **No `>>`.** `p1.play("pads", ...)` replaces `p1 >> pads(...)`.
+  `p1` is a voice, not an instrument binding. The live voice facade also accepts
+  the short drum form: `p1.play("x.o-x.o-")` means
+  `p1 >> play("x.o-x.o-")`. The explicit low-level form is
+  `p1.play("play", "x.o-x.o-")`; the repeated "play" is the method name plus the
+  percussion synth name, not two instruments.
 - **`.` rests.** Foxy accepts `.` as a silence step in play strings (and keeps
   whitespace working for FoxDot compatibility). This makes beats readable:
   `"x.o-x.o-"`.
@@ -46,7 +51,7 @@ repository) with
 
 ## Partial or not implemented
 
-| Area | v0.2 status |
+| Area | v0.4 status |
 | --- | --- |
 | `()` play-string lacing | implemented |
 | `[]` play-string sub-hits | parsed into a tagged group; sink decides |

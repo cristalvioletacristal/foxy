@@ -1,6 +1,6 @@
-# Foxy live-coding contract (v0.2)
+# Foxy live-coding contract (v0.4, unreleased)
 
-**Status:** proposed. This is the contract the implementation and tests must satisfy.
+**Status:** implemented. This is the contract the implementation and tests must satisfy.
 **Audience:** Foxy core, webdron adapter, and anyone building an editor host.
 
 Live coding is not "run the program once". A performer keeps one musical process
@@ -16,7 +16,7 @@ The clock never restarts; a bad block never stops the music.
 - Changes land on a musical boundary, not wherever `Date.now()` happened to be.
 - The clock keeps running through errors, edits, and tempo changes.
 
-## Non-goals (v0.2)
+## Non-goals (v0.4)
 
 - No JavaScript `eval`/REPL inside Foxy core. The host (webdron) evaluates code;
   Foxy exposes a session API the host calls.
@@ -44,8 +44,11 @@ const session = createSession({
   onError: (payload) => {},   // {error, player, time, event}
 });
 
-session.player("drums");                      // stable Player for name "drums"
-session.play("drums", "play", "x.o-x.o-", {dur: 0.5}); // create-or-update
+const drums = session.voice("drums");         // stable live handle for name "drums"
+const bass = session.voice("bass");
+drums.play("x.o-x.o-", {dur: 0.5});           // synth "play" (drums)
+bass.play("saw", [0, 3, 7], {dur: 0.5});      // explicit synth + notes
+session.play("drums", "play", "x.o-x.o-", {dur: 0.5}); // explicit Player#play form
 session.stop("drums");                        // graceful: next step
 session.hush();                               // silence all players now
 session.only("drums");                        // stop every other player
@@ -62,9 +65,12 @@ session.status();
 //  eventsPlayed, errored}], lastError}
 ```
 
-`session.player(name)` is the only supported way to obtain a live player. Calling
-it twice with the same name returns the same object. Raw `new Player(...)` stays
-available for standalone scripts and tests.
+`session.voice(name)` is the live-coding handle: it is stable for a name, and
+its `play(string, options)` form supplies the percussion synth `"play"`. An
+explicit `play(synth, value, options)` call still works. `session.player(name)`
+returns the lower-level `Player` with the explicit signature only. Calling either
+accessor twice with the same name returns the same underlying player. Raw
+`new Player(...)` stays available for standalone scripts and tests.
 
 ## Evaluation semantics
 
@@ -130,12 +136,20 @@ Changes inside `webdron/` are allowed **only** for Foxy support.
   the name (`session.mjs` allows `name in globalThis` and `with(scope)` falls
   through to globals).
 - `foxy("drums").play("x.o-x.o-", {dur: 0.5})` maps to
-  `session.play("drums", "play", "x.o-x.o-", {dur: 0.5})`.
+  `session.voice("drums").play("x.o-x.o-", {dur: 0.5})`, which is
+  `session.play("drums", "play", "x.o-x.o-", {dur: 0.5})` in the explicit form.
 - `p1..p9` are installed as FoxDot-style voice labels. In a play string each
   character selects a sample (`x` kick, `o` snare, `-` closed hat, `.` rest), so
   `p1.play("x.o-x.o-")` is one drum machine, not a kick-only player.
 - `foxy.hush()`, `foxy.stop(name)`, `foxy.status()` delegate to the session.
 - `p(name)` returns the same facade as `foxy(name)`.
+- The plugin's `foxy(name)` has the same short `play(...)` call shape as
+  `session.voice(name)`, plus `stop`; it is asynchronous while the session
+  starts. `foxy.player(name)` returns the raw `Player` once the session is
+  ready.
+- `createFoxyRuntime().foxy(name)` returns `session.voice(name)`; its
+  `foxy.player(name)` returns the raw `Player`. `createWebdronBridge().player(name)`
+  is always the raw `Player`; use `bridge.voice(name)` for the short form.
 - The plugin registers those globals with `registerPlainStringCall()` from
   `@webdron/core` before any user code is compiled. webdron rewrites
   double-quoted strings into mini-notation, so without this declaration
@@ -145,7 +159,7 @@ Changes inside `webdron/` are allowed **only** for Foxy support.
 - A zero-webdron-change fallback may be documented (external userscript that
   imports an adapter served by Vite), but the plugin is the supported path.
 
-## Test scenarios (v0.2 gate)
+## Test scenarios (v0.4 gate)
 
 1. Re-evaluating one name keeps exactly one player and does not duplicate events.
 2. A new player starts at the next bar; `{quantise: false}` starts immediately.
@@ -157,8 +171,11 @@ Changes inside `webdron/` are allowed **only** for Foxy support.
    the scheduler keeps running.
 7. `hush()` stops all players; `only(name)` keeps only one.
 8. `status()` reports bar/beat/players/last error without throwing.
+9. `session.voice(name)` is stable, shares `session.player(name)`, and its short
+   `play("x.o-", options)` form emits `synth: "play"` without duplicating the
+   player. Explicit `play("play", ...)` and `play("saw", notes, ...)` still work.
 
-## Decisions confirmed for v0.2
+## Decisions confirmed for v0.4
 
 - Existing-player updates use `"step"` by default; `"bar"` is opt-in.
 - Player errors quarantine the player by default; `onPlayerError: "continue"`
@@ -167,7 +184,7 @@ Changes inside `webdron/` are allowed **only** for Foxy support.
   beat-continuous.
 - The webdron plugin imports Foxy through the `@foxy` Vite alias to `foxy/src`
   (override with `FOXY_SRC`), not a hardcoded `/@fs` path.
-- `foxy(name)` memoizes its facade per name; the session player is the stable
-  identity.
+- `foxy(name)` / `session.voice(name)` memoize one facade per name; the session
+  player is the stable identity, and every facade call delegates to it.
 - Audio durations use `clock.beatDuration(beats, atBeat)`; `beatsToSeconds` is
   only for absolute positions.

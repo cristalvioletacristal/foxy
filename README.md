@@ -10,11 +10,11 @@ WebAudio notes. A webdron plugin is included for live coding in the browser.
 
 ## Status
 
-v0.3 is implemented and tested: patterns, play strings, scales, clock,
-scheduler, `TimeVar`, players, and `FoxySession` — the live-coding layer that
-keeps one player per name and applies edits on musical boundaries. Audio
-rendering is deliberately outside this package (the webdron plugin wires it to
-superdough).
+v0.4 (unreleased) is implemented and tested: patterns, play strings, scales, clock,
+scheduler, `TimeVar`, players, `FoxySession`, and the `voice` live facade — the
+live-coding layer that keeps one player per name and applies edits on musical
+boundaries. Audio rendering is deliberately outside this package (the webdron
+plugin wires it to superdough).
 
 The project is **Foxy**. The npm package is planned as **`foxy-live`** — `foxy`
 is taken on npm by an unrelated project — and the repository is at
@@ -42,6 +42,138 @@ The core is pure ESM with no runtime dependencies and ships as source.
 
 ## Quick start
 
+Live coding is a long-lived session you re-evaluate, not a script that runs
+once. In the webdron editor, start audio and evaluate:
+
+```js
+p1.play("x.o-x.o-", {dur: 1/4});
+p2.play("saw", [0, 3, 7], {dur: 1/4, oct: 4});
+```
+
+Re-evaluate `p1` with a different string to update that voice; the set keeps
+playing. The name `p1` is a voice label; it does not select a drum. The
+webdron plugin installs `p1..p9`, `p(name)` and `foxy(name)`.
+
+The same live API is available from JavaScript through a session:
+
+```js
+import {createSession} from "foxy-live";
+
+const session = createSession({
+  bpm: 120,
+  sink: (event) => { /* send the event to your audio backend */ },
+});
+const p1 = session.voice("p1");
+const p2 = session.voice("p2");
+
+p1.play("x.o-x.o-", {dur: 0.5});       // percussion synth "play"
+p2.play("saw", [0, 3, 7], {dur: 0.5}); // pitched synth + notes
+session.start();
+```
+
+`session.voice(name)` is the live-coding handle and is stable for a name.
+`session.player(name)` returns the lower-level `Player`, whose explicit call is
+`play(synth, value, options)`.
+
+### Reading the syntax
+
+`p1` is a **voice** — the part you re-edit while the music keeps playing.
+`.play(...)` gives that voice a pattern. In FoxDot:
+
+```python
+p1 >> play("x.o-x.o-")   # voice p1 uses the "play" percussion synth
+p1 >> pads([0, 2, 4])    # same voice, different synth
+```
+
+Foxy's live form mirrors that:
+
+| FoxDot | Foxy live voice | Explicit low-level form |
+| --- | --- | --- |
+| `p1 >> play("x.o-x.o-")` | `p1.play("x.o-x.o-", {dur})` | `p1.play("play", "x.o-x.o-", {dur})` |
+| `p1 >> pads([0, 2, 4])` | `p1.play("pads", [0, 2, 4], {dur})` | same |
+
+The collision is only in the name: `.play()` is the method, and `"play"` is the
+percussion synth. There is one voice and one synth, not two instruments.
+`p1.play("x.o-x.o-")` supplies `"play"` for you. Other synths take notes or
+patterns, not play strings.
+
+### Drums and play strings
+
+One player can play a whole drum machine. Pass a play string as the first
+argument (the live form), or after the explicit `"play"` synth; each character
+selects a sample, and `.` is a rest:
+
+```js
+p1.play("x.o-x.o-", {dur: 1/4});
+// Same thing, explicit low-level Player#play form:
+p1.play("play", "x.o-x.o-", {dur: 1/4});
+```
+
+The default character map is FoxDot-flavoured: `x` kick, `o` snare, `-` closed
+hat, `=` open hat, `*` clap, `~` crash. Whitespace also acts as a rest for
+FoxDot compatibility. A player name is only a voice label, so `p1` and
+`foxy("drums")` address different voices but produce the same samples for the
+same string. Running both starts two drum machines.
+
+Use separate players when you want to mix the rows independently. Use a pitched
+synth name plus note values for melodic voices:
+
+```js
+p1.play("x...x...x...x...", {dur: 1/8});
+p2.play("saw", [0, 0, 7, 5], {dur: 1/2, oct: 2});
+```
+
+## Live coding
+
+A performance needs one long-lived session, not a fresh script per
+`Ctrl+Enter`. `createSession()` owns the clock, scheduler, players and sink:
+
+```js
+import {createSession} from "foxy-live";
+
+const session = createSession({
+  sink: (event) => { /* send the event to your audio backend */ },
+  bpm: 120,
+  defaultQuantise: "bar",   // new players start on the next bar
+  updateQuantise: "step",   // re-evaluated players keep their phase
+});
+
+session.start();
+
+const drums = session.voice("drums");
+drums.play("x.o-x.o-", {dur: 0.5});
+drums.play("x..ox..o", {dur: 0.5}); // updates the same player
+session.stop("drums");
+session.hush();
+
+session.bpm = 140;                 // queued for the next bar
+session.setBpm(140, {at: "now"});  // immediate, beat-continuous
+session.status();                  // bar/beat/players/last error
+```
+
+`session.play("drums", "play", "x.o-x.o-", {dur: 0.5})` is the same operation
+with the explicit `play(synth, value, options)` form.
+
+Rules that matter live:
+
+- `session.player(name)` is stable; re-evaluating a name never creates a second
+  scheduler entry.
+- New players start at `nextBar()`. Existing players keep `nextBeat` and restart
+  their pattern cursor at the swap boundary.
+- `session.bpm = x` / `session.setBpm(x)` are quantized by default; the playhead
+  never jumps when bpm changes. The low-level `clock.bpm = x` setter is
+  immediate and beat-continuous.
+- A player that throws is quarantined, reported, and does not stop the clock or
+  the other players.
+- `hush()` silences everything now; `only(name)` keeps one voice.
+
+See `docs/LIVECODING.md` for the full contract.
+
+## Embedding Foxy (low-level API)
+
+Hosts that do not need the live session can wire the clock, scheduler and players
+themselves. This is the standalone/test surface, not the recommended live API:
+
 ```js
 import {Clock, Scheduler, Player} from "foxy-live";
 
@@ -64,76 +196,11 @@ drums.play("play", "x.o-x.o-", {dur: 0.5});
 scheduler.start();
 ```
 
-`Player` registers itself with the scheduler. `p1.stop()` stops at the next
-step; `p1.reset()` clears the player so it can be reused.
-
-### Drums and play strings
-
-One player can play a whole drum machine. Pass a play string to `play`; each
-character selects a sample, and `.` is a rest:
-
-```js
-p1.play("play", "x.o-x.o-", {dur: 1/4});
-```
-
-The default character map is FoxDot-flavoured: `x` kick, `o` snare, `-` closed
-hat, `=` open hat, `*` clap, `~` crash. Whitespace also acts as a rest for
-FoxDot compatibility. A player name is only a voice label, so `p1` and `drums`
-play the same samples for the same string:
-
-```js
-p1.play("play", "x.o-x.o-", {dur: 1/4});
-drums.play("play", "x.o-x.o-", {dur: 1/4}); // explicit synth name
-```
-
-Use separate players when you want to mix the rows independently. Use a synth
-name plus note values for pitched voices:
-
-```js
-drums.play("play", "x...x...x...x...", {dur: 1/8});
-bass.play("saw", [0, 0, 7, 5], {dur: 1/2, oct: 2});
-```
-
-## Live coding
-
-A performance needs one long-lived session, not a fresh script per
-`Ctrl+Enter`. `createSession()` owns the clock, scheduler, players and sink:
-
-```js
-import {createSession} from "foxy-live";
-
-const session = createSession({
-  sink: (event) => render(event),
-  bpm: 120,
-  defaultQuantise: "bar",   // new players start on the next bar
-  updateQuantise: "step",   // re-evaluated players keep their phase
-});
-
-session.start();
-
-session.play("drums", "play", "x.o-x.o-", {dur: 0.5});
-session.play("drums", "play", "x..ox..o", {dur: 0.5}); // updates the same player
-session.stop("drums");
-session.hush();
-
-session.bpm = 140;                 // queued for the next bar
-session.setBpm(140, {at: "now"});  // immediate, beat-continuous
-session.status();                  // bar/beat/players/last error
-```
-
-Rules that matter live:
-
-- `session.player(name)` is stable; re-evaluating a name never creates a second
-  scheduler entry.
-- New players start at `nextBar()`. Existing players keep `nextBeat` and restart
-  their pattern cursor at the swap boundary.
-- Tempo changes are quantized by default; the playhead never jumps when bpm
-  changes.
-- A player that throws is quarantined, reported, and does not stop the clock or
-  the other players.
-- `hush()` silences everything now; `only(name)` keeps one voice.
-
-See `docs/LIVECODING.md` for the full contract.
+A `Player` constructed with a scheduler registers itself with it. `p1.stop()`
+stops at the next step; `p1.reset()` clears the player so it can be reused. The
+`Player#play` signature is always explicit: `play(synth, value, options)`. Use
+`createSession()`/`session.voice(name)` when you want the short
+`play("x.o-x.o-", options)` form.
 
 ## Patterns
 
@@ -170,7 +237,7 @@ const wobble = V.exp([100, 1000], 4);   // exponential-ish interpolation
 Use a `TimeVar` anywhere an option accepts a pattern:
 
 ```js
-p1.play("pads", [0, 2], {dur: 0.5, amp: V([0.2, 0.8], 8, {clock})});
+p1.play("pads", [0, 2], {dur: 0.5, amp: V([0.2, 0.8], 8, {clock: session.clock})});
 ```
 
 `V()` falls back to a module-level default clock; pass `{clock}` or call
@@ -252,10 +319,12 @@ Foxy was built with heavy AI assistance: an agent wrote most of the code and
 the owner directed, reviewed and tested it. The repository carries the
 evidence rather than asking you to take that on trust.
 
-- `npm test` — 140 cases, including the live-coding contract gate.
+- `npm test` — 155 cases, including the live-coding contract gate.
 - `npm run test:webdron` — drives the real webdron editor and its compiler.
-- Audible playback was confirmed by ear in a real browser; a headless pass
-  cannot prove sound, so it is reported as wiring evidence only.
+- Audible playback was confirmed by ear in a real browser for v0.3. The v0.4
+  voice-facade change is verified through the real editor/compiler path and the
+  headless smoke, not by a new audible pass; a headless pass cannot prove sound,
+  so it is reported as wiring evidence only.
 - `journal/` records what was tried, what failed, and how each fix was checked.
 - `docs/adr/` records the decisions and what they trade away.
 
@@ -272,7 +341,7 @@ The agent skills vendored under `.agents/skills/` come from
 [claude-skills-pro](https://github.com/Hahaknight/claude-skills-pro) (MIT);
 `skills-lock.json` records the exact revisions.
 
-## Non-goals for v0.3
+## Non-goals for v0.4
 
 Python `>>` syntax, the FoxDot IDE, OSC/SuperCollider transport, MIDI, FoxDot
 sample banks, Strudel phase/cycle lock, and 1:1 SuperCollider synth/effect

@@ -47,7 +47,7 @@ Work down this list in order:
 
 - **Late by about a bar:** normal for a new player. New players start at the next bar by default. Use `{quantise: false}` / `"now"` only when you intentionally want an immediate start.
 - **Updated voice changed late:** updates default to `"step"` (next generated step). Use `{quantise: "bar"}` when you want the swap to land on a bar boundary.
-- **Duplicated sound:** do not create players outside the session. Use `foxy("name")` / `session.play("name", ...)` so the name maps to one stable player. Re-evaluating the same name should update, not duplicate.
+- **Duplicated sound:** do not create players outside the session. Use `foxy("name")` / `session.voice("name")` / `session.play("name", ...)` so the name maps to one stable player. Re-evaluating the same name should update, not duplicate.
 - **Still feels off:** there is a small scheduling lookahead/latency trade-off. Very low latency can make timing fragile; the default is tuned for stable playback. Report the exact case if it is musically noticeable.
 
 ## Bad code / player errors

@@ -85,10 +85,13 @@ editor integration itself.
 
 The headless equivalent is `npm run test:webdron` (requires the dev server and
 Chromium). It checks the plugin installs, one player survives re-evaluation,
-`foxy(name)` is memoized, Foxy has a routed orbit, the example chips are
-present, a pitched voice starts, `setcps(1)` reaches 240 bpm, and no page
-exception fires. When the headless audio clock advances it also requires the
-first player to emit events (`schedulingVerified: true`).
+`foxy(name)` is memoized, `foxy.player(name)` returns the session player,
+`foxy.player`/`foxy.only`/`foxy.stop` work through the editor compiler with
+plain-string voice names, Foxy has a routed orbit, the example chips are
+present, a pitched voice starts, `setcps(1)` reaches 240 bpm, a bad facade call
+reaches `foxy.status().lastError`, and no unexpected page exception fires. When the
+headless audio clock advances it also requires the first player to emit events
+(`schedulingVerified: true`).
 
 Headless Chromium may have no audio device: its `AudioContext` can report
 `running` while `currentTime` stalls around 0.04 s. In that case the test says
@@ -115,8 +118,10 @@ foxy.audioStatus()  // {state, currentTime, sampleRate, orbit}
 ```
 
 `foxy("drums")` is memoized: two calls return the same facade, and the underlying
-`session.player("drums")` is always the same `Player`. The name is a voice label,
-not a sample name.
+`session.voice("drums")`/`session.player("drums")` is always the same playing
+voice. The name is a voice label, not a sample name. Once audio has started,
+`foxy.player("drums")` returns the raw `Player`; before that it throws because
+the session does not exist yet.
 
 FoxDot-style globals are also installed: `p1..p9` and `p("name")`.
 
@@ -168,7 +173,9 @@ p2.play("saw", [0, 3, 7], {dur: 1/4})               // explicit synth + value
 ```
 
 The short form is only for `play` strings. `play("saw")` is a play string of
-the characters `s`, `a`, `w`; use `play("saw", [...])` for the synth.
+the characters `s`, `a`, `w`; use `play("saw", [...])` for the synth. The same
+normalization lives in `session.voice(name)`, so the short form is not
+webdron-only. Raw `Player#play(synth, value, options)` remains explicit.
 
 ### Double quotes and the webdron compiler
 
@@ -184,12 +191,23 @@ for (const name of ["p1", "p2", /* … */ "p", "foxy"]) registerPlainStringCall(
 
 `registerPlainStringCall(object, method = "play")` marks `object(...)` and
 `object.method(...)` as taking plain strings. That covers `p1.play("x.o-x.o-")`
-and also the voice name in `foxy("drums").play(...)`.
+and the voice name in `foxy("drums").play(...)`. The `foxy` facade's other
+voice-name methods are registered explicitly too:
 
-Without it, Foxy receives a Strudel `Pattern` instead of a string and throws
-`TypeError: Player.play() needs a non-empty synth name`. If you are outside
-this checkout, single quotes work with no core change at all
-(`p1.play('x.o-x.o-')`), because webdron leaves single-quoted text alone.
+```js
+registerPlainStringCall("foxy", "player");
+registerPlainStringCall("foxy", "stop");
+registerPlainStringCall("foxy", "only");
+```
+
+Without those, an editor block such as `foxy.only("p1")` receives a lazy
+mini-notation pattern instead of `"p1"` and can hush the wrong voices.
+
+Without it, Foxy receives a Strudel `Pattern` instead of a string and the
+facade reports `TypeError: voice.play() needs a non-empty synth name or play
+string` through `session.reportError`. If you are outside this checkout, single
+quotes work with no core change at all (`p1.play('x.o-x.o-')`), because webdron
+leaves single-quoted text alone.
 
 ## Implementation files
 

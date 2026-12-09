@@ -7,13 +7,62 @@ and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2
 
 ## [Unreleased]
 
+Target: **0.4.0**.
+
+### Added
+
+- `session.voice(name)` — a stable live-coding handle over the session player.
+  Its short form `voice.play("x.o-x.o-", {dur})` uses the percussion synth
+  `"play"`; the explicit `voice.play("saw", [0, 3, 7], {dur})` form names a
+  pitched synth. The facade delegates to the same `Player`, so it never creates
+  a second scheduler entry.
+- `createWebdronBridge().voice(name)` and a voice facade for
+  `createFoxyRuntime().foxy(name)`. Raw players remain available through
+  `createFoxyRuntime().foxy.player(name)`, `bridge.player(name)`, and the
+  webdron global `foxy.player(name)` once the session is ready.
+
+### ⚠️ Breaking
+
+- `createFoxyRuntime().foxy(name)` now returns the live voice facade, matching
+  the webdron editor's `p1..p9`/`foxy(name)` handles. Use `.player` or
+  `foxy.player(name)` for the raw `Player`.
+
+### Changed
+
+- The README now leads with the live syntax and moves
+  `Clock`/`Scheduler`/`Player` to the embedding section.
+- The webdron plugin delegates play-argument normalization to
+  `session.voice(name)` instead of keeping its own copy.
+
 ### Fixed
 
+- `Player#play` now rejects an options object passed as the pattern instead of
+  silently treating it as a synth name (which produced no sound).
+  `play("x.o-", {dur})` must go through `session.voice(name)`; raw
+  `Player#play` stays explicit.
+- `foxy.play(name, playString, options)` in the webdron plugin no longer
+  mis-normalizes the string as a synth name when options are present.
+- `foxy.player(name)`, `foxy.stop(name)` and `foxy.only(name)` are declared as
+  plain-string calls, so the editor compiler passes the voice name through
+  instead of a mini-notation pattern.
+- Facade errors in the webdron plugin now go through `session.reportError`, so
+  `foxy.status().lastError` and `onError` see them.
+- README examples no longer reference an undefined `bass` player or imply that
+  two different player names are the same voice.
 - `npm test` now names the test files explicitly (`node --test test/*.test.js`).
   `node --test test/` stopped meaning "search this directory" in Node 22, so
   the suite failed there — the first public CI run was red on Node 22 and 24.
 - The install instructions use `npm install --allow-git=all …`: npm 12 refuses
   git dependencies by default, so the plain command failed with `EALLOWGIT`.
+
+### Tests
+
+- `npm test`: 155 pass, including the voice-facade identity, short-form,
+  re-evaluation, quantise, explicit-form and adapter-parity cases in
+  `test/livecoding.test.js`.
+- `npm run test:webdron`: checks `foxy.play(name, playString, options)` keeps
+  the default `"play"` synth and that a bad facade call reaches
+  `foxy.status().lastError`.
 
 ## [0.3.0] - 2026-12-09
 

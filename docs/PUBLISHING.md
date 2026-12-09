@@ -94,16 +94,16 @@ wiring. Run it by hand before a release.
 
 ## Release checklist
 
-1. `npm test` — 140 tests, 0 fail.
+1. `npm test` — 155 tests, 0 fail.
 2. `npm run test:webdron` — needs the webdron dev server and Chromium.
    Wiring evidence only; the audible check stays human.
 3. Update `CHANGELOG.md`: fold `[Unreleased]` into the new version, and bump
    `package.json`.
 4. `git commit` the version bump.
-5. `npm version 0.3.0` — refuses a dirty tree, so it comes after the commit;
-   it writes the version and creates the annotated tag.
-6. `git push origin main` then `git push origin v0.3.0` (name the tag — do not
-   use `--tags`).
+5. `npm version <next-version>` — refuses a dirty tree, so it comes after the
+   commit; it writes the version and creates the annotated tag.
+6. `git push origin main` then `git push origin v<next-version>` (name the tag —
+   do not use `--tags`).
 7. `npm publish` (after `npm login`). `publishConfig.access` is already
    `public`, so no extra flag is needed.
 

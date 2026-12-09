@@ -76,8 +76,8 @@ the repo, so it should not be a surprise later.
   mutable `Scale`/`Root` defaults, `docs/FOXY-SYNTAX.md`, and
   `test/syntax-sugar.test.js`.
 - It predates the v0.2 session layer. Its core-level `p1.play("x-o-")` short
-  form now overlaps with the host-level argument normalisation in the webdron
-  plugin (`normalizePlayArgs`), and it touches `src/player.js` and
+  form now overlaps with the live `session.voice(name)` normalisation
+  (`normalizePlayCall` in `src/session.js`), and it touches `src/player.js` and
   `src/session.js`, which have changed substantially since.
 - **Decision needed, not taken here:** either rebase it onto `main`, drop the
   duplicated play-string short form, and test the `p1.pads()` proxy against the

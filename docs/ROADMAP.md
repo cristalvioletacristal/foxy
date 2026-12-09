@@ -1,6 +1,6 @@
 # Foxy roadmap
 
-Foxy is a small JavaScript, FoxDot-style live-coding library: a long-lived session owns the beat clock, named players, and a pluggable audio/event sink so a performer can re-evaluate code without restarting the music. v0.2 delivers that session layer and a working webdron adapter; deeper transport lock and packaging are next.
+Foxy is a small JavaScript, FoxDot-style live-coding library: a long-lived session owns the beat clock, named players, and a pluggable audio/event sink so a performer can re-evaluate code without restarting the music. v0.4 (unreleased) delivers that session layer, the live `voice` facade and a working webdron adapter; deeper transport lock and packaging are next.
 
 ## Phase status
 
@@ -15,7 +15,7 @@ Foxy is a small JavaScript, FoxDot-style live-coding library: a long-lived sessi
 | 6. One editor adapter | Done (webdron) | Nuxt client plugin (in the webdron checkout, `packages/website/plugins/foxy.client.js`) installs global `foxy(name)`, `p1..p9`, `p(name)`; `@foxy` Vite alias to Foxy `src`; binds webdron `ac` from `@webdron/core` into superdough (one AudioContext); reserves a superdough orbit and wires it into webdron's `masterOutput`; follows live `cps`; exposes `foxy.audioStatus()`. Four auto-discovered examples: `foxy drums`, `foxy live set`, `foxy synth`, `foxy controls`. | Flok adapter; other editors. Decide whether the webdron plugin ships in the webdron fork or as an installable Foxy host package. |
 | 7. Rehearse + release | In progress (manual check passed) | v0.3.0: the repository and its `v0.3.0` tag are published at <https://github.com/cristalvioletacristal/foxy>; the npm package is prepared but deliberately not published yet. Automated tests pass; webdron smoke passes wiring + orbit + scheduling checks and evaluates an example through the real editor/compiler. Audible playback confirmed in a real browser on webdron: drums, live set, synth and controls all sound. The webdron support is a patch series (`patches/webdron/`) over a pinned upstream commit instead of a modified checkout. | Publish to npm when a consumer exists; rehearse a full set (tempo changes, `only`, `hush`, edits mid-groove) before relying on it live. |
 
-## Architecture (v0.2)
+## Architecture (v0.4)
 
 ```mermaid
 flowchart LR
@@ -27,9 +27,9 @@ flowchart LR
     Sink --> Audio["Audio backend\n(shared AudioContext)"]
 ```
 
-## What v0.2 guarantees
+## What v0.4 guarantees
 
-- **Identity:** `session.player(name)` / `foxy(name)` is stable. Re-evaluating a name updates the same player; it does not create a second scheduler entry.
+- **Identity:** `session.player(name)`, `session.voice(name)` and the host's `foxy(name)` are stable. Re-evaluating a name updates the same player; it does not create a second scheduler entry.
 - **Timing:** a new player starts at the next bar by default. A re-evaluated playing player keeps `nextBeat` and restarts its pattern cursor at the edit boundary. Update default quantise is `"step"`; `"bar"` is opt-in. `stop()` is graceful (before the next step); `hush()` silences now.
 - **Tempo:** the clock is beat-continuous across tempo changes (no playhead jump). `clock.bpm = x` is immediate; `session.setBpm(x)` is next-bar quantised. Numeric past tempo beats throw `RangeError`. Audio durations use `clock.beatDuration(beats, atBeat)`.
 - **Errors:** a throwing player is isolated, reported as `{error, player, time, event}`, and quarantined; the clock and other players keep running. Sink errors are reported and do not stop the clock.

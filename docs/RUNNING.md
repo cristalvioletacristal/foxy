@@ -20,7 +20,7 @@ Foxy core has **no runtime dependencies** — there is nothing to install for
 ## A. Core only, no browser
 
 ```bash
-npm test            # node --test test/
+npm test            # node --test test/*.test.js
 npm run test:watch  # re-run on change
 ```
 

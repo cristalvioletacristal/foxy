@@ -5,9 +5,9 @@ discrete event model and vocabulary, and renders through a pluggable sink so it
 can sit on top of WebAudio (and webdron's superdough backend). It does not embed
 SuperCollider, Python, or a second audio engine.
 
-**Status:** v0.2. The event core and the live `FoxySession` are implemented and
-covered by the test suite. Audio rendering is still a sink concern; the bundled
-webdron plugin wires the sink to superdough.
+**Status:** v0.4 (unreleased). The event core, the live `FoxySession`, and the `voice` live
+facade are implemented and covered by the test suite. Audio rendering is still a
+sink concern; the bundled webdron plugin wires the sink to superdough.
 
 ## Goal
 
@@ -20,14 +20,14 @@ Give JavaScript users the FoxDot feel:
 - scales, roots, octaves, MIDI/frequency conversion
 - `TimeVar`s (`var([0, 2], 4)`, `linvar`, `expvar`)
 
-## Non-goals for v0.2
+## Non-goals for v0.4
 
 - Python's `>>` syntax or a Python parser. Foxy uses JavaScript method calls.
 - FoxDot IDE, REPL, UDP/OSC/SuperCollider transport, MIDI, FoxDot sample banks.
 - 1:1 SuperCollider synth/effect parity. Foxy emits events; sound design is a
   separate backend concern.
 - Strudel cycle/phase lock, Flok, collab sync, or a second scheduler.
-- Full generator-pattern library. v0.2 covers the container/sequence core below.
+- Full generator-pattern library. v0.4 covers the container/sequence core below.
 
 ## Public API
 
@@ -37,17 +37,22 @@ import {createSession, Clock, Scheduler, Player, P, PGroup, parsePlayString, Sca
 // Recommended host API: one long-lived session per performance.
 const session = createSession({sink: (event) => {}, bpm: 120});
 session.start();
-session.play("drums", "play", "x.o-x.o-", {dur: 0.5});
+
+const p1 = session.voice("p1");
+const p2 = session.voice("p2");
+p1.play("x.o-x.o-", {dur: 0.5});              // synth "play" (drums)
+p2.play("saw", [0, 3, 7], {dur: 0.5});        // explicit synth + notes
+
+const drums = session.voice("drums");
+drums.play("x.o-x.o-", {dur: 0.5});
+session.play("drums", "play", "x.o-x.o-", {dur: 0.5}); // explicit Player#play form
 
 // Low-level API (standalone scripts, tests, custom hosts).
 const clock = new Clock({bpm: 120, meter: 4});
 const scheduler = new Scheduler({clock, sink: (event) => {}});
 
-const p1 = new Player("p1", {clock, scheduler});
-p1.play("pads", [0, 2, 4], {dur: 0.5, scale: "major", oct: 5});
-
-const drums = new Player("drums", {clock, scheduler});
-drums.play("play", "x.o-x.o-", {dur: 0.5});
+const lowLevel = new Player("p1", {clock, scheduler});
+lowLevel.play("pads", [0, 2, 4], {dur: 0.5, scale: "major", oct: 5});
 ```
 
 `FoxySession` (`docs/LIVECODING.md`) is the identity/lifecycle layer: it owns the
@@ -62,11 +67,18 @@ wrappers over it and must not keep their own registries.
 - `value`: a number, array, `Pattern`, `PGroup`, or play string. In a play
   string each character selects a sample (`x` kick, `o` snare, `-` closed hat,
   `=` open hat, …); `.` (and whitespace) is a rest. A player name is only a
-  voice label and never selects a sample.
+  voice label and never selects a sample. A plain options object here is
+  rejected instead of being treated as a pattern.
 - `options`: `dur`, `sus`, `amp`, `oct`, `root`, `scale`, `rate`, `pan`,
   `sample`, `delay`, plus effect/backend options such as `room` or `verb`. Each
   may be a scalar, array, `Pattern`, or `TimeVar`. Unknown options are resolved
   per event and passed through to the sink.
+
+`session.voice(name)` is the live-facing handle. Its short form
+`voice.play(value, options)` uses synth `"play"`; `voice.play(synth, value,
+options)` remains explicit. The facade delegates to the same `Player`, so it
+does not add a second scheduler entry. An empty or non-string first argument
+throws `TypeError`.
 
 `Player#stop()` stops at the next scheduled step. `Player#reset()` clears the
 player state so it can be reused.
@@ -176,7 +188,7 @@ are `null`.
   `session.on("error")`/`onError`, and quarantined by default. A throwing sink
   is caught too and never stops the clock.
 
-## Test scenarios (v0.2 gate)
+## Test scenarios (v0.4 gate)
 
 1. `P([0,1,2])[0..7]` cycles; negative index works.
 2. Nested lacing matches FoxDot's oracle fixture.
@@ -198,6 +210,8 @@ are `null`.
 17. `session.setBpm` waits for the next bar; `{at: "now"}` applies immediately.
 18. One throwing player does not stop the scheduler or the other players.
 19. `hush()`, `only()` and `status()` behave without throwing.
+20. `session.voice(name)` is stable, shares the session player, and its short
+    form emits `synth: "play"` while explicit synth/value forms stay unchanged.
 
 ## Integration boundary
 
@@ -210,5 +224,5 @@ live `cps`. Foxy core must not import webdron internals.
 
 Pure ESM package, no runtime dependencies, Node's built-in test runner. No
 changes to `FoxDot/` or `sc3-plugins/`. Changes inside `webdron/` are limited to
-adding Foxy support. v0.2 owns the live session and is a deliberate pre-1.0 API
+adding Foxy support. v0.4 owns the live session and is a deliberate pre-1.0 API
 break; the event object contract is unchanged.
