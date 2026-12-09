@@ -212,6 +212,12 @@ i.e. the same FoxDot line is four times faster in Foxy, and the owner's "it
 does not keep looping in the same beat" is partly a unit bug rather than a
 quantisation bug. `docs/FOXDOT-PARITY.md` does not mention this at all today.
 
+> **Correction (measured after these notes): this hypothesis is disproven.**
+> FoxDot's `dur` is in **beats**, not cycles (`FoxDot/FoxDot/lib/Players.py:680,696`),
+> so the factor is 1.0 and Foxy's units already match. The real divergence is
+> pattern phase on re-evaluation. Confirmed facts and citations:
+> [docs/FOXDOT-PARITY.md](../../docs/FOXDOT-PARITY.md#musical-time).
+
 ## 5. What webdron already provides
 
 For the redesign decision, the relevant pieces of the host:

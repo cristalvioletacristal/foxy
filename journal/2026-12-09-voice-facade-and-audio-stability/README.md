@@ -111,6 +111,11 @@ then not be drifting — it would be playing four times too fast, which *feels*
 like "not the same beat". **Confirm this before touching phase logic**; it is
 task 1 in [CURRENT-STATE.md](CURRENT-STATE.md).
 
+> **Correction (measured after this entry): this hypothesis is disproven.**
+> FoxDot's `dur` is in **beats**, not cycles, so the factor is 1.0 and Foxy's
+> units already match. The real divergence is pattern phase on re-evaluation.
+> Confirmed facts and citations: [docs/FOXDOT-PARITY.md](../../docs/FOXDOT-PARITY.md#musical-time).
+
 ### 3b. The audio is not stable — one mechanism confirmed, one still open
 
 **Confirmed: a stalled scheduler drops notes instead of catching up.** Foxy's
