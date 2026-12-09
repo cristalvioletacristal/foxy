@@ -1,0 +1,62 @@
+# Dependencies
+node_modules/
+
+# Build output and caches
+dist/
+build/
+coverage/
+.nyc_output/
+.nuxt/
+.output/
+.nitro/
+.cache/
+*.tsbuildinfo
+.eslintcache
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+# Editor and OS files
+.DS_Store
+._*
+Thumbs.db
+Desktop.ini
+.idea/
+.vscode/
+*.swp
+*~
+
+# Local scratch
+tmp/
+*.tmp
+*.tgz
+
+# OpenCode runtime state (agents, commands and skills stay tracked)
+.opencode/cache/
+.opencode/state/
+.opencode/sessions/
+.opencode/session/
+.opencode/tmp/
+.opencode/*.log
+
+# Lockfiles: Foxy has no dependencies, so no lockfile is tracked.
+# Uncomment the one you use if dependencies are added.
+# package-lock.json
+# pnpm-lock.yaml
+# yarn.lock
+# bun.lockb
+
+# Optional local checkouts, not part of this repository.
+# docs/RUNNING.md explains how to obtain them.
+/FoxDot/
+/sc3-plugins/
+/webdron/
