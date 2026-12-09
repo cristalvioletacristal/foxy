@@ -36,11 +36,12 @@ those two.
 
 - [ ] Rehearse a full set in one browser session: several voices, tempo change,
       `only`, `hush`, and edits mid-groove.
-- [ ] Push policy: Foxy has no git remote yet; webdron is 8 commits ahead of
-      `origin/master`. Decide when to push each, and whether to bump
-      `0.2.1` (fix) or `0.3.0` (feature).
-- [ ] Upstream `registerPlainStringCall()` to webdron, or document it as a
-      supported host hook instead of a local patch.
+- [ ] Push the repository: it has no git remote yet. Create the empty repo on
+      Codeberg (`violeta/foxy`), then `git remote add origin` and push
+      `main`; publish `foxy-live` to npm.
+- [ ] Propose the two webdron core patches upstream (orbit counter export,
+      `registerPlainStringCall`) so the website-side patch is all that is
+      left to fork.
 - [ ] Strudel phase/transport lock: decide and implement sync depth beyond
       tempo. Options: drive Foxy from webdron's scheduler, or compile Foxy
       patterns into Strudel patterns/haps.
@@ -49,8 +50,9 @@ those two.
 - [ ] Validate a full webdron set: multiple Foxy voices alongside `sd()`,
       tempo changes, re-evaluation under load, browser reload. (Foxy alone is
       confirmed audible; the `sd()` + Foxy mix is not.)
-- [ ] Decide whether the nested-webdron plugin ships in the webdron fork or as
-      an installable Foxy host package.
+- [ ] Decide whether the Foxy plugin should ship in the webdron fork, as an
+      installable Foxy host package, or as a patch series applied by
+      `tools/setup-webdron.sh` (today's answer).
 
 ## Foxy core / API
 
