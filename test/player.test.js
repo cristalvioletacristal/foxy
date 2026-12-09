@@ -184,6 +184,20 @@ describe("Player lifecycle", () => {
         assert.throws(() => r.player().play("", 0), TypeError);
     });
 
+    it("rejects an options object passed as the pattern", () => {
+        const r = rig();
+        assert.throws(() => r.player().play("x.o-", {dur: 0.5}), /options object as the pattern/);
+    });
+
+    it("still accepts array, Pattern and PGroup values", () => {
+        const r = rig();
+        const p = r.player();
+        for (const value of [[0, 1], P([0, 1]), P(0, 4)]) {
+            p.play("pads", value, {dur: 1});
+            assert.ok(p.eventsFor(0, 0).length >= 1);
+        }
+    });
+
     it("auto-registers with the scheduler", () => {
         const r = rig();
         const p = r.player();

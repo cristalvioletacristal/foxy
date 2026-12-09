@@ -74,11 +74,12 @@ export function createFoxyRuntime(options = {}) {
         return session;
     }
 
-    // Convenient callable: foxy("drums").play("play", "x.o-x.o-", {dur:1/4})
+    // Convenient callable: foxy("drums").play("x.o-x.o-", {dur: 1/4})
     function foxy(name) {
-        return session.player(name);
+        return session.voice(name);
     }
 
+    foxy.voice = (name) => session.voice(name);
     foxy.player = (name) => session.player(name);
     foxy.p = foxy.player;
     foxy.clock = session.clock;
@@ -88,9 +89,9 @@ export function createFoxyRuntime(options = {}) {
     foxy.syncTempo = syncTempo;
     foxy.start = ensureStarted;
 
-    foxy.play = (name, synth, value, opts) => {
+    foxy.play = (name, ...args) => {
         ensureStarted();
-        return session.play(name, synth, value, opts);
+        return session.voice(name).play(...args);
     };
 
     foxy.stop = (name) => {

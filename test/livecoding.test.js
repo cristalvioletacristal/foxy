@@ -379,3 +379,191 @@ describe("adapters use the session registry", () => {
         }
     });
 });
+
+describe("session.voice facade", () => {
+    it("is stable for a name and shares the session player", () => {
+        const r = rig();
+        const voice = r.session.voice("p1");
+        assert.equal(r.session.voice("p1"), voice);
+        assert.equal(voice.player, r.session.player("p1"));
+        assert.equal(voice.name, "p1");
+    });
+
+    it("uses the percussion synth for the short play-string form", () => {
+        const r = rig();
+        const voice = r.session.voice("p1");
+        voice.play("x.o-", {dur: 0.5, quantise: false});
+
+        r.tick(0);
+        assert.equal(r.events.length, 1);
+        assert.equal(r.events[0].synth, "play");
+        assert.equal(r.events[0].degree, "x");
+        assert.equal(r.events[0].dur, 0.5);
+        assert.equal(voice.synth, "play");
+    });
+
+    it("accepts the short form without an options object", () => {
+        const r = rig();
+        const voice = r.session.voice("p1");
+        voice.play("x.o-");
+        assert.equal(voice.synth, "play");
+
+        r.at(2);
+        r.tick(2);
+        assert.equal(r.events[0].synth, "play");
+        assert.equal(r.events[0].degree, "x");
+    });
+
+    it("keeps the explicit synth/value forms", () => {
+        const r = rig();
+        const drums = r.session.voice("drums");
+        const bass = r.session.voice("bass");
+
+        drums.play("play", "x-", {dur: 1, quantise: false});
+        bass.play("saw", [0, 3], {dur: 1, quantise: false, oct: 2});
+
+        r.tick(0);
+        assert.deepEqual(
+            r.events
+                .map((event) => [event.player, event.synth, event.degree])
+                .sort((a, b) => a[0].localeCompare(b[0])),
+            [
+                ["bass", "saw", 0],
+                ["drums", "play", "x"],
+            ],
+        );
+        const bassEvents = r.events.filter((event) => event.player === "bass");
+        assert.ok(bassEvents.every((event) => event.midinote !== null));
+    });
+
+    it("accepts an explicit synth and value without options", () => {
+        const r = rig();
+        const voice = r.session.voice("p1");
+        voice.play("saw", [0, 3]);
+        assert.equal(voice.synth, "saw");
+        r.at(2);
+        r.tick(2);
+        assert.equal(r.events[0].midinote, 60);
+    });
+
+    it("treats a synth-looking first argument as a play string", () => {
+        const r = rig();
+        const voice = r.session.voice("p1");
+        voice.play("saw", {dur: 0.5, quantise: false});
+
+        r.tick(0);
+        assert.equal(r.events[0].synth, "play");
+        assert.equal(r.events[0].degree, "s");
+    });
+
+    it("rejects an empty or non-string first argument", () => {
+        const r = rig();
+        assert.throws(() => r.session.voice("p1").play(""), TypeError);
+        assert.throws(() => r.session.voice("p1").play([]), TypeError);
+    });
+
+    it("updates the same player without duplicating it", () => {
+        const r = rig();
+        const voice = r.session.voice("p1");
+        voice.play("x---", {dur: 1, quantise: false});
+        r.tick(0);
+
+        voice.play("o---", {dur: 1});
+        r.at(0.5);
+        r.tick(0.5);
+
+        assert.equal(r.session.players.size, 1);
+        assert.equal(r.scheduler.players.size, 1);
+        assert.deepEqual(
+            r.events.map((event) => [event.beat, event.degree]),
+            [
+                [0, "x"],
+                [1, "o"],
+            ],
+        );
+        assert.equal(voice.nextBeat, 2);
+    });
+
+    it("passes quantise through to the player", () => {
+        const immediate = rig();
+        immediate.session.voice("p1").play("x", {dur: 1, quantise: false});
+        immediate.tick(0);
+        assert.equal(immediate.events[0].beat, 0);
+
+        const bar = rig();
+        bar.session.voice("p1").play("x", {dur: 1, quantise: "bar"});
+        bar.tick(0);
+        assert.equal(bar.events.length, 0);
+        bar.at(2);
+        bar.tick(2);
+        assert.equal(bar.events[0].beat, 4);
+    });
+
+    it("delegates stop, reset and hush to the player", () => {
+        const r = rig();
+        const voice = r.session.voice("p1");
+        voice.play("x---", {dur: 1, quantise: false});
+        r.tick(0);
+
+        voice.stop();
+        r.at(1);
+        r.tick(1);
+        assert.equal(voice.playing, false);
+
+        voice.play("o---", {dur: 1, quantise: false});
+        assert.equal(voice.playing, true);
+        voice.hush();
+        assert.equal(voice.playing, false);
+        assert.equal(voice.synth, null);
+        voice.play("---o", {dur: 1, quantise: false});
+        voice.reset();
+        assert.equal(voice.playing, false);
+        assert.equal(voice.synth, null);
+    });
+
+    it("locks the explicit session.play path to the low-level guard", () => {
+        const r = rig();
+        assert.throws(
+            () => r.session.play("p", "play", {dur: 1}),
+            /options object as the pattern/,
+        );
+    });
+});
+
+describe("live adapters expose the voice facade", () => {
+    it("createFoxyRuntime routes foxy(name) and foxy.play through the facade", () => {
+        const runtime = createFoxyRuntime({superdough: () => {}, getTime: () => 0});
+        try {
+            assert.equal(runtime("x"), runtime("x"));
+            assert.equal(runtime("x").player, runtime.player("x"));
+
+            runtime("x").play("x-", {dur: 1, quantise: false});
+            runtime.scheduler.tick(0);
+            assert.equal(runtime("x").synth, "play");
+            assert.equal(runtime("x").eventsPlayed, 1);
+
+            const second = runtime("y");
+            runtime.play("y", "o-", {dur: 1, quantise: false});
+            runtime.scheduler.tick(0);
+            assert.equal(second.synth, "play");
+            assert.equal(second.eventsPlayed, 1);
+        } finally {
+            runtime.dispose();
+        }
+    });
+
+    it("createWebdronBridge exposes voice beside player", () => {
+        const bridge = createWebdronBridge({
+            audioContext: {currentTime: 0},
+            superdough: () => {},
+        });
+        const voice = bridge.voice("bd");
+        assert.equal(bridge.voice("bd"), voice);
+        assert.equal(voice.player, bridge.player("bd"));
+
+        voice.play("x---", {dur: 1, quantise: false});
+        bridge.scheduler.tick(0);
+        assert.equal(voice.eventsPlayed, 1);
+        assert.equal(voice.synth, "play");
+    });
+});

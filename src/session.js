@@ -2,15 +2,68 @@
  * FoxySession — the live-coding seam.
  *
  * One long-lived object owns the clock, scheduler, player registry, sink and
- * lifecycle. Editors evaluate code and call `session.play(...)`; re-evaluating
- * a name updates the existing player instead of creating a duplicate.
+ * lifecycle. Editors evaluate code and call `session.voice(name).play(...)` (or
+ * the explicit `session.play(name, synth, value, options)`); re-evaluating a
+ * name updates the existing player instead of creating a duplicate.
  *
  * The session does not evaluate JavaScript. The host (webdron, a browser
  * console, a standalone page) owns code evaluation and calls this API.
  */
 
 import {Clock, Scheduler} from "./clock.js";
+import {isPlainObject} from "./internal.js";
 import {Player} from "./player.js";
+
+/**
+ * Normalize the short live-coding play form.
+ *
+ *   play("x.o-x.o-", {dur})          -> ["play", "x.o-x.o-", {dur}]
+ *   play("saw", [0, 3, 7], {dur})    -> ["saw", [0, 3, 7], {dur}]
+ *   play("play", "x.o-x.o-", {dur})  -> ["play", "x.o-x.o-", {dur}]
+ *
+ * A plain object as the second argument means "these are options"; anything
+ * else is an explicit synth/value pair. This is intentionally not synth-name
+ * sniffing: the core has no synth registry.
+ */
+function normalizePlayCall(synthOrValue, value, options) {
+    if (typeof synthOrValue !== "string" || synthOrValue.length === 0) {
+        throw new TypeError("voice.play() needs a non-empty synth name or play string");
+    }
+    if (options === undefined && (value === undefined || isPlainObject(value))) {
+        return ["play", synthOrValue, value ?? {}];
+    }
+    return [synthOrValue, value, options ?? {}];
+}
+
+function createVoice(player) {
+    const voice = {
+        name: player.name,
+        player,
+        play(...args) {
+            player.play(...normalizePlayCall(...args));
+            return voice;
+        },
+        stop() {
+            player.stop();
+            return voice;
+        },
+        reset() {
+            player.reset();
+            return voice;
+        },
+        hush() {
+            player.hush();
+            return voice;
+        },
+    };
+    for (const key of ["clock", "scheduler", "playing", "synth", "nextBeat", "eventsPlayed", "errored"]) {
+        Object.defineProperty(voice, key, {
+            enumerable: true,
+            get: () => player[key],
+        });
+    }
+    return Object.freeze(voice);
+}
 
 export class FoxySession {
     constructor(options = {}) {
@@ -36,6 +89,7 @@ export class FoxySession {
         this.updateQuantise = updateQuantise;
         this.onPlayerError = onPlayerError;
         this.players = new Map();
+        this._voices = new WeakMap();
         this._listeners = new Map();
         this._running = false;
         this._intervalMs = intervalMs;
@@ -86,7 +140,25 @@ export class FoxySession {
         return player;
     }
 
-    /** Create-or-update a player. */
+    /**
+     * The live-coding handle for `name`.
+     *
+     * A voice is stable for a name and delegates to the same Player:
+     * `voice.play("x.o-x.o-", {dur})` uses the percussion synth `play`, while
+     * `voice.play("saw", [0, 3, 7], {dur})` names a pitched synth explicitly.
+     * Use `session.player(name)` for the low-level Player.
+     */
+    voice(name) {
+        const player = this.player(name);
+        let voice = this._voices.get(player);
+        if (!voice) {
+            voice = createVoice(player);
+            this._voices.set(player, voice);
+        }
+        return voice;
+    }
+
+    /** Create-or-update a player with the explicit `play(synth, value, options)` form. */
     play(name, synth, value, options = {}) {
         return this.player(name).play(synth, value, options);
     }

@@ -76,6 +76,7 @@ export function createWebdronBridge(options = {}) {
         clock: session.clock,
         scheduler: session.scheduler,
         session,
+        voice: (name) => session.voice(name),
         player: (name) => session.player(name),
         syncTempo,
         audioContext: ac,

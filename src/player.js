@@ -14,6 +14,7 @@ import {GeneratorPattern, Pattern, PGroup, asPattern} from "./patterns/pattern.j
 import {parsePlayString, SampleRef, SubSequence} from "./patterns/playstring.js";
 import {Scale, midi, midiToFreq, rootToMidi} from "./scale.js";
 import {getDefaultClock} from "./clock.js";
+import {isPlainObject} from "./internal.js";
 import {TimeVar} from "./timevar.js";
 
 const EPSILON = 1e-9;
@@ -115,6 +116,12 @@ export class Player {
     play(synth, value = 0, options = {}) {
         if (typeof synth !== "string" || synth.length === 0) {
             throw new TypeError("Player.play() needs a non-empty synth name");
+        }
+        if (isPlainObject(value)) {
+            throw new TypeError(
+                `Player.play(synth, value, options) received an options object as the pattern. ` +
+                    `Pass the pattern as the second argument, or use session.voice(name).play(pattern, options) for drums.`,
+            );
         }
         const definition = buildDefinition(synth, value, options);
         const quantise =
