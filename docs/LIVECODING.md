@@ -44,11 +44,11 @@ const session = createSession({
   onError: (payload) => {},   // {error, player, time, event}
 });
 
-session.player("bd");                 // stable Player for name "bd"
-session.play("bd", "play", "x-o-", {dur: 0.5}); // create-or-update
-session.stop("bd");                   // graceful: next step
-session.hush();                       // silence all players now
-session.only("bd");                   // stop every other player
+session.player("drums");                      // stable Player for name "drums"
+session.play("drums", "play", "x.o-x.o-", {dur: 0.5}); // create-or-update
+session.stop("drums");                        // graceful: next step
+session.hush();                               // silence all players now
+session.only("drums");                        // stop every other player
 session.start();                      // start scheduler timer
 session.pause();                      // stop scheduling, keep state
 session.dispose();                    // stop timer, clear listeners
@@ -128,10 +128,13 @@ Changes inside `webdron/` are allowed **only** for Foxy support.
 - It installs `window.foxy(name)` synchronously, so webdron's evaluator accepts
   the name (`session.mjs` allows `name in globalThis` and `with(scope)` falls
   through to globals).
-- `foxy("bd").play("x-o-", {dur: 0.5})` maps to `session.play("bd", "play",
-  "x-o-", {dur: 0.5})`.
+- `foxy("drums").play("x.o-x.o-", {dur: 0.5})` maps to
+  `session.play("drums", "play", "x.o-x.o-", {dur: 0.5})`.
+- `p1..p9` are installed as FoxDot-style voice labels. In a play string each
+  character selects a sample (`x` kick, `o` snare, `-` closed hat, `.` rest), so
+  `p1.play("x.o-x.o-")` is one drum machine, not a kick-only player.
 - `foxy.hush()`, `foxy.stop(name)`, `foxy.status()` delegate to the session.
-- Optional: install `p1..p9` and `p(name)` globals for FoxDot feel.
+- `p(name)` returns the same facade as `foxy(name)`.
 - Tempo: read `globalThis.cps` (live getter) and map `cps -> bpm` with
   `beatsPerCycle = 4`; follow continuously. `Clock` stays beat-continuous.
 - A zero-webdron-change fallback may be documented (external userscript that

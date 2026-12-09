@@ -40,6 +40,13 @@ The plugin takes `ac` from `@webdron/core` and binds it with
 resolve to a separate module instance; without this step `getAudioContext()`
 would create a second, silent context whose clock is not webdron's transport.
 
+webdron also replaces superdough's direct destination connection: every
+producer has to reach `masterOutput` (master gain → limiter → speakers). Its
+own `sd()` patterns do this through an orbit; Foxy calls superdough directly, so
+the plugin reserves an orbit with `core.nextOrbitNumber()`, wires it with
+`core.connectOrbitToMaster(orbit)`, and passes that number to the sink. Without
+this last metre, Foxy schedules correctly but is silent.
+
 ## Try it in the editor (2 minutes)
 
 1. Start webdron: `cd webdron && pnpm dev`, open `http://localhost:3000/`.
@@ -49,52 +56,73 @@ would create a second, silent context whose clock is not webdron's transport.
 4. Press `Ctrl+Shift+Enter` to evaluate the whole document, or put the cursor in
    one blank-line-separated block and press `Ctrl+Enter`. Only that voice is
    evaluated.
-5. Change the kick block and evaluate it again:
-   `foxy("bd").play("x---x-------x---", {dur: 1/4})`. The set keeps running; the
+5. Change the drum block and evaluate it again:
+   `p1.play("x.o-x.o-x.o-x.o-", {dur: 1/8})`. The set keeps running; the
    player is updated in place, not duplicated.
-6. **foxy controls** has `foxy.status()`, `foxy.setBpm(150)`, `foxy.only("bd")`,
+6. **foxy controls** has `foxy.status()`, `foxy.setBpm(150)`, `foxy.only("p1")`,
    `p1.play(...)` and `foxy.hush()` blocks to try while playing.
 7. If you hear nothing, evaluate `foxy.audioStatus()`. It should report
-   `state: "running"` and a `currentTime` that keeps increasing.
+   `state: "running"`, a `currentTime` that keeps increasing and the `orbit`
+   wired into webdron's master.
 
 The headless equivalent is `npm run test:webdron` (requires the dev server and
 Chromium). It checks the plugin installs, one player survives re-evaluation,
-`foxy(name)` is memoized, the example chips are present, a pitched voice starts,
-`setcps(1)` reaches 240 bpm, and no page exception fires.
+`foxy(name)` is memoized, Foxy has a routed orbit, the example chips are
+present, a pitched voice starts, `setcps(1)` reaches 240 bpm, and no page
+exception fires. When the headless audio clock advances it also requires the
+first player to emit events (`schedulingVerified: true`).
 
-Headless Chromium has no audio device, so its `AudioContext` often reports
+Headless Chromium may have no audio device: its `AudioContext` can report
 `running` while `currentTime` stalls around 0.04 s. In that case the test says
 `schedulingVerified: false` and asks for the audible manual check above; it does
-not pretend to have heard anything.
+not pretend to have heard anything. A running clock and `schedulingVerified`
+still prove scheduling and routing, not audibility — the last mile is human.
 
 ## Usage (inside webdron)
 
 Open webdron, start audio, then evaluate blocks in the editor:
 
 ```js
-foxy("bd").play("x-o-", {dur: 1/2})
-foxy("hh").play("----", {dur: 1/4})
-foxy("bass").play("saw", [0, 3, 5, 7], {dur: 1/4, oct: 4})
+p1.play("x.o-x.o-", {dur: 1/4})              // one player, chars pick samples
+p2.play("saw", [0, 3, 5, 7], {dur: 1/4, oct: 4})
 
 // Re-evaluate a line to update that voice. It keeps playing; no duplicate.
-foxy("bd").play("x--o", {dur: 1/2})
+p1.play("x..ox..o", {dur: 1/4})
 
-foxy("bd").stop()   // graceful, before the next step
+foxy.stop("p1")     // graceful, before the next step
 foxy.hush()         // silence everything now
-foxy.only("bd")     // keep one voice
+foxy.only("p1")     // keep one voice
 foxy.status()       // {running, bpm, beat, bar, players, lastError}
-foxy.audioStatus()  // {state, currentTime, sampleRate} — "why is it silent?"
+foxy.audioStatus()  // {state, currentTime, sampleRate, orbit}
 ```
 
-`foxy("bd")` is memoized: two calls return the same facade, and the underlying
-`session.player("bd")` is always the same `Player`.
+`foxy("drums")` is memoized: two calls return the same facade, and the underlying
+`session.player("drums")` is always the same `Player`. The name is a voice label,
+not a sample name.
 
 FoxDot-style globals are also installed: `p1..p9` and `p("name")`.
 
 ```js
 p1.play("saw", [0, 3, 7], {dur: 1/4, oct: 4})
-p2.play("x-o-", {dur: 1/2})
+p2.play("x.o-x.o-", {dur: 1/4})
 ```
+
+### Drums are play strings
+
+`p1.play("x.o-x.o-")` is one drum machine. Each character selects a sample;
+the player name does not. Defaults: `x` kick, `o` snare, `-` closed hat,
+`=` open hat, `*` clap, `~` crash. `.` is a rest (whitespace is also accepted
+for FoxDot compatibility).
+
+```js
+p1.play("x...x...x...x...")   // kick on every beat, rest elsewhere
+p2.play("..o...o...o...o.")   // snare on 2 and 4
+p3.play("-.-.-.-.-.-.-.-.")   // eighth-note hats
+p4.play("x.o-x.o-")           // all of it in one player
+```
+
+Use separate players when each row needs different `amp`, `rate` or effects.
+Use a synth name plus note values for pitched voices: `p2.play("saw", [0, 3, 7])`.
 
 Tempo follows webdron's live `cps` (`1 cycle = 4 beats`), polled every 250 ms.
 The Foxy clock is beat-continuous, so a tempo change never jumps the playhead.
@@ -116,16 +144,20 @@ while testing.
 ### Play argument shapes
 
 ```js
-foxy("bd").play("x-o-", {dur: 1/2})                 // synth "play" (drums)
-foxy("bd").play("play", "x-o-", {dur: 1/2})         // explicit
-foxy("lead").play("saw", [0, 3, 7], {dur: 1/4})     // explicit synth + value
+p1.play("x.o-x.o-", {dur: 1/4})                     // synth "play" (drums)
+p1.play("play", "x.o-x.o-", {dur: 1/4})             // explicit
+p2.play("saw", [0, 3, 7], {dur: 1/4})               // explicit synth + value
 ```
+
+The short form is only for `play` strings. `play("saw")` is a play string of
+the characters `s`, `a`, `w`; use `play("saw", [...])` for the synth.
 
 ## Implementation files
 
 | File | Purpose |
 | --- | --- |
-| `webdron/packages/website/plugins/foxy.client.js` | Creates one `FoxySession`, installs `foxy`/`p1..p9`, follows cps. |
+| `webdron/packages/core/audio.mjs` | Shared orbit allocator + `connectOrbitToMaster()` used by Foxy. |
+| `webdron/packages/website/plugins/foxy.client.js` | Creates one `FoxySession`, installs `foxy`/`p1..p9`, routes its orbit, follows cps. |
 | `webdron/packages/website/nuxt.config.ts` | Vite alias `@foxy` → Foxy `src` and `server.fs.allow` for the enclosing repo. |
 | `webdron/packages/website/examples/foxy-*.txt` | Auto-discovered editor examples: drums, live set, synth, controls. |
 | `src/session.js` | `FoxySession`: registry, quantization, lifecycle, errors. |

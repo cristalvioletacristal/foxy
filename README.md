@@ -33,8 +33,8 @@ const scheduler = new Scheduler({
 const p1 = new Player("p1", {clock, scheduler});
 p1.play("pads", [0, 2, 4], {dur: 0.5, oct: 5, scale: "major"});
 
-const bd = new Player("bd", {clock, scheduler});
-bd.play("play", "x-o-", {dur: 0.5});
+const drums = new Player("drums", {clock, scheduler});
+drums.play("play", "x.o-x.o-", {dur: 0.5});
 
 // Browser host: start the lookahead loop. Tests call scheduler.tick() directly.
 scheduler.start();
@@ -42,6 +42,33 @@ scheduler.start();
 
 `Player` registers itself with the scheduler. `p1.stop()` stops at the next
 step; `p1.reset()` clears the player so it can be reused.
+
+### Drums and play strings
+
+One player can play a whole drum machine. Pass a play string to `play`; each
+character selects a sample, and `.` is a rest:
+
+```js
+p1.play("x.o-x.o-", {dur: 1/4});
+```
+
+The default character map is FoxDot-flavoured: `x` kick, `o` snare, `-` closed
+hat, `=` open hat, `*` clap, `~` crash. Whitespace also acts as a rest for
+FoxDot compatibility. A player name is only a voice label, so `p1` and `drums`
+play the same samples for the same string:
+
+```js
+p1.play("x.o-x.o-", {dur: 1/4});
+drums.play("play", "x.o-x.o-", {dur: 1/4}); // explicit synth name
+```
+
+Use separate players when you want to mix the rows independently. Use a synth
+name plus note values for pitched voices:
+
+```js
+drums.play("play", "x...x...x...x...", {dur: 1/8});
+bass.play("saw", [0, 0, 7, 5], {dur: 1/2, oct: 2});
+```
 
 ## Live coding
 
@@ -60,9 +87,9 @@ const session = createSession({
 
 session.start();
 
-session.play("bd", "play", "x-o-", {dur: 0.5});
-session.play("bd", "play", "x--o", {dur: 0.5}); // updates the same player
-session.stop("bd");
+session.play("drums", "play", "x.o-x.o-", {dur: 0.5});
+session.play("drums", "play", "x..ox..o", {dur: 0.5}); // updates the same player
+session.stop("drums");
 session.hush();
 
 session.bpm = 140;                 // queued for the next bar
@@ -94,7 +121,7 @@ P(0, 2, 4)                   // PGroup: simultaneous values (a chord)
 P([0, 1, 2, [3, 4]])         // laced: 0,1,2,3, 0,1,2,4, ...
 P([0, 1, 2]).add(7).rotate(1)
 
-P("x-o-")                    // play string
+P("x.o-x.o-")                // play string
 parsePlayString("x[--]o-")   // [] sub-hits
 parsePlayString("x{-o}")     // {} random choice
 ```

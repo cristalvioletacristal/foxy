@@ -10,7 +10,7 @@ Related: [WEBDRON-INTEGRATION.md](WEBDRON-INTEGRATION.md), [LIVECODING.md](LIVEC
 2. **Unlock audio:** click once in the page or press a key, then start webdron transport/play. Browsers keep audio suspended until a real user gesture.
 3. Open **Settings -> examples** and load **foxy drums**. Evaluate the whole document (`Ctrl+Shift+Enter`) or the block (`Ctrl+Enter`).
 4. **Hear it:** confirm the drum pattern is audible.
-5. **Edit a voice:** change the kick line (for example `foxy("bd").play("x---x-------x---", {dur: 1/4})`) and evaluate that block again. The pattern should change without a second copy starting.
+5. **Edit a voice:** change the kick line (for example `p1.play("x...x...x...x...", {dur: 1/8})`) and evaluate that block again. The pattern should change without a second copy starting.
 6. **Change tempo:** evaluate `foxy.setBpm(150)` (or use the **foxy controls** example). The groove should speed up without a jump/restart.
 7. **Silence:** evaluate `foxy.hush()`. Sound stops.
 
@@ -21,8 +21,8 @@ If any step fails, use the troubleshooting section before performing.
 | Need | What to do |
 | --- | --- |
 | Silence everything now | Evaluate `foxy.hush()` (or the hush block in **foxy controls**). |
-| Stop one voice | Evaluate `foxy("bd").stop()` (replace `bd` with the voice name). |
-| Keep only one voice | Evaluate `foxy.only("bd")`. |
+| Stop one voice | Evaluate `foxy.stop("p1")` (replace `p1` with the voice name). |
+| Keep only one voice | Evaluate `foxy.only("p1")`. |
 | Check what Foxy thinks is happening | Evaluate `foxy.status()` and look at `running`, `bpm`, `players`, `lastError`. |
 | Check audio engine | Evaluate `foxy.audioStatus()` and confirm `state: "running"` and `currentTime` increasing. |
 | Bad edit broke a voice | Fix the code and re-evaluate that block. The broken voice is quarantined; other voices keep playing. |
@@ -38,7 +38,8 @@ Work down this list in order:
 4. **Volume/gain?** Check system volume, browser tab mute, and any `amp`/gain values in the pattern.
 5. **Did the code run?** Confirm the block was evaluated (Ctrl+Enter). Re-evaluate the block.
 6. **Console errors?** Open browser devtools console. A JS error may have prevented evaluation; a player error is also reported by `foxy.status().lastError`.
-7. **Correct name/value?** For drums use a play string like `"x-o-"` (or `synth "play"`). For pitched sounds, waveform names like `saw`/sine/square work; many other Foxy synth names pass through to superdough and only sound if that backend name exists.
+7. **Correct name/value?** For drums use a play string like `"x.o-x.o-"` (or an explicit `"play"` synth). Each character picks a sample: `x` kick, `o` snare, `-` closed hat, `.` rest. For pitched sounds, waveform names like `saw`/`sine`/`square` work; many other Foxy synth names pass through to superdough and only sound if that backend name exists.
+8. **Orbit wired?** `foxy.audioStatus()` should show an `orbit` number. webdron disables superdough's direct destination connection; Foxy routes its orbit into `masterOutput` at startup.
 
 ## Edits are late or duplicated
 

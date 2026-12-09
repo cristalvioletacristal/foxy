@@ -26,6 +26,9 @@ not implemented yet. Oracle checks run against the vendored `FoxDot/` tree with
 - **No operator overloading.** JavaScript cannot overload `+`/`|`/`&`, so Foxy
   uses `.add()`, `.mul()`, `.pipe()`, `.zip()`, etc. Free helpers mirror names.
 - **No `>>`.** `p1.play("pads", ...)` replaces `p1 >> pads(...)`.
+- **`.` rests.** Foxy accepts `.` as a silence step in play strings (and keeps
+  whitespace working for FoxDot compatibility). This makes beats readable:
+  `"x.o-x.o-"`.
 - **No globals in the core.** Clock, scheduler, and players are explicit
   objects. `V()` can use a module-level default clock for convenience, and a
   host (the webdron plugin) may install `p1..p9`/`foxy` globals.
@@ -49,6 +52,7 @@ not implemented yet. Oracle checks run against the vendored `FoxDot/` tree with
 | `{}` random choice | parsed into `PRand` |
 | `<>` layering | parsed like lacing |
 | `||` sample indices | parsed into `SampleRef` |
+| `.` / whitespace rests | implemented (player emits no event for that step) |
 | Generator patterns (`PRand`, `PSeq`, …) | only `PRand` |
 | `Pvar` pattern-valued time variables | not yet |
 | `mapvar`, `PlayerKey`, `follow`, `solo` | not yet |

@@ -15,7 +15,7 @@ Give JavaScript users the FoxDot feel:
 
 - players (`p1`, `bd`, …) that play and stop independently
 - patterns that are infinite, lace nested values, and compose
-- play strings (`"x-o-"`, `"x[--]o"`, `"x{-o}"`)
+- play strings (`"x.o-x.o-"`, `"x[--]o"`, `"x{-o}"`), with `.` or whitespace as a rest
 - a beat clock with bpm, meter, and bar-aware scheduling
 - scales, roots, octaves, MIDI/frequency conversion
 - `TimeVar`s (`var([0, 2], 4)`, `linvar`, `expvar`)
@@ -37,7 +37,7 @@ import {createSession, Clock, Scheduler, Player, P, PGroup, parsePlayString, Sca
 // Recommended host API: one long-lived session per performance.
 const session = createSession({sink: (event) => {}, bpm: 120});
 session.start();
-session.play("bd", "play", "x-o-", {dur: 0.5});
+session.play("drums", "play", "x.o-x.o-", {dur: 0.5});
 
 // Low-level API (standalone scripts, tests, custom hosts).
 const clock = new Clock({bpm: 120, meter: 4});
@@ -46,8 +46,8 @@ const scheduler = new Scheduler({clock, sink: (event) => {}});
 const p1 = new Player("p1", {clock, scheduler});
 p1.play("pads", [0, 2, 4], {dur: 0.5, scale: "major", oct: 5});
 
-const bd = new Player("bd", {clock, scheduler});
-bd.play("play", "x-o-", {dur: 0.5});
+const drums = new Player("drums", {clock, scheduler});
+drums.play("play", "x.o-x.o-", {dur: 0.5});
 ```
 
 `FoxySession` (`docs/LIVECODING.md`) is the identity/lifecycle layer: it owns the
@@ -59,7 +59,10 @@ wrappers over it and must not keep their own registries.
 
 - `synth`: string name (`"pads"`, `"play"`, …). The core does not validate it
   against a synth registry; a sink/backend does.
-- `value`: a number, array, `Pattern`, `PGroup`, or play string.
+- `value`: a number, array, `Pattern`, `PGroup`, or play string. In a play
+  string each character selects a sample (`x` kick, `o` snare, `-` closed hat,
+  `=` open hat, …); `.` (and whitespace) is a rest. A player name is only a
+  voice label and never selects a sample.
 - `options`: `dur`, `sus`, `amp`, `oct`, `root`, `scale`, `rate`, `pan`,
   `sample`, `delay`, plus effect/backend options such as `room` or `verb`. Each
   may be a scalar, array, `Pattern`, or `TimeVar`. Unknown options are resolved
@@ -73,7 +76,7 @@ player state so it can be reused.
 ```js
 P([0, 1, 2])      // Pattern
 P(0, 2, 4)        // PGroup (simultaneous values)
-P("x-o-")         // parsed play string
+P("x.o-x.o-")     // parsed play string
 P([0, 1, 2]).add(7).rotate(1)
 ```
 

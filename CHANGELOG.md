@@ -7,7 +7,21 @@ and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2
 
 ## [Unreleased]
 
-No notable unreleased changes recorded.
+### Added
+
+- `.` as an explicit rest in play strings (`"x.o."`); whitespace remains a rest for FoxDot compatibility. Each character still selects a sample, so one player can play a whole drum machine.
+
+### Fixed
+
+- Foxy audio in webdron: the plugin now reserves a superdough orbit and connects it to webdron's `masterOutput`. webdron disables superdough's direct destination path, so Foxy previously scheduled silently.
+- `foxy.audioStatus()` reports the routed `orbit` number.
+- Webdron examples and docs use `p1..p9` as voice labels instead of drum names, so `p1.play("x.o-x.o-")` reads as one drum machine rather than a kick-only player.
+- The webdron smoke now waits for the first scheduled event when the audio clock advances and checks the routed orbit, rather than always reporting `schedulingVerified: false`.
+
+### Tests
+
+- `npm test`: 140 pass, 0 fail.
+- `npm run test:webdron`: passes wiring + orbit + scheduling checks (`schedulingVerified: true` when the headless clock advances).
 
 ## [0.2.0] - 2026-12-08
 
