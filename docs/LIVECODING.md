@@ -85,7 +85,8 @@ available for standalone scripts and tests.
 2. `eventsPlayed` is not reset by an update; it is reset when a player starts.
 3. An update cannot un-send events already inside the scheduler lookahead. The
    contract is "no replay and no duplicate player", not "retroactive silence".
-4. `stop()` is graceful; `hush()`/`reset()` clear pending updates and stop now.
+4. `stop()` is graceful and cancels a staged update; `hush()`/`reset()` stop now
+   and clear all pending state.
 
 ## Clock and tempo
 
@@ -97,6 +98,8 @@ available for standalone scripts and tests.
 - `clock.bpm = x` is **immediate** and beat-continuous (safe for external cps
   followers). `session.bpm = x` and `clock.scheduleBpm(x, {at})` are quantized.
 - `nextBar()` is always the *next* bar, even on a bar line (FoxDot behaviour).
+- A numeric `scheduleBpm` beat in the past throws `RangeError` instead of being
+  silently moved to "now".
 - `Scheduler.tick()` never rewinds and never replays history.
 
 ## Errors and lifecycle

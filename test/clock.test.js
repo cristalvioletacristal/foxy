@@ -87,6 +87,21 @@ describe("Clock", () => {
         // Beats before the change still belong to the old segment.
         assert.equal(clock.beatDuration(1, 1), 0.5);
     });
+
+    it("schedules a future beat and rejects a beat in the past", () => {
+        let seconds = 0;
+        const clock = new Clock({bpm: 120, time: () => seconds});
+        seconds = 1; // beat 2
+
+        clock.scheduleBpm(240, {at: 6});
+        assert.equal(clock.bpm, 120);
+
+        seconds = 3; // beat 6, the scheduled boundary
+        assert.equal(clock.now(), 6);
+        assert.equal(clock.bpm, 240);
+
+        assert.throws(() => clock.scheduleBpm(180, {at: 1}), RangeError);
+    });
 });
 
 describe("Scheduler", () => {

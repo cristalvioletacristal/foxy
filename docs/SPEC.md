@@ -107,7 +107,7 @@ work element-wise with patterns (`p.add(P([0, 1]))`).
   constant.
 - `clock.bpm = x` applies immediately and beat-continuously (safe for external
   cps followers). `clock.scheduleBpm(x, {at})` and `session.bpm = x` default to
-  the next bar.
+  the next bar; a numeric beat in the past throws instead of silently moving.
 - `Scheduler#tick(nowSeconds)` schedules all events whose beat is before
   `nowSeconds + lookahead` (default 0.1 s). `nowSeconds` is clock-relative. It
   never emits an event twice and never rewinds.

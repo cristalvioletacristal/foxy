@@ -149,12 +149,11 @@ async function run() {
 
     let tempo = null;
     const hasSetcps = await evaluate('typeof setcps === "function"');
-    if (hasSetcps) {
-        await evaluate("setcps(1)");
-        await sleep(1200);
-        tempo = await evaluate("foxy.status().bpm");
-        assert(Math.abs(tempo - 240) < 1, `cps sync did not reach 240 bpm (got ${tempo})`);
-    }
+    assert(hasSetcps, "webdron does not expose setcps(); cannot verify tempo sync");
+    await evaluate("setcps(1)");
+    await sleep(1200);
+    tempo = await evaluate("foxy.status().bpm");
+    assert(Math.abs(tempo - 240) < 1, `cps sync did not reach 240 bpm (got ${tempo})`);
 
     assert(exceptions.length === 0, `page exceptions: ${exceptions.join("; ")}`);
 

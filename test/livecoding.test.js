@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 
 import {
     Clock,
+    Player,
     Scheduler,
     createFoxyRuntime,
     createSession,
@@ -112,6 +113,25 @@ describe("live edits", () => {
         assert.equal(r.events.at(-1).degree, 7);
     });
 
+    it("cancels a staged update when the player is stopped", () => {
+        const r = rig();
+        r.session.play("p", "pads", [0], {dur: 1});
+        r.at(2);
+        r.tick(2); // next bar, beat 4
+
+        r.at(2.5); // beat 5
+        r.session.play("p", "pads", [7], {dur: 1, quantise: "bar"});
+        assert.notEqual(r.session.player("p").pending, null);
+
+        r.session.stop("p");
+        r.at(4);
+        r.tick(4); // beat 8, past the staged boundary
+
+        assert.equal(r.session.player("p").playing, false);
+        assert.equal(r.session.player("p").pending, null);
+        assert.deepEqual(r.events.map((event) => event.degree), [0]);
+    });
+
     it("does not replay history already inside the lookahead", () => {
         const r = rig();
         r.session.play("p", "pads", [0], {dur: 1, quantise: false});
@@ -122,7 +142,6 @@ describe("live edits", () => {
         r.tick(0);
         assert.equal(r.events.length, 1);
     });
-
     it("skips missed steps after a long scheduler gap", () => {
         const r = rig();
         r.session.play("p", "pads", [0], {dur: 1, quantise: false});
@@ -205,6 +224,10 @@ describe("live error handling", () => {
         const status = r.session.status();
         assert.equal(status.lastError.message, "boom");
         assert.equal(status.lastError.player, "bad");
+        // Quarantine keeps the definition for post-mortem/status.
+        const badStatus = status.players.find((player) => player.name === "bad");
+        assert.equal(badStatus.synth, "pads");
+        assert.equal(badStatus.errored, "boom");
     });
 
     it("can be configured to continue after a player error", () => {
@@ -276,6 +299,18 @@ describe("live lifecycle", () => {
         r.session.only("a");
         assert.equal(r.session.player("a").playing, true);
         assert.equal(r.session.player("b").playing, false);
+    });
+
+    it("only() also silences foreign players in the scheduler", () => {
+        const r = rig();
+        r.session.play("a", "pads", [0], {dur: 1, quantise: false});
+        const foreign = new Player("foreign", {clock: r.clock, scheduler: r.scheduler});
+        foreign.play("pads", [0], {dur: 1, quantise: false});
+
+        r.session.only("a");
+        assert.equal(r.session.player("a").playing, true);
+        assert.equal(foreign.playing, false);
+        assert.equal(r.scheduler.players.has(foreign), false);
     });
 
     it("reports status without throwing", () => {

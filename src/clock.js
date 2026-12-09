@@ -34,7 +34,7 @@ function normalizeMeter(meter) {
 }
 
 export class Clock {
-    constructor({bpm = 120, meter = [4, 4], time = () => Date.now() / 1000, latency = 0.25} = {}) {
+    constructor({bpm = 120, meter = [4, 4], time = () => Date.now() / 1000, latency = 0.1} = {}) {
         this._bpm = positiveNumber(Number(bpm), "bpm");
         this.meter = normalizeMeter(meter);
         this.time = typeof time === "function" ? time : () => Number(time);
@@ -108,8 +108,12 @@ export class Clock {
         if (at === "now" || at === false) beat = this.now();
         else if (at === "beat") beat = this.nextAt(1);
         else if (at === "bar" || at === true) beat = this.nextBar();
-        else if (typeof at === "number" && Number.isFinite(at)) beat = at;
-        else throw new TypeError("scheduleBpm at must be 'now', 'beat', 'bar', or a beat number");
+        else if (typeof at === "number" && Number.isFinite(at)) {
+            if (at < this.now() - EPSILON) {
+                throw new RangeError("cannot schedule bpm in the past; use {at: 'now'}");
+            }
+            beat = at;
+        } else throw new TypeError("scheduleBpm at must be 'now', 'beat', 'bar', or a beat number");
         this._addSegment(beat, bpm);
         return this;
     }

@@ -21,7 +21,7 @@ export class FoxySession {
             bpm = 120,
             meter = [4, 4],
             time,
-            latency = 0.25,
+            latency = 0.1,
             lookahead = 0.1,
             intervalMs = 25,
             defaultQuantise = "bar",
@@ -112,8 +112,13 @@ export class FoxySession {
         for (const [key, player] of this.players) {
             if (key !== keep) player.hush();
         }
+        // The scheduler is the source of truth for what actually ticks, so
+        // silence foreign/raw players that never went through this session too.
         for (const player of [...this.scheduler.players]) {
-            if (player.name !== keep) this.scheduler.players.delete(player);
+            if (player.name === keep) continue;
+            if (typeof player.hush === "function") player.hush();
+            else if (typeof player.stop === "function") player.stop();
+            this.scheduler.players.delete(player);
         }
         return this;
     }
@@ -192,11 +197,18 @@ export class FoxySession {
     }
 
     _handlePlayerError(error, player) {
-        if (player) player.errored = error;
-        if (this.onPlayerError !== "continue" && player) {
-            // Quarantine: this voice is stopped, the rest of the set keeps going.
-            player.hush();
-            player.errored = error;
+        if (!player) {
+            this._reportError(error, null);
+            return;
+        }
+        player.errored = error;
+        if (this.onPlayerError !== "continue") {
+            // Quarantine: stop this voice but keep its definition for status().
+            if (typeof player.quarantine === "function") player.quarantine(error);
+            else {
+                player.hush();
+                player.errored = error;
+            }
             this.scheduler.players.delete(player);
         }
         this._reportError(error, player);

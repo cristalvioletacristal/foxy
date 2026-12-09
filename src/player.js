@@ -168,10 +168,27 @@ export class Player {
         throw new TypeError("quantise must be 'now', 'step', 'beat', 'bar', false, or a beat number");
     }
 
-    /** Stop before the next step is emitted. */
+    /**
+     * Stop before the next step is emitted. A graceful stop cancels any staged
+     * update: "stop" must not be silently overridden by an earlier edit.
+     */
     stop() {
         if (!this.playing) return this;
         this.stopping = true;
+        this.pending = null;
+        return this;
+    }
+
+    /**
+     * Stop scheduling after an error without erasing the definition or timing.
+     * The session uses this so `status()` still shows what the voice was, while
+     * the player is removed from the scheduler.
+     */
+    quarantine(error) {
+        this.playing = false;
+        this.stopping = false;
+        this.pending = null;
+        this.errored = error ?? this.errored;
         return this;
     }
 

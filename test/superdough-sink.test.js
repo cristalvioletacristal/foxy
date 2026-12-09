@@ -90,6 +90,19 @@ describe("superdough sink", () => {
     assert.equal(begin, 0.25); // beat 1 / 4 beats-per-cycle
   });
 
+  it("defaults the deadline latency from the clock", () => {
+    const clock = new Clock({bpm: 120, meter: [4, 4], time: () => 0, latency: 0.2});
+    const calls = [];
+    const sink = createSuperdoughSink({
+      superdough: (...args) => calls.push(args),
+      getTime: () => 0,
+      clock,
+    });
+
+    sink({synth: "pads", midinote: 60, dur: 1, sus: 1, seconds: 0, delay: 0, beat: 0});
+    assert.ok(Math.abs(calls[0][1] - 0.2) < 1e-9);
+  });
+
   it("applies FoxDot-style delay as a beat offset", () => {
     const clock = new Clock({bpm: 120, meter: [4, 4], time: () => 0});
     const calls = [];

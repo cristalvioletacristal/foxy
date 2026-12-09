@@ -169,7 +169,8 @@ export function eventToSuperdough(event, options = {}) {
  * @param {(value: object, deadline: number, hapDuration: number, cps?: number, begin?: number) => any} options.superdough
  * @param {() => number} options.getTime Current audio time in seconds.
  * @param {import("../clock.js").Clock} options.clock Foxy clock (used for beat->seconds).
- * @param {number} [options.latency=0.1] Scheduling lookahead in seconds.
+ * @param {number} [options.latency] Scheduling lookahead in seconds. Defaults to
+ *   `clock.latency` (0.1).
  * @param {number} [options.originAudio] Audio time corresponding to Foxy clock origin. Defaults to getTime() at sink creation.
  * @param {number|(() => number)} [options.cps] Cycles per second passed to superdough. May be a function for live tempo sync. Defaults to clock.bpm/60/4 (1 cycle = 4 beats).
  * @param {number} [options.beatsPerCycle=4] Beat-to-cycle mapping used for superdough's `begin` value.
@@ -184,7 +185,7 @@ export function createSuperdoughSink(options = {}) {
     superdough,
     getTime,
     clock,
-    latency = 0.1,
+    latency: latencyOption,
     mapEvent,
     sampleMap,
     useDefaultSampleMap = true,
@@ -200,6 +201,9 @@ export function createSuperdoughSink(options = {}) {
   if (!clock || typeof clock.beatsToSeconds !== "function") {
     throw new TypeError("createSuperdoughSink needs a Foxy clock");
   }
+  // One latency source: an explicit sink option wins, otherwise follow the
+  // clock so a host that configures the clock gets the deadline it expects.
+  const latency = latencyOption ?? clock.latency ?? 0.1;
   if (!Number.isFinite(latency) || latency < 0) {
     throw new RangeError("createSuperdoughSink needs a non-negative latency");
   }
