@@ -40,6 +40,7 @@ Work down this list in order:
 6. **Console errors?** Open browser devtools console. A JS error may have prevented evaluation; a player error is also reported by `foxy.status().lastError`.
 7. **Correct name/value?** For drums use a play string like `"x.o-x.o-"` (or an explicit `"play"` synth). Each character picks a sample: `x` kick, `o` snare, `-` closed hat, `.` rest. For pitched sounds, waveform names like `saw`/`sine`/`square` work; many other Foxy synth names pass through to superdough and only sound if that backend name exists.
 8. **Orbit wired?** `foxy.audioStatus()` should show an `orbit` number. webdron disables superdough's direct destination connection; Foxy routes its orbit into `masterOutput` at startup.
+9. **`needs a non-empty synth name`?** webdron's compiler rewrites double-quoted strings into mini-notation before Foxy sees them. The plugin registers `p1..p9`/`foxy` as plain-string hosts, so a current checkout should not do this; on an older webdron core use single quotes (`p1.play('x.o-x.o-')`) or update the plugin and `registerPlainStringCall`.
 
 ## Edits are late or duplicated
 

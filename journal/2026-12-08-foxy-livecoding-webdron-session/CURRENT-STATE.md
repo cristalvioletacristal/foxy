@@ -1,5 +1,9 @@
 # Current State (pickup notes)
 
+> **Superseded:** see
+> [`../2026-12-09-webdron-audio-and-compiler/CURRENT-STATE.md`](../2026-12-09-webdron-audio-and-compiler/CURRENT-STATE.md)
+> for the current state. This file is kept as the v0.2 snapshot.
+
 **Snapshot time:** 2026-12-08 (after v0.2 + webdron audio routing)
 **Repo:** `/home/violeta/git-repos/foxy`
 

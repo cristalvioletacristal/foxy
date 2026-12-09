@@ -40,6 +40,7 @@ let ws;
 const pending = new Map();
 let nextId = 1;
 const exceptions = [];
+const foxyErrors = [];
 
 async function waitForJson(path, {method = "GET"} = {}) {
     for (let attempt = 0; attempt < 100; attempt += 1) {
@@ -100,6 +101,12 @@ async function run() {
             pending.delete(payload.id);
             if (payload.error) reject(new Error(JSON.stringify(payload.error)));
             else resolve(payload.result);
+        }
+        if (payload.method === "Runtime.consoleAPICalled") {
+            const text = payload.params.args
+                .map((arg) => arg.value ?? arg.description ?? arg.type)
+                .join(" ");
+            if (payload.params.type === "error" && text.includes("[foxy]")) foxyErrors.push(text);
         }
         if (payload.method === "Runtime.exceptionThrown") {
             const details = payload.params.exceptionDetails;
@@ -215,7 +222,50 @@ async function run() {
     tempo = await evaluate("foxy.status().bpm");
     assert(Math.abs(tempo - 240) < 1, `cps sync did not reach 240 bpm (got ${tempo})`);
 
+    // The rest of this file calls Foxy through Runtime.evaluate, which skips
+    // webdron's compiler. A user's code goes through it, and it rewrites
+    // double-quoted strings into mini-notation unless the host says otherwise
+    // — that is how `p1.play("x.o-x.o-")` once reached Foxy as a Pattern.
+    // Run the real path: load an example chip and evaluate it with Ctrl+Shift+Enter.
+    await evaluate(`foxy.hush()`);
+    await sleep(500);
+    await evaluate(
+        `(() => {
+            const chip = [...document.querySelectorAll(".chip")]
+                .find((candidate) => candidate.textContent.trim() === "foxy drums");
+            chip.click();
+            return true;
+        })()`,
+    );
+    await sleep(300);
+    await evaluate(`document.querySelector(".cm-content")?.focus()`);
+    await send("Input.dispatchKeyEvent", {
+        type: "keyDown",
+        key: "Enter",
+        code: "Enter",
+        windowsVirtualKeyCode: 13,
+        nativeVirtualKeyCode: 13,
+        modifiers: 10, // Ctrl + Shift: evaluate the whole document
+    });
+    await send("Input.dispatchKeyEvent", {
+        type: "keyUp",
+        key: "Enter",
+        code: "Enter",
+        windowsVirtualKeyCode: 13,
+        nativeVirtualKeyCode: 13,
+        modifiers: 10,
+    });
+    await sleep(2500);
+    const compiled = await evaluate(
+        "foxy.status().players.map((player) => [player.name, player.playing, player.eventsPlayed])",
+    );
+    assert(
+        compiled.length > 0 && compiled.every(([, playing, played]) => playing && played > 0),
+        `an evaluated example did not play through the compiler: ${JSON.stringify(compiled)}`,
+    );
+
     assert(exceptions.length === 0, `page exceptions: ${exceptions.join("; ")}`);
+    assert(foxyErrors.length === 0, `[foxy] errors: ${foxyErrors.join("; ")}`);
 
     console.log(
         JSON.stringify(
@@ -228,6 +278,7 @@ async function run() {
                 audio,
                 schedulingVerified,
                 bpm: tempo ?? status.bpm,
+                compiled,
                 exceptions: exceptions.length,
             },
             null,

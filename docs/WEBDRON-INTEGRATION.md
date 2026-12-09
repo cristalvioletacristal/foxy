@@ -152,12 +152,34 @@ p2.play("saw", [0, 3, 7], {dur: 1/4})               // explicit synth + value
 The short form is only for `play` strings. `play("saw")` is a play string of
 the characters `s`, `a`, `w`; use `play("saw", [...])` for the synth.
 
+### Double quotes and the webdron compiler
+
+webdron turns every double-quoted string into mini-notation (`sd("bd*4")`)
+before user code runs. A Foxy play string is *not* mini-notation, so the plugin
+declares its globals up front:
+
+```js
+// packages/website/plugins/foxy.client.js
+import {registerPlainStringCall} from "@webdron/core";
+for (const name of ["p1", "p2", /* … */ "p", "foxy"]) registerPlainStringCall(name);
+```
+
+`registerPlainStringCall(object, method = "play")` marks `object(...)` and
+`object.method(...)` as taking plain strings. That covers `p1.play("x.o-x.o-")`
+and also the voice name in `foxy("drums").play(...)`.
+
+Without it, Foxy receives a Strudel `Pattern` instead of a string and throws
+`TypeError: Player.play() needs a non-empty synth name`. If you are outside
+this checkout, single quotes work with no core change at all
+(`p1.play('x.o-x.o-')`), because webdron leaves single-quoted text alone.
+
 ## Implementation files
 
 | File | Purpose |
 | --- | --- |
 | `webdron/packages/core/audio.mjs` | Shared orbit allocator + `connectOrbitToMaster()` used by Foxy. |
-| `webdron/packages/website/plugins/foxy.client.js` | Creates one `FoxySession`, installs `foxy`/`p1..p9`, routes its orbit, follows cps. |
+| `webdron/packages/core/compile.mjs` | `registerPlainStringCall()` seam so host globals receive literal strings. |
+| `webdron/packages/website/plugins/foxy.client.js` | Creates one `FoxySession`, installs `foxy`/`p1..p9`, registers their plain-string calls, routes its orbit, follows cps. |
 | `webdron/packages/website/nuxt.config.ts` | Vite alias `@foxy` → Foxy `src` and `server.fs.allow` for the enclosing repo. |
 | `webdron/packages/website/examples/foxy-*.txt` | Auto-discovered editor examples: drums, live set, synth, controls. |
 | `src/session.js` | `FoxySession`: registry, quantization, lifecycle, errors. |

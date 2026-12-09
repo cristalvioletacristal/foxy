@@ -135,6 +135,10 @@ Changes inside `webdron/` are allowed **only** for Foxy support.
   `p1.play("x.o-x.o-")` is one drum machine, not a kick-only player.
 - `foxy.hush()`, `foxy.stop(name)`, `foxy.status()` delegate to the session.
 - `p(name)` returns the same facade as `foxy(name)`.
+- The plugin registers those globals with `registerPlainStringCall()` from
+  `@webdron/core` before any user code is compiled. webdron rewrites
+  double-quoted strings into mini-notation, so without this declaration
+  `p1.play("x.o-x.o-")` reaches Foxy as a `Pattern`, not a string.
 - Tempo: read `globalThis.cps` (live getter) and map `cps -> bpm` with
   `beatsPerCycle = 4`; follow continuously. `Clock` stays beat-continuous.
 - A zero-webdron-change fallback may be documented (external userscript that
