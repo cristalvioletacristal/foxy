@@ -20,6 +20,32 @@ repository) with
 - Scale degree 0, octave 5 = MIDI 60 for the major scale (FoxDot convention).
 - Play-string lacing with `()`, sub-sequences with `[]`, random choice with
   `{}`, and layering with `<>`.
+- **`|` is a sample-reference delimiter, not a Hangdrum step.** FoxDot's
+  `DESCRIPTIONS` lists `'|' : "Hangdrum"` (`FoxDot/FoxDot/lib/Buffers.py:80`),
+  but `|` is absent from `nonalpha` (`Buffers.py:33-52`), so
+  `_symbolToDir.__call__` (`Buffers.py:112-124`) returns `None` for it,
+  `getBufferFromSymbol` (`Buffers.py:239-245`) returns the silent `nil` buffer
+  (`Buffer('', 0)`, `Buffers.py:150`), and the sample player sends nothing when
+  `buf == 0` (`FoxDot/FoxDot/lib/Players.py:1640`, buffer set at `:1683`). In a
+  play string `|` never reaches resolution at all: `feed` treats it as the
+  opening `|…|` delimiter (`FoxDot/FoxDot/lib/Patterns/Parse.py:123-158`, with
+  exactly a character plus a sample number at `:138-154`) and the
+  single-character fallback excludes it (`Parse.py:249`). A bare or unclosed
+  `|` is therefore a parse error, not a step — measured against the checkout:
+  `ParsePlayString("|")`, `"x|"`, and `"x|o-"` raise `ValueError` (via
+  `next_char_index`, `FoxDot/FoxDot/lib/Patterns/PlayString.py:50-54`, which
+  catches `IndexError` while `list.index` raises `ValueError`), and
+  `"||"`/`"x||"` raise `ParseError` for empty `||` delimiters
+  (`Parse.py:132-136`); driving a real `Player` (`"play1"`, stubbed
+  `TempoClock.schedule`/`start`) with the parser bypassed via
+  `Pattern(["|"])` gave `degree='|'`, `buf=0`, and no OSC queued. Foxy copies
+  the delimiter semantics (`src/patterns/playstring.js:153-165`,
+  `SampleRef` at `:47-58`, expanded in `src/player.js:368-373`): a bare `|`
+  raises Foxy's typed `PlayStringError` for the missing close
+  (`playstring.js:75-79`) instead of FoxDot's leaked `ValueError`, and there is
+  no `|` entry in `DEFAULT_PLAY_SAMPLE_MAP` (`src/sinks/superdough.js:38-66`),
+  so a programmatically supplied `"|"` degree is silence in the sink too
+  (`resolvePlaySound`, `src/sinks/superdough.js:75-87`).
 - `TimeVar` value selection by beat, with per-value durations.
 - Phase-continuous re-evaluation: a re-evaluated playing player keeps its
   absolute step counter, so a new pattern is indexed `step % newLength`, exactly
@@ -133,7 +159,7 @@ default).
 | `[]` play-string sub-hits | parsed into a tagged group; sink decides |
 | `{}` random choice | parsed into `PRand` |
 | `<>` layering | parsed like lacing |
-| `||` sample indices | parsed into `SampleRef` |
+| `\|…\|` sample references (`\|x2\|`) | parsed into `SampleRef`; a bare `\|` is a parse error, not a Hangdrum step (see Copied semantics) |
 | `.` / whitespace rests | implemented (player emits no event for that step) |
 | Generator patterns (`PRand`, `PSeq`, …) | only `PRand` |
 | `Pvar` pattern-valued time variables | not yet |
