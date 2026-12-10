@@ -1,4 +1,4 @@
-From 882a757f42f052e571cd7ca7eb8fd8d91209ff3a Mon Sep 17 00:00:00 2001
+From 1860e22dc884064abb115ca0eacc1a4c62d8cc76 Mon Sep 17 00:00:00 2001
 From: violeta <violetapadilha@proton.me>
 Date: Wed, 9 Dec 2026 02:58:33 -0300
 Subject: [PATCH 3/5] feat(website): run Foxy live coding in the editor
@@ -17,10 +17,46 @@ Two seams decide whether this works at all:
 The `@foxy` alias points at the Foxy source next to this checkout; FOXY_SRC
 overrides it.
 ---
+ packages/website/nuxt.config.ts         |  17 +
  packages/website/plugins/foxy.client.js | 408 ++++++++++++++++++++++++
- 1 file changed, 408 insertions(+)
+ 2 files changed, 425 insertions(+)
  create mode 100644 packages/website/plugins/foxy.client.js
 
+diff --git a/packages/website/nuxt.config.ts b/packages/website/nuxt.config.ts
+index 2498ed8..e614271 100644
+--- a/packages/website/nuxt.config.ts
++++ b/packages/website/nuxt.config.ts
+@@ -5,6 +5,10 @@ import { fileURLToPath } from "url";
+ // nuxt.config.ts is always in packages/website/ — resolve project-root dirs from here
+ const websiteDir = dirname(fileURLToPath(import.meta.url));
+ 
++// Foxy's source, one repo up: this webdron checkout is nested in the Foxy
++// repository. FOXY_SRC overrides it.
++const foxySrc = process.env.FOXY_SRC || resolve(websiteDir, "../../../src");
++
+ const baseURL = process.env.NUXT_APP_BASE_URL || "/";
+ 
+ export default defineNuxtConfig({
+@@ -107,6 +111,19 @@ export default defineNuxtConfig({
+     },
+   },
+   vite: {
++    // Foxy source lives one repo up (this webdron checkout is nested in Foxy).
++    resolve: {
++      alias: {
++        "@foxy": foxySrc,
++      },
++    },
++    server: {
++      fs: {
++        // Allow the webdron root, the enclosing Foxy repo, and any explicit
++        // FOXY_SRC override.
++        allow: [resolve(websiteDir, "../.."), resolve(websiteDir, "../../.."), foxySrc],
++      },
++    },
+     plugins: [tailwindcss()],
+     define: {
+       global: "globalThis",
 diff --git a/packages/website/plugins/foxy.client.js b/packages/website/plugins/foxy.client.js
 new file mode 100644
 index 0000000..291c58b
