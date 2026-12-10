@@ -1,4 +1,4 @@
-From 3c238837f300ef86ed3a86c3de62032679d4bd65 Mon Sep 17 00:00:00 2001
+From e92dd3f662f2de03996b1f370d58d7e587561507 Mon Sep 17 00:00:00 2001
 From: violeta <violetapadilha@proton.me>
 Date: Wed, 9 Dec 2026 02:58:33 -0300
 Subject: [PATCH 3/4] feat(website): run Foxy live coding in the editor
@@ -18,8 +18,8 @@ The `@foxy` alias points at the Foxy source next to this checkout; FOXY_SRC
 overrides it.
 ---
  packages/website/nuxt.config.ts         |  18 ++
- packages/website/plugins/foxy.client.js | 321 ++++++++++++++++++++++++
- 2 files changed, 339 insertions(+)
+ packages/website/plugins/foxy.client.js | 356 ++++++++++++++++++++++++
+ 2 files changed, 374 insertions(+)
  create mode 100644 packages/website/plugins/foxy.client.js
 
 diff --git a/packages/website/nuxt.config.ts b/packages/website/nuxt.config.ts
@@ -60,10 +60,10 @@ index 2498ed8..e7e6a3b 100644
        global: "globalThis",
 diff --git a/packages/website/plugins/foxy.client.js b/packages/website/plugins/foxy.client.js
 new file mode 100644
-index 0000000..b6cb50b
+index 0000000..04ebbc2
 --- /dev/null
 +++ b/packages/website/plugins/foxy.client.js
-@@ -0,0 +1,321 @@
+@@ -0,0 +1,356 @@
 +/**
 + * Foxy livecoding bridge for webdron.
 + *
@@ -111,19 +111,51 @@ index 0000000..b6cb50b
 +    let sessionPromise = null;
 +    let audioContext = null;
 +    let orbit = null;
++    let orbitOutput = null;
++    let masterOutput = null;
++
++    // Disconnect the borrowed orbit from webdron's master chain and drop the
++    // closure references to it, so `audioStatus()` cannot report a stale
++    // context and a later rebuild starts clean. Guarded and idempotent: the
++    // node or the connection may already be gone, and dispose (via teardown)
++    // may call this more than once.
++    function releaseOrbit() {
++        if (orbitOutput && masterOutput) {
++            try {
++                orbitOutput.disconnect(masterOutput);
++            } catch (error) {
++                console.error("[foxy] orbit disconnect:", error?.message ?? error);
++            }
++        }
++        orbitOutput = null;
++        masterOutput = null;
++        audioContext = null;
++        orbit = null;
++    }
 +
 +    // The plugin owns the session and its host subscriptions. Nuxt 3.21 has no
 +    // `app:unmounted` hook, but the Vue app it creates exposes `onUnmount`
-+    // (Vue 3.5), which fires when Nuxt tears the app down.
++    // (Vue 3.5), which fires when Nuxt tears the app down. Teardown must never
++    // throw: the wrapped dispose rethrows its first collected error, so both
++    // branches catch and log it, and the orbit is released either way.
 +    const teardown = () => {
 +        if (session) {
-+            session.dispose();
++            try {
++                session.dispose();
++            } catch (error) {
++                console.error("[foxy] teardown:", error?.message ?? error);
++            } finally {
++                releaseOrbit();
++            }
 +            return;
 +        }
 +        if (sessionPromise) {
 +            sessionPromise
 +                .then((live) => live.dispose())
-+                .catch(() => {});
++                .catch((error) => {
++                    console.error("[foxy] teardown:", error?.message ?? error);
++                })
++                .then(() => releaseOrbit());
 +        }
 +    };
 +    if (typeof nuxtApp?.vueApp?.onUnmount === "function") {
@@ -188,7 +220,9 @@ index 0000000..b6cb50b
 +            // mixes every producer through masterOutput. Foxy speaks superdough
 +            // directly, so borrow an orbit and wire it into that master chain.
 +            orbit = core.nextOrbitNumber();
-+            core.sdcontroller.getOrbit(orbit).output.connect(core.masterOutput);
++            orbitOutput = core.sdcontroller.getOrbit(orbit).output;
++            masterOutput = core.masterOutput;
++            orbitOutput.connect(masterOutput);
 +
 +            const beatsPerCycle = 4;
 +            const clock = new foxy.Clock({
@@ -263,6 +297,7 @@ index 0000000..b6cb50b
 +                session = null;
 +                sessionPromise = null;
 +                release(disposeSession);
++                release(releaseOrbit);
 +                if (errors.length > 0) throw errors[0];
 +            };
 +
