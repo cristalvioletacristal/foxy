@@ -95,11 +95,14 @@ authority.
 `core.onClockTick`; the default still wraps `setInterval`. `createSession`
 forwards it, and `src/session.js` applies it to an injected scheduler too.
 
-**Lateness.** `Scheduler.tick()` computes `graceSeconds = lateGrace ?? 60/bpm`
-and asks the player for `currentStepDuration()` (its next step in beats). The
-threshold is `nowBeat - stepBeats`: a step later than its own length is
-dropped. `resumeAfter` (default one bar) still skips the backlog after a real
-gap, keeping phase. `lateGrace`/`resumeAfter` override both.
+**Lateness.** The rule is judged per step, inside `Player.advanceUntil`, with
+the duration that step has already resolved: a step later than its own length
+is dropped, and a step that is not due is never resolved at all (a generator
+duration is drawn once per step, not once per tick). `graceSeconds`
+(`lateGrace`, default one beat at the current tempo) and the lookahead are
+converted with the tempo at the beat being scheduled, not with the clock's
+current bpm. `resumeAfter` (default one bar) still skips the backlog after a
+real gap, keeping phase. `lateGrace`/`resumeAfter` override both.
 
 **A/B measurement.** A kick every beat (`"x.x.x.x."`, `dur: 0.5`) on a fake
 clock, then a stall of N seconds (the clock jumps forward and one tick is
