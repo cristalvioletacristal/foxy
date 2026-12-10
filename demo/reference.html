@@ -738,6 +738,15 @@ import {createFoxyRuntime} from "foxy-live/runtime";`,
         return wrap;
     }
 
+// Opened from the file system? The browser blocks the local module import
+    // (CORS), so say so instead of failing quietly.
+    if (location.protocol === "file:") {
+        statusEl.textContent =
+            "This page must be served over HTTP: run `python3 -m http.server 8080` " +
+            "in the repository, then open http://localhost:8080/demo/reference.html";
+        document.getElementById("start").disabled = true;
+    }
+
     document.getElementById("start").onclick = async () => {
         try {
             statusEl.textContent = "starting audio...";

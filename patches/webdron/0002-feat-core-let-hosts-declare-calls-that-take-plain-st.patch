@@ -1,7 +1,7 @@
 From e5e1028eb18338971e72a2f7b7150b382355cf64 Mon Sep 17 00:00:00 2001
 From: violeta <violetapadilha@proton.me>
 Date: Wed, 9 Dec 2026 02:58:23 -0300
-Subject: [PATCH 2/4] feat(core): let hosts declare calls that take plain
+Subject: [PATCH 2/5] feat(core): let hosts declare calls that take plain
  strings
 
 Every double-quoted string in a block is lowered to mini-notation before the

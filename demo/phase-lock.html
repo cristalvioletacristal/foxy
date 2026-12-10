@@ -205,6 +205,15 @@ s("bd ~ ~ ~")</pre>
     }
     requestAnimationFrame(animate);
 
+// Opened from the file system? The browser blocks the local module import
+    // (CORS), so say so instead of failing quietly.
+    if (location.protocol === "file:") {
+        statusEl.textContent =
+            "This page must be served over HTTP: run `python3 -m http.server 8080` " +
+            "in the repository, then open http://localhost:8080/demo/phase-lock.html";
+        document.getElementById("start").disabled = true;
+    }
+
     // ── wiring ────────────────────────────────────────────────────────────
     document.getElementById("offset").oninput = (event) => {
       document.getElementById("offsetValue").textContent = event.target.value;

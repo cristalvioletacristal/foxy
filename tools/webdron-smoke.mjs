@@ -244,6 +244,26 @@ async function run() {
         foxyChips.length >= 3,
         `expected Foxy example chips, found ${JSON.stringify(foxyChips)}`,
     );
+    // The teaching examples must be there: the characters, the grammar, the
+    // update boundary, a time variable and the phase.
+    for (const name of [
+        "foxy characters",
+        "foxy patterns",
+        "foxy quantise",
+        "foxy timevar",
+        "foxy phase lock",
+    ]) {
+        assert(
+            foxyChips.some((chip) => chip === name || chip.startsWith(name)),
+            `missing the "${name}" example chip: ${JSON.stringify(foxyChips)}`,
+        );
+    }
+    // The editor's globals must reach the rest of Foxy's API, not only the
+    // voices: a block that needs a time variable uses foxy.V.
+    const apiReachable = await evaluate(
+        `["V", "P", "TimeVar", "parsePlayString"].filter((name) => typeof foxy[name] !== "undefined").length`,
+    );
+    assert(apiReachable === 4, `foxy does not expose the Foxy API: ${apiReachable}/4`);
 
     // A pitched voice exercises the synth path (not just sample play strings).
     await evaluate(

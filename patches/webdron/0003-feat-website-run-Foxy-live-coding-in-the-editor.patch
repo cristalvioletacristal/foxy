@@ -1,4 +1,4 @@
-From 109014a413fb303fb747bd2934f83effc76ac1ab Mon Sep 17 00:00:00 2001
+From 882a757f42f052e571cd7ca7eb8fd8d91209ff3a Mon Sep 17 00:00:00 2001
 From: violeta <violetapadilha@proton.me>
 Date: Wed, 9 Dec 2026 02:58:33 -0300
 Subject: [PATCH 3/5] feat(website): run Foxy live coding in the editor
@@ -17,16 +17,16 @@ Two seams decide whether this works at all:
 The `@foxy` alias points at the Foxy source next to this checkout; FOXY_SRC
 overrides it.
 ---
- packages/website/plugins/foxy.client.js | 398 ++++++++++++++++++++++++
- 1 file changed, 398 insertions(+)
+ packages/website/plugins/foxy.client.js | 408 ++++++++++++++++++++++++
+ 1 file changed, 408 insertions(+)
  create mode 100644 packages/website/plugins/foxy.client.js
 
 diff --git a/packages/website/plugins/foxy.client.js b/packages/website/plugins/foxy.client.js
 new file mode 100644
-index 0000000..51632a3
+index 0000000..291c58b
 --- /dev/null
 +++ b/packages/website/plugins/foxy.client.js
-@@ -0,0 +1,398 @@
+@@ -0,0 +1,408 @@
 +/**
 + * Foxy livecoding bridge for webdron.
 + *
@@ -165,7 +165,16 @@ index 0000000..51632a3
 +        if (sessionPromise) return sessionPromise;
 +
 +        sessionPromise = (async () => {
-+            const foxy = await import("@foxy/index.js");
++            const foxyModule = await import("@foxy/index.js");
++            // The rest of Foxy's API, for blocks that need more than a voice.
++            // These are the module's own values, so the statics (V.lin, ...) come
++            // with them.
++            for (const name of [
++                "V", "TimeVar", "linvar", "expvar", "sinvar",
++                "P", "Pattern", "PGroup", "PRand", "parsePlayString",
++            ]) {
++                foxy[name] = foxyModule[name];
++            }
 +            core = await import("@webdron/core");
 +            const superdough = await import("superdough");
 +
@@ -193,12 +202,12 @@ index 0000000..51632a3
 +            orbitOutput.connect(masterOutput);
 +
 +            const beatsPerCycle = 4;
-+            const clock = new foxy.Clock({
-+                bpm: foxy.cpsToBpm(readCps(), beatsPerCycle),
++            const clock = new foxyModule.Clock({
++                bpm: foxyModule.cpsToBpm(readCps(), beatsPerCycle),
 +                time: () => audio.currentTime,
 +            });
 +
-+            const liveSession = foxy.createSession({
++            const liveSession = foxyModule.createSession({
 +                clock,
 +                lookahead: 0.1,
 +                defaultQuantise: "bar",
@@ -210,7 +219,7 @@ index 0000000..51632a3
 +                onError: (payload) => {
 +                    console.error(`[foxy] ${payload?.player ?? "session"}:`, payload?.error?.message ?? payload?.error);
 +                },
-+                sink: foxy.createSuperdoughSink({
++                sink: foxyModule.createSuperdoughSink({
 +                    superdough: superdough.superdough,
 +                    getTime: () => audio.currentTime,
 +                    clock,
@@ -229,7 +238,7 @@ index 0000000..51632a3
 +            // keep the poll only as a fallback for a build without it.
 +            const applyTempo = (cps) => {
 +                try {
-+                    foxy.syncClockBpm(liveSession.clock, cps, beatsPerCycle);
++                    foxyModule.syncClockBpm(liveSession.clock, cps, beatsPerCycle);
 +                } catch (error) {
 +                    console.error("[foxy] tempo sync:", error?.message ?? error);
 +                }
@@ -388,6 +397,7 @@ index 0000000..51632a3
 +              }
 +            : null;
 +    foxy.session = () => session;
++
 +
 +    // Optional FoxDot-style globals. Stable facades: `p1.play(...)` survives
 +    // re-evaluation because `p1` itself never changes identity.

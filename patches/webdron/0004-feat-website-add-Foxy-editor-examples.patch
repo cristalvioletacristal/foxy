@@ -1,24 +1,57 @@
-From 0f1325faa18b84acc4d3d15743b09c0010ff754d Mon Sep 17 00:00:00 2001
+From 73e75f3b899b077eb30f6dd1ec8d297f781afdd8 Mon Sep 17 00:00:00 2001
 From: violeta <violetapadilha@proton.me>
 Date: Wed, 9 Dec 2026 02:58:33 -0300
-Subject: [PATCH 4/4] feat(website): add Foxy editor examples
-MIME-Version: 1.0
-Content-Type: text/plain; charset=UTF-8
-Content-Transfer-Encoding: 8bit
+Subject: [PATCH 4/5] feat(website): add Foxy editor examples
 
-Four auto-discovered examples — drums, live set, synth and controls — so the
-integration can be tried from the editor without typing a set first.
+Four examples that show the live-coding surface in the editor: the drums, the
+live set, the synth and the controls.
+
+The characters, the play-string grammar, the update boundary, a time variable
+and the phase: each one is a block a performer can evaluate and change.
 ---
- packages/website/examples/foxy-controls.txt | 13 +++++++++++++
- packages/website/examples/foxy-drums.txt    | 13 +++++++++++++
- packages/website/examples/foxy-live-set.txt | 12 ++++++++++++
- packages/website/examples/foxy-synth.txt    |  9 +++++++++
- 4 files changed, 47 insertions(+)
+ packages/website/examples/foxy-characters.txt | 17 +++++++++++++++
+ packages/website/examples/foxy-controls.txt   | 13 ++++++++++++
+ packages/website/examples/foxy-drums.txt      | 13 ++++++++++++
+ packages/website/examples/foxy-live-set.txt   | 12 +++++++++++
+ packages/website/examples/foxy-patterns.txt   | 21 +++++++++++++++++++
+ packages/website/examples/foxy-phase-lock.txt | 15 +++++++++++++
+ packages/website/examples/foxy-quantise.txt   | 16 ++++++++++++++
+ packages/website/examples/foxy-synth.txt      |  9 ++++++++
+ packages/website/examples/foxy-timevar.txt    | 17 +++++++++++++++
+ 9 files changed, 133 insertions(+)
+ create mode 100644 packages/website/examples/foxy-characters.txt
  create mode 100644 packages/website/examples/foxy-controls.txt
  create mode 100644 packages/website/examples/foxy-drums.txt
  create mode 100644 packages/website/examples/foxy-live-set.txt
+ create mode 100644 packages/website/examples/foxy-patterns.txt
+ create mode 100644 packages/website/examples/foxy-phase-lock.txt
+ create mode 100644 packages/website/examples/foxy-quantise.txt
  create mode 100644 packages/website/examples/foxy-synth.txt
+ create mode 100644 packages/website/examples/foxy-timevar.txt
 
+diff --git a/packages/website/examples/foxy-characters.txt b/packages/website/examples/foxy-characters.txt
+new file mode 100644
+index 0000000..b7e707f
+--- /dev/null
++++ b/packages/website/examples/foxy-characters.txt
+@@ -0,0 +1,17 @@
++// The characters of a play string.
++//
++//   x = kick        o = snare       - = closed hat
++//   = = open hat    * = clap        # = crash
++//   ~ = ride        s = shaker      S = tambourine
++//   . = silence     (a space is a silence too)
++//
++// The voice name is not an instrument: p1 is a voice, and the synth is the
++// first argument of play(). These two lines are the same drum machine with
++// different characters.
++
++p1.play("x.o-x.o-", {dur: 1/4})
++
++p2.play("x*o#x~o-", {dur: 1/4})
++
++// A pitched voice is explicit: the synth, then the notes.
++p3.play("saw", [0, 3, 7, 10], {dur: 1/2, oct: 3, amp: 0.4})
 diff --git a/packages/website/examples/foxy-controls.txt b/packages/website/examples/foxy-controls.txt
 new file mode 100644
 index 0000000..5834895
@@ -75,6 +108,76 @@ index 0000000..1e8b0f8
 +p3.play("triangle", [0, 4, 2, 5], {dur: 1, oct: 4, amp: 0.35, sus: 2, scale: "minor"})
 +
 +p4.play("square", [7, 5, 3, 2], {dur: 1/4, oct: 5, amp: 0.25, scale: "minor"})
+diff --git a/packages/website/examples/foxy-patterns.txt b/packages/website/examples/foxy-patterns.txt
+new file mode 100644
+index 0000000..98aa17b
+--- /dev/null
++++ b/packages/website/examples/foxy-patterns.txt
+@@ -0,0 +1,21 @@
++// The play-string grammar.
++//
++//   ()   a group, alternated each pass      "x(xo)-"
++//   []   several hits inside one step        "x[--]o"
++//   {}   a random choice per step            "x{-o}"
++//   <>   layers, played together             "x<xo>-"
++//   |x2| character x, sample number 2        "|x2|"
++//   .    a rest
++//
++// Each of these is one step per character, so a line of eight characters
++// lasts eight steps: at the default dur that is one 4/4 bar.
++
++p1.play("x(xo)-", {dur: 1/8})
++
++p2.play("x[--]o", {dur: 1/8})
++
++p3.play("x{-o}", {dur: 1/8})
++
++p4.play("x<xo>-", {dur: 1/8})
++
++p5.play("|x2|", {dur: 1/8})
+diff --git a/packages/website/examples/foxy-phase-lock.txt b/packages/website/examples/foxy-phase-lock.txt
+new file mode 100644
+index 0000000..1b589f1
+--- /dev/null
++++ b/packages/website/examples/foxy-phase-lock.txt
+@@ -0,0 +1,15 @@
++// Foxy and the editor do not share a downbeat.
++//
++// Start the transport (play button), then evaluate this block.
++// You hear a Foxy kick and an editor kick a fraction of a beat apart: a flam
++// that never goes away, because the two grids run at the same speed but start
++// at different moments.
++//
++// Re-evaluate with the Foxy line a little further down the block and the flam
++// moves: the offset between the grids is whatever it happens to be.
++//
++// This is the whole of ADR 0005. Tempo is shared; the phase is not.
++
++p1.play("x...x...x...x...", {dur: 1/4})
++
++d1: s("bd ~ ~ ~").out()
+diff --git a/packages/website/examples/foxy-quantise.txt b/packages/website/examples/foxy-quantise.txt
+new file mode 100644
+index 0000000..9772298
+--- /dev/null
++++ b/packages/website/examples/foxy-quantise.txt
+@@ -0,0 +1,16 @@
++// When a re-evaluation is heard.
++//
++// By default a voice changes at its next step — FoxDot's behaviour — and the
++// pattern keeps its place: re-evaluating the same line does not make the
++// pattern walk across the bar.
++//
++// Make a voice wait for the bar instead, once, and it keeps that policy:
++// p1.setQuantise("bar")
++//
++// ... and back again:
++// p1.setQuantise("step")
++//
++// Try it: set the policy to "bar", change the pattern, and evaluate. The new
++// pattern arrives on the downbeat, from its first step.
++
++p1.play("x.o-x.o-x.o-x.o-", {dur: 1/4})
 diff --git a/packages/website/examples/foxy-synth.txt b/packages/website/examples/foxy-synth.txt
 new file mode 100644
 index 0000000..d63e4f2
@@ -90,3 +193,26 @@ index 0000000..d63e4f2
 +p2.play("triangle", [0, 2, 4, 7, 4, 2], {dur: 1/4, oct: 4, amp: 0.4, scale: "minor"})
 +
 +p3.play("square", [7, 5, 3, 2], {dur: 1/4, oct: 5, amp: 0.25, scale: "minor"})
+diff --git a/packages/website/examples/foxy-timevar.txt b/packages/website/examples/foxy-timevar.txt
+new file mode 100644
+index 0000000..9a24b8a
+--- /dev/null
++++ b/packages/website/examples/foxy-timevar.txt
+@@ -0,0 +1,17 @@
++// A value that changes over time.
++//
++// V.lin interpolates from the first value to the last over the given number
++// of beats; V.exp and V.sin bend the curve. The value is selected by beat, so
++// it lines up with the music.
++//
++// foxy.V reaches Foxy's time variables from an editor block; foxy.P and
++// foxy.parsePlayString reach the pattern helpers.
++
++let cutoff = foxy.V.lin([300, 4000], 8)
++
++p1.play("saw", [0, 3, 7, 10], {dur: 1/2, cutoff, amp: 0.4})
++
++// A pattern as a value: the notes are a pattern, so they can be transformed.
++let notes = foxy.P([0, 3, 7, 10])
++
++p2.play("triangle", notes, {dur: 1/2, oct: 4, amp: 0.3})
