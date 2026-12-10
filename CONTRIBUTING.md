@@ -60,6 +60,27 @@ claims have to be verified by ear in a real browser.
   what. Conventional Commits (`feat:`, `fix:`, `test:`, `docs:`).
 - **Do not add runtime dependencies.** The core is pure ESM with none.
 
+## Project workflows
+
+The repository carries the workflows it needs, so that the work does not have
+to be re-derived each time. They are commands in `.opencode/commands/` and
+agents in `.opencode/agents/`; each one reads `docs/REQUIREMENTS.md` and the
+relevant contract before it starts.
+
+| Command | What it is for |
+| --- | --- |
+| `/parity <question>` | Answer a FoxDot question from the real source and record it in `docs/FOXDOT-PARITY.md`. Uses the `foxdot-parity` skill. |
+| `/probe-audio` | Measure the timing in a browser (tick cadence, clock drift, real inter-onset times, a deliberate stall) and say whether the wobble is tempo, phase or the clock origin. Uses the `audio-lab` agent. |
+| `/decision <question>` | Run an architecture decision from facts to an ADR, with the specialists in the loop. |
+| `/webdron-sync` | Compare the local `webdron/` checkout with `patches/webdron/` and report the drift. The checkout is a gitignored build of the series and drifts often. |
+| `/audible-check` | Guide the human audible check and record what was heard. This one cannot be automated: a headless browser proves wiring, never sound. |
+| `/livecheck` | Run `npm test` and, when the host is up, `npm run test:webdron`. |
+| `/docs-sync` | Bring the roadmap, changelog, journal and requirements back in line with the code. |
+
+The `foxdot-parity` skill and the `foxy-live` skill are the two that carry
+what is easy to get wrong: FoxDot's musical time and character semantics, and
+Foxy's live-coding invariants.
+
 ## AI-assisted contributions
 
 Foxy was built with heavy AI assistance, and AI-assisted patches are
