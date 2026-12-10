@@ -218,6 +218,7 @@ export class Scheduler {
         this.tickSource = typeof tickSource === "function" ? tickSource : null;
         this.onError = typeof onError === "function" ? onError : null;
         this.players = new Set();
+        this._ticked = new WeakSet();
         this._unsubscribe = null;
         this._lastSeconds = -Infinity;
     }
@@ -258,25 +259,31 @@ export class Scheduler {
         // past deadline to "now"), so a short hiccup does not punch a hole in
         // the music. The grace window is one beat: the old window was a whole
         // bar, which turned a one-second stall into a burst of stale notes.
-        const graceSeconds = this.lateGrace ?? 60 / this.clock.bpm;
+        const graceSeconds = this.lateGrace ?? this.clock.beatDuration(1, nowBeat);
         const resumeAfter = this.resumeAfter ?? this.clock.beatDuration(this.clock.barLength(), nowBeat);
         const resumed = Number.isFinite(previous) && effective - previous > resumeAfter;
-        const lookaheadBeats = (this.clock.bpm / 60) * this.lookahead;
-        // How late a step may be, in beats: a duration is converted with the
-        // tempo at the current beat, never with an absolute position.
-        const graceBeats = graceSeconds / this.clock.beatDuration(1, nowBeat);
+        // Durations are converted with the tempo at the current beat, never
+        // with the clock's current bpm: after a tempo change the two differ.
+        const beatSeconds = this.clock.beatDuration(1, nowBeat);
+        const lookaheadBeats = this.lookahead / beatSeconds;
+        // How late a step may be, in beats.
+        const graceBeats = graceSeconds / beatSeconds;
         for (const player of [...this.players]) {
             try {
                 // A player that has not advanced a step yet has no history to
                 // keep: it starts at the current position, not a beat ago.
                 // Rests do not emit events, so "has it played" is not the test.
-                const fresh = !(player.step > 0);
+                // A foreign player may not expose a cursor at all; the
+                // scheduler remembers that it has ticked it before.
+                const fresh = typeof player.step === "number"
+                    ? !(player.step > 0)
+                    : !this._ticked.has(player);
+                this._ticked.add(player);
                 const threshold = fresh || resumed ? nowBeat - lookaheadBeats : nowBeat - graceBeats;
                 // A step may be late by less than its own length. The rule is
-                // evaluated per step, with that step's own duration.
-                const stepThreshold = !fresh && !resumed && typeof player.currentStepDuration === "function"
-                    ? (dur) => nowBeat - dur
-                    : null;
+                // evaluated per step, with that step's own duration. A player
+                // that does not know the rule ignores the extra argument.
+                const stepThreshold = !fresh && !resumed ? (dur) => nowBeat - dur : null;
                 player.advanceUntil(horizonBeat, this.sink, threshold, stepThreshold);
             } catch (error) {
                 // One bad player must not starve the rest of the set.

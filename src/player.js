@@ -146,8 +146,10 @@ export class Player {
     /**
      * The duration of the step this player would emit next, in beats.
      *
-     * The scheduler uses it as the lateness a step may have and still be
-     * emitted: a step that is later than its own length is musically gone.
+     * A step that is later than its own length has overlapped the step after
+     * it, so it is dropped rather than played late. The scheduler judges that
+     * per step, from the duration it has already resolved, so this method is
+     * only for callers that need the length of the next step.
      */
     currentStepDuration() {
         return this._duration(this.step, this.nextBeat);
@@ -298,8 +300,15 @@ export class Player {
         return typeof value === "string" ? rootToMidi(value) : Number(value) || 0;
     }
 
-    _baseEvent(beat, step) {
-        const dur = this._duration(step, beat);
+    /**
+     * @param {number} beat The beat of the event.
+     * @param {number} step The pattern step of the event.
+     * @param {number} [dur] The already-resolved duration. Pass it when the
+     *   caller has resolved it, so a generator duration is drawn once per step
+     *   instead of once per use.
+     */
+    _baseEvent(beat, step, dur = undefined) {
+        const duration = dur === undefined ? this._duration(step, beat) : dur;
         const sus = Number(this._option("sus", step, beat, asDefaultSustain(this.synth)));
         const scale = this._scale(step, beat);
         const root = this._root(step, beat);
@@ -310,7 +319,7 @@ export class Player {
             synth: this.synth,
             beat,
             seconds: this.clock.beatsToSeconds(beat),
-            dur,
+            dur: duration,
             sus: Number.isFinite(sus) && sus > 0 ? sus : asDefaultSustain(this.synth),
             amp: Number(this._option("amp", step, beat, 1)),
             degree: 0,
@@ -402,9 +411,16 @@ export class Player {
         out.push(this._withPitch({...template}, value));
     }
 
-    /** Build the event(s) for one pattern step. */
-    eventsFor(beat, step) {
-        const template = this._baseEvent(beat, step);
+    /**
+     * Build the event(s) for one pattern step.
+     *
+     * @param {number} beat The beat of the step.
+     * @param {number} step The pattern step.
+     * @param {number} [dur] The already-resolved duration, so a generator
+     *   duration is drawn once per step.
+     */
+    eventsFor(beat, step, dur = undefined) {
+        const template = this._baseEvent(beat, step, dur);
         const value = resolve(this.value, step, beat);
         const out = [];
         this._expand(value, template, beat, out);
@@ -414,7 +430,8 @@ export class Player {
     /**
      * Emit every step whose beat is at or before `horizonBeat`.
      * Called by Scheduler. Steps older than `notBefore` are skipped so a late
-     * scheduler never replays musical history.
+     * scheduler never replays musical history. With `stepThreshold`, the
+     * lateness of a step is judged against its own duration instead.
      */
     /**
      * Emit events until `horizonBeat`.
@@ -466,7 +483,7 @@ export class Player {
                 if (guard > 100_000) throw new Error(`Player ${this.name} scheduled too many events`);
                 continue;
             }
-            const events = this.eventsFor(this.nextBeat, this.step);
+            const events = this.eventsFor(this.nextBeat, this.step, dur);
             for (const event of events) {
                 sink(event);
                 this.eventsPlayed += 1;

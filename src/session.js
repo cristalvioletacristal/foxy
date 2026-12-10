@@ -73,6 +73,15 @@ function createVoice(player) {
     return Object.freeze(voice);
 }
 
+/** A duration in seconds: finite and positive, like the scheduler's. */
+function positiveSeconds(value, name) {
+    const seconds = Number(value);
+    if (!Number.isFinite(seconds) || seconds <= 0) {
+        throw new RangeError(`session ${name} must be a positive number of seconds`);
+    }
+    return seconds;
+}
+
 export class FoxySession {
     constructor(options = {}) {
         const {
@@ -140,8 +149,8 @@ export class FoxySession {
             }
             this.scheduler.tickSource = tickSource;
         }
-        if (lateGrace !== null) this.scheduler.lateGrace = Number(lateGrace);
-        if (resumeAfter !== null) this.scheduler.resumeAfter = Number(resumeAfter);
+        if (lateGrace !== null) this.scheduler.lateGrace = positiveSeconds(lateGrace, "lateGrace");
+        if (resumeAfter !== null) this.scheduler.resumeAfter = positiveSeconds(resumeAfter, "resumeAfter");
 
         if (typeof onError === "function") this.on("error", onError);
         if (autoStart) this.start();
@@ -232,6 +241,12 @@ export class FoxySession {
 
     start(options = {}) {
         if (this._running) return this;
+        if (options.tickSource !== undefined) {
+            if (options.tickSource !== null && typeof options.tickSource !== "function") {
+                throw new TypeError("session tickSource must be a function");
+            }
+            this.scheduler.tickSource = options.tickSource;
+        }
         // Start first: a tick source that throws must not leave the session
         // marked as running, or it could never be started again.
         this.scheduler.start({
@@ -249,9 +264,14 @@ export class FoxySession {
     }
 
     dispose() {
-        this.pause();
-        this.scheduler.onError = null;
-        this._listeners.clear();
+        // The scheduler's unsubscribe may throw; the rest of the teardown must
+        // still happen.
+        try {
+            this.pause();
+        } finally {
+            this.scheduler.onError = null;
+            this._listeners.clear();
+        }
         return this;
     }
 

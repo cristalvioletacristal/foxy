@@ -11,6 +11,19 @@ import {
     createWebdronBridge,
 } from "../src/index.js";
 
+/** A PRand that counts how often it is asked for a value. */
+class CountingRand extends PRand {
+    constructor(data, counter, options) {
+        super(data, options);
+        this.counter = counter;
+    }
+
+    getitem() {
+        this.counter.count += 1;
+        return super.getitem();
+    }
+}
+
 function rig(options = {}) {
     let seconds = 0;
     const clock = new Clock({bpm: 120, meter: [4, 4], time: () => seconds});
@@ -263,30 +276,89 @@ describe("live edits", () => {
         assert.deepEqual(events.map((event) => event.beat), [0, 5.25]);
     });
 
-    it("does not consume generator randomness on idle ticks", () => {
-        const seeded = () => new PRand([2, 3], {rng: 42});
-        const first = rig();
-        first.session.play("p", "pads", [0], {dur: seeded(), quantise: false});
-        first.tick(0);
-        first.at(2);
-        first.tick(2);
+    it("resolves a generator duration once per step", () => {
+        const counter = {count: 0};
+        const r = rig();
+        r.session.play("p", "pads", [0], {
+            dur: new CountingRand([2, 3], counter, {rng: 7}),
+            quantise: false,
+        });
+        r.tick(0);
+        assert.equal(counter.count, 1, "one step, one duration");
 
-        const second = rig();
-        second.session.play("p", "pads", [0], {dur: seeded(), quantise: false});
-        second.tick(0);
+        // Idle ticks must not ask for a duration at all.
         for (let i = 1; i <= 5; i += 1) {
-            second.at(i * 0.1);
-            second.tick(i * 0.1); // idle ticks: nothing is due
+            r.at(i * 0.1);
+            r.tick(i * 0.1);
         }
-        second.at(2);
-        second.tick(2);
+        assert.equal(counter.count, 1);
 
-        // The same draws, in the same order: an idle tick must not ask the
-        // generator for a duration it does not need.
-        assert.deepEqual(
-            first.events.map((event) => [event.beat, event.dur]),
-            second.events.map((event) => [event.beat, event.dur]),
-        );
+        r.at(2);
+        r.tick(2);
+        assert.equal(r.events.length, 3);
+        // The event's duration is the step's own length, so it is the gap to
+        // the next step.
+        assert.equal(r.events[1].beat - r.events[0].beat, r.events[0].dur);
+        assert.equal(r.events[2].beat - r.events[1].beat, r.events[1].dur);
+    });
+
+    it("converts the grace with the tempo at the current beat", () => {
+        let seconds = 0;
+        const clock = new Clock({bpm: 120, meter: [4, 4], time: () => seconds});
+        const thresholds = [];
+        const scheduler = new Scheduler({clock, lateGrace: 2});
+        // A foreign player: it has a cursor but does not know the per-step rule.
+        scheduler.add({
+            step: 1,
+            advanceUntil(horizon, sink, notBefore) {
+                thresholds.push(notBefore);
+            },
+        });
+        clock.scheduleBpm(60, {at: 2}); // the tempo halves at beat 2
+        seconds = 2;
+        scheduler.tick(2); // beat 3
+
+        // Two seconds of grace at 60 bpm is two beats, so the threshold is
+        // beat 1 — not beat 0, which is what treating the duration as an
+        // absolute position would give.
+        assert.equal(thresholds.at(-1), 1);
+    });
+
+    it("lets a host supply a tick source to the runtime and the bridge", () => {
+        let subscribed = 0;
+        let unsubscribed = 0;
+        const tickSource = () => {
+            subscribed += 1;
+            return () => {
+                unsubscribed += 1;
+            };
+        };
+
+        const runtime = createFoxyRuntime({
+            superdough: () => {},
+            getTime: () => 0,
+            tickSource,
+            lateGrace: 2,
+        });
+        assert.equal(runtime.session.scheduler.tickSource, tickSource);
+        assert.equal(runtime.session.scheduler.lateGrace, 2);
+        runtime.start();
+        assert.equal(subscribed, 1);
+        runtime.dispose();
+        assert.equal(unsubscribed, 1);
+
+        const bridge = createWebdronBridge({
+            superdough: () => {},
+            getTime: () => 0,
+            tickSource,
+            resumeAfter: 30,
+        });
+        assert.equal(bridge.session.scheduler.tickSource, tickSource);
+        assert.equal(bridge.session.scheduler.resumeAfter, 30);
+        bridge.session.start();
+        assert.equal(subscribed, 2);
+        bridge.session.dispose();
+        assert.equal(unsubscribed, 2);
     });
 
     it("keeps the first sounding step of a pattern that starts with a rest", () => {
@@ -318,17 +390,27 @@ describe("live edits", () => {
     });
 
     it("releases a throwing unsubscribe", () => {
+        let subscribed = 0;
         const r = rig({
-            tickSource: () => () => {
-                throw new Error("cannot unsubscribe");
+            tickSource: () => {
+                subscribed += 1;
+                return () => {
+                    throw new Error("cannot unsubscribe");
+                };
             },
         });
         r.session.start();
+        assert.equal(subscribed, 1);
         assert.throws(() => r.session.pause(), /cannot unsubscribe/);
-        // The scheduler is not wedged: a later start works.
-        r.session.scheduler.tickSource = () => () => {};
+
+        // The scheduler is not wedged: it subscribed again.
+        r.session.scheduler.tickSource = () => {
+            subscribed += 1;
+            return () => {};
+        };
         r.session.start();
-        assert.equal(r.session.running, true);
+        assert.equal(subscribed, 2);
+        r.session.pause();
     });
 
     it("forwards the scheduler options to an injected scheduler", () => {
