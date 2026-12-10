@@ -119,6 +119,14 @@ s("bd ~ ~ ~")</pre>
     let hostOrigin = 0;
     const running = [];
 
+    // superdough waits for a mousedown and installs that listener when
+    // initAudioOnFirstClick() is called, so it has to be called before the
+    // click that starts the demo — not inside the click handler.
+    const superdoughReady = import("https://esm.sh/superdough@1.3.0?bundle").then((module) => {
+        sd = module;
+        return sd.initAudioOnFirstClick();
+    });
+
     const CPS = 0.5;   // the host's tempo: 0.5 cycles per second = 120 bpm
     const BPM = 120;
     const BAR = 4;     // beats in a 4/4 bar
@@ -204,9 +212,8 @@ s("bd ~ ~ ~")</pre>
 
     document.getElementById("start").onclick = async () => {
       try {
-        setStatus("loading superdough...");
-        sd = await import("https://esm.sh/superdough@1.3.0?bundle");
-        await sd.initAudioOnFirstClick();
+        setStatus("starting audio...");
+        await superdoughReady;
         ac = sd.getAudioContext();
         if (ac.state !== "running") await ac.resume();
         setStatus("loading samples...");
