@@ -108,6 +108,10 @@ Then open:
 
 - <http://localhost:8080/demo/standalone.html> — Foxy + superdough, real audio
 - <http://localhost:8080/demo/synth-presets.html> — synth/preset playground
+- <http://localhost:8080/demo/phase-lock.html> — two grids, one kick each: what
+  Foxy's bar and the host's cycle disagreeing sounds like (ADR 0005)
+- <http://localhost:8080/demo/reference.html> — the API reference, with a
+  button that plays each example
 
 These import `superdough@1.3.0` from esm.sh, so they need network access.
 

@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Foxy reference</title>
+  <style>
+    :root { color-scheme: light dark; }
+    body { font: 14px/1.5 system-ui, sans-serif; margin: 0; display: grid; grid-template-columns: 250px 1fr; min-height: 100vh; }
+    nav { padding: 1rem; border-right: 1px solid #8883; position: sticky; top: 0; height: 100vh; overflow: auto; }
+    nav h2 { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.05em; opacity: 0.6; margin: 1.2rem 0 0.4rem; }
+    nav a { display: block; padding: 0.15rem 0; color: inherit; text-decoration: none; opacity: 0.85; }
+    nav a:hover { opacity: 1; text-decoration: underline; }
+    main { padding: 1.5rem 2rem 6rem; max-width: 900px; }
+    h1 { margin-top: 0; }
+    h3 { margin-top: 2rem; border-bottom: 1px solid #8883; padding-bottom: 0.2rem; }
+    code, pre { font-family: ui-monospace, SFMono-Regular, monospace; }
+    pre { background: #8881; padding: 0.7rem 0.8rem; overflow: auto; border-radius: 4px; }
+    .sig { font-family: ui-monospace, monospace; background: #8881; padding: 0.15rem 0.4rem; border-radius: 3px; }
+    .entry { margin: 1.1rem 0; }
+    .entry p { margin: 0.3rem 0; }
+    button.play { font: inherit; font-size: 0.85rem; padding: 0.15rem 0.6rem; margin-left: 0.4rem; cursor: pointer; }
+    #status { position: fixed; right: 1rem; bottom: 1rem; background: #8883; padding: 0.4rem 0.8rem; border-radius: 4px; font-size: 0.85rem; }
+    table { border-collapse: collapse; margin: 0.5rem 0; }
+    th, td { text-align: left; padding: 0.25rem 0.8rem 0.25rem 0; border-bottom: 1px solid #8883; vertical-align: top; }
+    .muted { opacity: 0.7; }
+  </style>
+</head>
+<body>
+  <nav id="nav"></nav>
+  <main>
+    <h1>Foxy reference</h1>
+    <p class="muted">
+      Every public name Foxy exports, what it does, and — where it makes
+      sound — a button that plays it. Start the audio once, then click.
+    </p>
+    <button id="start">Start audio</button>
+    <div id="content"></div>
+  </main>
+  <div id="status">not started</div>
+
+  <script type="module">
+    // ── the API ────────────────────────────────────────────────────────────
+    // One shape for every entry, so the page is data, not markup.
+    const SECTIONS = [];
+
+    // ── audio ──────────────────────────────────────────────────────────────
+    const statusEl = document.getElementById("status");
+    let foxy, sd, ac = null;
+    let session = null;
+    let player = null;
+
+    // superdough waits for a mousedown and installs the listener when
+    // initAudioOnFirstClick() is called, so call it before the click.
+    const superdoughReady = import("https://esm.sh/superdough@1.3.0?bundle").then((module) => {
+        sd = module;
+        return sd.initAudioOnFirstClick();
+    });
+
+    function makeSink(clock) {
+        return foxy.createSuperdoughSink({
+            superdough: sd.superdough,
+            getTime: () => ac.currentTime,
+            clock,
+            latency: 0.1,
+            cps: clock.bpm / 60 / 4,
+            onError: (error) => console.warn("[foxy]", error),
+        });
+    }
+
+    /** A quiet session for the examples: one player, one sink. */
+    function ensureSession() {
+        if (session) return session;
+        const clock = new foxy.Clock({bpm: 120, meter: [4, 4], time: () => ac.currentTime});
+        const scheduler = new foxy.Scheduler({clock, lookahead: 0.1, sink: makeSink(clock)});
+        session = foxy.createSession({clock, scheduler});
+        player = session.voice("demo");
+        scheduler.start();
+        return session;
+    }
+
+    /** Play a short example, then stop it. */
+    async function play(example) {
+        try {
+            await superdoughReady;
+            if (!ac) {
+                ac = sd.getAudioContext();
+                if (ac.state !== "running") await ac.resume();
+            }
+            if (!foxy) foxy = await import("../src/index.js");
+            await sd.samples("github:tidalcycles/uzu-drumkit");
+            ensureSession();
+            player.play(example.pattern, example.options ?? {dur: 0.5});
+            statusEl.textContent = "playing: " + example.pattern;
+            const beats = (example.options?.dur ?? 0.5) * 8;
+            setTimeout(() => {
+                player.stop();
+                statusEl.textContent = "stopped";
+            }, Math.min(6000, beats * 250));
+        } catch (error) {
+            statusEl.textContent = "failed: " + (error?.message ?? error);
+            console.warn(error);
+        }
+    }
+
+    // ── rendering ──────────────────────────────────────────────────────────
+    const content = document.getElementById("content");
+    const nav = document.getElementById("nav");
+
+    function render() {
+        content.innerHTML = "";
+        nav.innerHTML = "";
+        for (const section of SECTIONS) {
+            const head = document.createElement("h3");
+            head.id = section.id;
+            head.textContent = section.title;
+            content.appendChild(head);
+            if (section.intro) {
+                const p = document.createElement("p");
+                p.className = "muted";
+                p.textContent = section.intro;
+                content.appendChild(p);
+            }
+            const link = document.createElement("a");
+            link.href = "#" + section.id;
+            link.textContent = section.title;
+            nav.appendChild(link);
+            for (const entry of section.entries) {
+                content.appendChild(renderEntry(entry));
+            }
+        }
+    }
+
+    function renderEntry(entry) {
+        const wrap = document.createElement("div");
+        wrap.className = "entry";
+        const sig = document.createElement("div");
+        sig.className = "sig";
+        sig.textContent = entry.signature;
+        wrap.appendChild(sig);
+        const p = document.createElement("p");
+        p.textContent = entry.description ?? "";
+        wrap.appendChild(p);
+        if (entry.detail) {
+            const d = document.createElement("p");
+            d.className = "muted";
+            d.textContent = entry.detail;
+            wrap.appendChild(d);
+        }
+        if (entry.code) {
+            const pre = document.createElement("pre");
+            pre.textContent = entry.code;
+            wrap.appendChild(pre);
+        }
+        if (entry.table) {
+            const table = document.createElement("table");
+            const head = document.createElement("tr");
+            for (const label of entry.table.head) {
+                const th = document.createElement("th");
+                th.textContent = label;
+                head.appendChild(th);
+            }
+            table.appendChild(head);
+            for (const row of entry.table.rows) {
+                const tr = document.createElement("tr");
+                for (const cell of row) {
+                    const td = document.createElement("td");
+                    td.textContent = cell;
+                    tr.appendChild(td);
+                }
+                table.appendChild(tr);
+            }
+            wrap.appendChild(table);
+        }
+        if (entry.example) {
+            const button = document.createElement("button");
+            button.className = "play";
+            button.textContent = "▶ hear it";
+            button.onclick = () => play(entry.example);
+            wrap.appendChild(button);
+        }
+        return wrap;
+    }
+
+    document.getElementById("start").onclick = async () => {
+        try {
+            statusEl.textContent = "starting audio...";
+            await superdoughReady;
+            ac = sd.getAudioContext();
+            if (ac.state !== "running") await ac.resume();
+            foxy = await import("../src/index.js");
+            statusEl.textContent = "ready — click a ▶ button";
+        } catch (error) {
+            statusEl.textContent = "failed: " + (error?.message ?? error);
+            console.warn(error);
+        }
+    };
+
+    render();
+    window.addEventListener("error", (event) => console.warn("[foxy-ref]", event.message));
+  </script>
+</body>
+</html>
