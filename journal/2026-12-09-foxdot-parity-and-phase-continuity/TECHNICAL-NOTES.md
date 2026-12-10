@@ -160,3 +160,26 @@ cp cr hh ht lt misc mt oh rd rim sd sh tb). Characters with no faithful target
 are left out; `resolvePlaySound` returns `null`, `eventToSuperdough` returns
 `null`, and the sink emits nothing. `unknownSample: "name"` opts into using the
 character as a raw sample name. `-` stays `hh` and `.`/whitespace stay rests.
+
+## 8. Rebuilding the webdron checkout from the series
+
+`tools/setup-webdron.sh` cloned upstream at the pinned base
+(`090786d03f26bf6550c0f076dab6ce08713d5098`), applied all five patches, and
+fetched webdron's submodules; then `pnpm install`, `pnpm build:core` and
+`pnpm dev`. The previous checkout was moved aside to `webdron.bak/` (keep or
+delete still open: ~490 MB, mostly `node_modules`, with 12 MB of git history).
+
+The rebuild exposed a gap in the series. The editor plugin imports
+`"@foxy/index.js"` (`patches/webdron/0003-*.patch`), but the series did not add
+the Vite alias that resolves `@foxy`. The old checkout carried that alias in
+its own fork history, so the integration worked there while the series was
+incomplete: a checkout built from the series alone could not resolve Foxy at
+all. The alias and the `fs.allow` entries Foxy's source needs are now in patch
+3, where the series README always said they lived.
+
+The smoke test now runs against that checkout directly, with no plugin file
+copied in and restored afterwards. It passes (`schedulingVerified: true`,
+0 exceptions) and also asserts the teaching example chips (`foxy characters`,
+`foxy patterns`, `foxy quantise`, `foxy timevar`, `foxy phase lock`) and that
+the editor's globals reach `foxy.V`, `foxy.P`, `foxy.TimeVar` and
+`foxy.parsePlayString`.

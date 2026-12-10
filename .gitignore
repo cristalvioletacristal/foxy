@@ -60,3 +60,5 @@ tmp/
 /FoxDot/
 /sc3-plugins/
 /webdron/
+# A previous checkout kept aside (its pre-series history), pending a keep/delete decision.
+/webdron.bak/

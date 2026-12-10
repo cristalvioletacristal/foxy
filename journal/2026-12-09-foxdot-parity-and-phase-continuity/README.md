@@ -59,8 +59,8 @@ was left unchanged. The experiment that tried to make `-` a rest is recorded in
 
 | Check | Result |
 | --- | --- |
-| `npm test` | **178 pass, 0 fail** |
-| `npm run test:webdron` | **PASS** - `schedulingVerified: true`, 0 exceptions (patched plugin from `patches/webdron/`; the local checkout was patched for the run and then restored) |
+| `npm test` | **181 pass, 0 fail** |
+| `npm run test:webdron` | **PASS** - `schedulingVerified: true`, 0 exceptions against the checkout rebuilt from `patches/webdron/` (no copied files) |
 | A/B phase measurement | old: 10 of 20 hits off the 0.5-beat grid; new: 17 of 17 on it |
 | Late-tick A/B | 1.5 s stall: old 3 stale kicks at once, new 1 kick in time; 3 s and 6 s stalls resume at the current position in both |
 
@@ -119,3 +119,16 @@ clock's time domain, and follows `onTempoChange` instead of polling. Measured:
 a 1.5 s stall emitted **3 stale kicks at once** under the old rule and **1 kick
 in time** under the new one. See
 [TECHNICAL-NOTES.md](TECHNICAL-NOTES.md#6-adr-0004-the-tick-source-and-the-lateness-rule).
+
+## 10. The webdron checkout rebuilt from the series
+
+For the first time `webdron/` was rebuilt from `patches/webdron/` alone
+(`tools/setup-webdron.sh`: pinned base, all five patches, submodules, then
+`pnpm install`, `pnpm build:core`, `pnpm dev`). It exposed a gap the old
+checkout had hidden: the editor plugin imports `@foxy/index.js`, but the Vite
+alias lived only in the old checkout's fork history, so the series was
+incomplete and a series-built checkout could not resolve Foxy at all. The
+alias and the `fs.allow` entries are now in patch 3. The smoke runs against the
+built checkout with no copied files and passes (`schedulingVerified: true`,
+0 exceptions); it also checks the example chips and the API globals. See
+[TECHNICAL-NOTES.md](TECHNICAL-NOTES.md#8-rebuilding-the-webdron-checkout-from-the-series).

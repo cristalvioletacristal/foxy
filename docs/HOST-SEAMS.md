@@ -3,7 +3,7 @@
 This is the durable contract between Foxy and a webdron host: the clocks,
 schedulers, routing and compiler hooks Foxy calls or must respect. It is not a
 session log. `patches/webdron/` is the source of truth for the webdron side;
-`webdron/` is a gitignored local build of it (see [below](#stale-checkout-vs-patch-series)
+`webdron/` is a gitignored local build of it (see [below](#checkout-vs-patch-series)
 and [WEBDRON-INTEGRATION.md](WEBDRON-INTEGRATION.md)).
 
 `@strudel/core` paths below resolve under
@@ -108,12 +108,18 @@ call is declared to take plain strings.
 - Foxy registers `p1..p9`, `p`, `foxy`, plus `foxy.player`, `foxy.stop` and
   `foxy.only` (`patches/webdron/0003-feat-website-run-Foxy-live-coding-in-the-editor.patch:95-102`).
 
-## Stale checkout vs patch series
+## Checkout vs patch series
 
 `patches/webdron/` is the source of truth. `webdron/` is a gitignored local
-build produced by `tools/setup-webdron.sh`, so it can lag the series:
+build produced by `tools/setup-webdron.sh`. It has now been rebuilt from the
+series (upstream at the pinned base, all five patches, submodules, then
+`pnpm install`, `pnpm build:core`, `pnpm dev`), so it no longer carries
+webdron's pre-series fork history. The previous checkout is kept aside as
+`webdron.bak/`; whether to keep it is still open.
 
-| Concern | Stale checkout `webdron/` | Patch series `patches/webdron/` (authoritative) |
+Before that rebuild the checkout had drifted from the series:
+
+| Concern | Old checkout `webdron/` | Patch series `patches/webdron/` (authoritative) |
 | --- | --- | --- |
 | orbit → master wiring | keeps a helper `connectOrbitToMaster` (`webdron/packages/core/audio.mjs:185-189`) | Foxy reserves and wires its own orbit (`0001-*:44-45`, `0003-*:172-173`) |
 | play-argument interpretation | plugin-local `normalizePlayArgs` (`webdron/packages/website/plugins/foxy.client.js:155-171`) | removed; delegates to Foxy's `session.voice(name).play(...)` (`0003-*:241-246,259`) |
@@ -129,6 +135,10 @@ Read the patch series, not the checkout, when the two disagree.
   path (`tools/webdron-smoke.mjs:289-300`).
 - It defines `schedulingVerified` as `eventsPlayed > 0`
   (`tools/webdron-smoke.mjs:181`).
+- It also checks the teaching example chips (`foxy characters`, `foxy
+  patterns`, `foxy quantise`, `foxy timevar`, `foxy phase lock`) and that the
+  editor globals expose `foxy.V`, `foxy.P`, `foxy.TimeVar` and
+  `foxy.parsePlayString`.
 
 It **cannot** verify audibility, timing accuracy, drift, or worklet tick
 behaviour. Headless Chromium can freeze `AudioContext.currentTime` when no audio

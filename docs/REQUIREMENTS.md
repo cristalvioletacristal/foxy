@@ -17,7 +17,7 @@ Status vocabulary:
 The FoxDot checkout under `FoxDot/` is a read-only reference. The Strudel clone
 used for comparisons is at `/tmp/opencode/strudel`. `webdron/` is a gitignored
 local build; `patches/webdron/` is authoritative for the host side
-([HOST-SEAMS.md](HOST-SEAMS.md#stale-checkout-vs-patch-series)).
+([HOST-SEAMS.md](HOST-SEAMS.md#checkout-vs-patch-series)).
 
 ---
 
@@ -200,19 +200,23 @@ call is declared with `registerPlainStringCall()`
 **Current behaviour.** The plugin drives Foxy's scheduler from webdron's
 audio-thread clock (`onClockTick`) and follows `onTempoChange` instead of
 polling `cps` every 250 ms; the poll remains only as a fallback (ADR 0004).
-`webdron/` is a local build of `patches/webdron/` and can lag the series, so
-the smoke test must run with the plugin from the series patched in
-([HOST-SEAMS.md](HOST-SEAMS.md#stale-checkout-vs-patch-series)).
+`webdron/` is a local build of `patches/webdron/`, and it is now rebuilt from
+the series with `tools/setup-webdron.sh`, so the smoke test runs against the
+series itself rather than against a copy patched into the checkout. The
+rebuild found that the series had been missing the `@foxy` alias the plugin
+imports; that is fixed in the website patch
+([HOST-SEAMS.md](HOST-SEAMS.md#checkout-vs-patch-series)).
 
-**Source of truth.** `patches/webdron/` (all four patches and its `README.md`);
+**Source of truth.** `patches/webdron/` (all five patches and its `README.md`);
 [HOST-SEAMS.md](HOST-SEAMS.md); [WEBDRON-INTEGRATION.md](WEBDRON-INTEGRATION.md).
 
 **Status.** partially met.
 
-**Verified by.** `npm run test:webdron` against the plugin from
-`patches/webdron/` (wiring, routing and compiler path in headless Chromium;
-`schedulingVerified: true`, 0 exceptions), and a manual audible check in a real
-browser (still outstanding for v0.4).
+**Verified by.** `npm run test:webdron` against a checkout built from
+`patches/webdron/` (wiring, routing, compiler path, the teaching example
+chips and the editor's globals in headless Chromium; `schedulingVerified: true`,
+0 exceptions), and a manual audible check in a real browser (still outstanding
+for v0.4).
 
 ---
 
