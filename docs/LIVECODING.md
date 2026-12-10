@@ -40,7 +40,7 @@ const session = createSession({
   latency: 0.1,               // clock/sink latency
   lookahead: 0.1,             // scheduler lookahead (seconds)
   tickSource: (cb) => () => {}, // host clock tick; default is setInterval
-  lateGrace: null,           // seconds; defaults to each player's own step
+  lateGrace: null,           // seconds; caps each step's own-length window
   defaultQuantise: "bar",     // new players
   updateQuantise: "step",     // players that are already playing
   onError: (payload) => {},   // {error, player, time, event}
@@ -120,8 +120,9 @@ accessor twice with the same name returns the same underlying player. Raw
   `stop()`/`dispose()` unsubscribe.
 - A step may be late by at most its own length (the duration of that step).
   A step later than that is dropped, not played late; a gap longer than a bar
-  skips the backlog and keeps the phase. `lateGrace`/`resumeAfter` override the
-  thresholds.
+  skips the backlog and keeps the phase. `lateGrace` caps that window (seconds,
+  converted at the scheduled beat, so it follows the tempo and can only make it
+  tighter); `resumeAfter` is the gap after which the backlog is skipped.
 - A sink schedules in the clock's time domain: the superdough sink defaults its
   audio origin to the clock's origin and clamps a past deadline to now.
 
@@ -164,8 +165,9 @@ Changes inside `webdron/` are allowed **only** for Foxy support.
   `session.voice(name)`, plus `stop`; it is asynchronous while the session
   starts. `foxy.player(name)` returns the raw `Player` once the session is
   ready.
-- `createFoxyRuntime().foxy(name)` returns `session.voice(name)`; its
-  `foxy.player(name)` returns the raw `Player`. `createWebdronBridge().player(name)`
+- `createFoxyRuntime()` returns a callable function: `createFoxyRuntime()(name)`
+  is `session.voice(name)` (also `createFoxyRuntime().voice(name)`); its
+  `.player(name)` returns the raw `Player`. `createWebdronBridge().player(name)`
   is always the raw `Player`; use `bridge.voice(name)` for the short form.
 - The plugin registers those globals with `registerPlainStringCall()` from
   `@webdron/core` before any user code is compiled. webdron rewrites

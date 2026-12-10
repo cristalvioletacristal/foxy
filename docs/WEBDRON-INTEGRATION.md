@@ -134,8 +134,8 @@ p2.play("x.o-x.o-", {dur: 1/4})
 
 `p1.play("x.o-x.o-")` is one drum machine. Each character selects a sample;
 the player name does not. Defaults: `x` kick, `o` snare, `-` closed hat,
-`=` open hat, `*` clap, `~` crash. `.` is a rest (whitespace is also accepted
-for FoxDot compatibility).
+`=` open hat, `*` clap, `#` crash, `~` ride cymbal. `.` is a rest (whitespace
+is also accepted for FoxDot compatibility).
 
 ```js
 p1.play("x...x...x...x...")   // kick on every beat, rest elsewhere

@@ -18,7 +18,7 @@ Give JavaScript users the FoxDot feel:
 - play strings (`"x.o-x.o-"`, `"x[--]o"`, `"x{-o}"`), with `.` or whitespace as a rest
 - a beat clock with bpm, meter, and bar-aware scheduling
 - scales, roots, octaves, MIDI/frequency conversion
-- `TimeVar`s (`var([0, 2], 4)`, `linvar`, `expvar`)
+- `TimeVar`s (`V([0, 2], 4)`, `linvar`, `expvar`, `sinvar`)
 
 ## Non-goals for v0.4
 
@@ -103,7 +103,8 @@ P([0, 1, 2]).add(7).rotate(1)
   `loop`, `shuffle`, `replace`, `map`, `asGroup`, `getitem`
 - `playString`: `parsePlayString` parses `()`, `[]`, `{}`, `<>`, `||` (see
   `FOXDOT-PARITY.md`)
-- `PRand` seeded random source for `{}` and `P*`
+- `PRand` seeded random source for `{}`; `randomPattern(values, options)` is the
+  helper over it
 
 Arithmetic is method-based because JavaScript cannot overload `+`. Methods also
 work element-wise with patterns (`p.add(P([0, 1]))`).
@@ -134,7 +135,9 @@ work element-wise with patterns (`p.add(P([0, 1]))`).
   duration, so a pattern with varying durations is judged correctly and a tick
   with nothing due never resolves a duration (a generator's randomness is not
   consumed by an idle tick). A gap longer than a bar skips the backlog and keeps
-  the phase. `lateGrace`/`resumeAfter` override the two thresholds.
+  the phase. `lateGrace` caps the per-step window (in seconds, so it follows the
+  tempo and can only tighten it); `resumeAfter` is the gap after which the
+  backlog is skipped.
 - `Scheduler#start()`/`stop()` drive `tick()` from an injectable **tick source**:
   a function that takes a callback and returns an unsubscribe function. The
   default wraps `setInterval` (25 ms); `createSession({tickSource})` forwards a
@@ -206,7 +209,8 @@ are `null`.
   array throws `RangeError`.
 - Arithmetic on non-pattern values follows JavaScript (`NaN` stays `NaN`).
   Division by zero mirrors FoxDot and yields `0`.
-- `Clock` rejects non-finite bpm, meter, or lookahead.
+- `Clock` rejects non-finite bpm, meter, or latency; `Scheduler` rejects a
+  non-positive lookahead.
 - A throwing player is caught per scheduler tick, surfaced through
   `session.on("error")`/`onError`, and quarantined by default. A throwing sink
   is caught too and never stops the clock.

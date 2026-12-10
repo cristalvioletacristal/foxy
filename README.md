@@ -110,10 +110,10 @@ p1.play("play", "x.o-x.o-", {dur: 1/4});
 ```
 
 The default character map is FoxDot-flavoured: `x` kick, `o` snare, `-` closed
-hat, `=` open hat, `*` clap, `~` crash. Whitespace also acts as a rest for
-FoxDot compatibility. A player name is only a voice label, so `p1` and
-`foxy("drums")` address different voices but produce the same samples for the
-same string. Running both starts two drum machines.
+hat, `=` open hat, `*` clap, `~` ride cymbal, `#` crash. Whitespace also acts as
+a rest for FoxDot compatibility. A player name is only a voice label, so `p1`
+and `foxy("drums")` address different voices but produce the same samples for
+the same string. Running both starts two drum machines.
 
 Use separate players when you want to mix the rows independently. Use a pitched
 synth name plus note values for melodic voices:
@@ -320,7 +320,7 @@ Foxy was built with heavy AI assistance: an agent wrote most of the code and
 the owner directed, reviewed and tested it. The repository carries the
 evidence rather than asking you to take that on trust.
 
-- `npm test` — 155 cases, including the live-coding contract gate.
+- `npm test` — 181 cases, including the live-coding contract gate.
 - `npm run test:webdron` — drives the real webdron editor and its compiler.
 - Audible playback was confirmed by ear in a real browser for v0.3. The v0.4
   voice-facade change is verified through the real editor/compiler path and the

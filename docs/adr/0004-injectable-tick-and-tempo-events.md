@@ -90,8 +90,10 @@ the tempo follows the host's event.**
   plugin subscribes to `onTempoChange` and stops polling. The poll remains
   only as the fallback for hosts without the event, and both the subscription
   and the fallback timer are released when the session is disposed.
-- `lateGrace` and `resumeAfter` make the two lateness thresholds explicit and
-  configurable, in seconds.
+- `lateGrace` caps the per-step window: a step may be late by at most its own
+  length, and the grace (in seconds, converted at the scheduled beat, so it
+  follows the tempo) can only make that window tighter. `resumeAfter` is the
+  gap after which the backlog is skipped instead of replayed.
 
 ## Consequences
 

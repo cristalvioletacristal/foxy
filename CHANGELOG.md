@@ -17,15 +17,15 @@ Target: **0.4.0**.
   pitched synth. The facade delegates to the same `Player`, so it never creates
   a second scheduler entry.
 - `createWebdronBridge().voice(name)` and a voice facade for
-  `createFoxyRuntime().foxy(name)`. Raw players remain available through
-  `createFoxyRuntime().foxy.player(name)`, `bridge.player(name)`, and the
+  `createFoxyRuntime()(name)`. Raw players remain available through
+  `createFoxyRuntime().player(name)`, `bridge.player(name)`, and the
   webdron global `foxy.player(name)` once the session is ready.
 
 ### ⚠️ Breaking
 
-- `createFoxyRuntime().foxy(name)` now returns the live voice facade, matching
-  the webdron editor's `p1..p9`/`foxy(name)` handles. Use `.player` or
-  `foxy.player(name)` for the raw `Player`.
+- `createFoxyRuntime()(name)` — the runtime object is callable — now returns
+  the live voice facade, matching the webdron editor's `p1..p9`/`foxy(name)`
+  handles. Use `createFoxyRuntime().player(name)` for the raw `Player`.
 - Re-evaluating a playing player now keeps its pattern cursor instead of
   restarting it, so the new pattern continues at `step % newLength` (matching
   FoxDot). `{quantise: "bar"}` restarts the pattern from the top on the next
