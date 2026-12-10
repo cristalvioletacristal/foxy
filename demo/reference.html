@@ -42,7 +42,389 @@
   <script type="module">
     // ── the API ────────────────────────────────────────────────────────────
     // One shape for every entry, so the page is data, not markup.
-    const SECTIONS = [];
+    const SECTIONS = [
+      {
+        id: "session",
+        title: "The session",
+        intro:
+          "One session owns the clock, the scheduler, the named players, the sink, the quantisation policy, the errors and the lifecycle. Everything else is an adapter over it.",
+        entries: [
+          {
+            signature: "createSession(options?) → FoxySession",
+            description: "Create a session. The only entry point most hosts need.",
+            table: {
+              head: ["option", "default", "what it does"],
+              rows: [
+                ["clock", "a new Clock", "the musical clock; pass one to share a time base"],
+                ["scheduler", "a new Scheduler", "the scheduler; pass one to control ticking"],
+                ["sink", "—", "where the events go: a function called with each event"],
+                ["bpm", "120", "the starting tempo"],
+                ["meter", "[4, 4]", "the bar length in beats"],
+                ["time", "Date.now()/1000", "the time source, in seconds"],
+                ["latency", "0.1", "the scheduling lookahead, in seconds"],
+                ["lookahead", "0.1", "how far ahead the scheduler schedules, in seconds"],
+                ["intervalMs", "25", "the default tick interval when no tick source is given"],
+                ["tickSource", "null", "a function (callback) → unsubscribe; the host's audio clock"],
+                ["lateGrace", "null", "how late a step may be and still sound, in seconds"],
+                ["resumeAfter", "null", "a gap longer than this (seconds) means the session was away"],
+                ["defaultQuantise", '"bar"', "when a new player starts"],
+                ["updateQuantise", '"step"', "when a re-evaluation is heard"],
+                ["onError", "null", "called with (error) for session-level failures"],
+                ["onPlayerError", '"quarantine"', '"quarantine" stops the failing player, "continue" keeps it'],
+                ["autoStart", "false", "start the scheduler immediately"],
+              ],
+            },
+            code: `const session = createSession({sink: (event) => console.log(event)});\nsession.voice("bd").play("x.o-x.o-", {dur: 1/4});`,
+          },
+          {
+            signature: "session.player(name) → Player",
+            description:
+              "The stable player for a name. The same object every time, so a re-evaluation updates the voice instead of starting a second one.",
+          },
+          {
+            signature: "session.voice(name) → Voice",
+            description:
+              "The live-coding handle: a frozen facade over that player, with the short play form.",
+            code: `session.voice("bd").play("x.o-x.o-", {dur: 1/4});   // the "play" synth\nsession.voice("bd").play("saw", [0, 3, 7], {dur: 1/2}); // an explicit synth`,
+          },
+          {
+            signature: "session.play(name, synth, value, options?)",
+            description: "The explicit form: create-or-update a player and play on it.",
+          },
+          {
+            signature: "session.stop(name) / session.hush() / session.only(name)",
+            description:
+              "Stop one voice (gracefully, before its next step), silence everything, or keep only one voice playing.",
+          },
+          {
+            signature: "session.setQuantise(name, policy)",
+            description:
+              "Choose when that voice's re-evaluations are heard: \"step\" (the default, FoxDot's behaviour), \"bar\", \"beat\", a beat number, \"now\" or false. Sticky until changed.",
+            code: `session.setQuantise("bd", "bar");   // from now on, bd changes land on the bar`,
+          },
+          {
+            signature: 'session.setBpm(value, {at = "bar"}) / session.bpm',
+            description:
+              "Change the tempo. The default lands on the next bar; `{at: \"now\"}` applies immediately without moving the playhead. `clock.bpm = x` is the low-level, always-immediate setter.",
+          },
+          {
+            signature: "session.start() / session.pause() / session.dispose()",
+            description:
+              "Start the scheduler, stop it, or release everything (timers, subscriptions, listeners).",
+          },
+          {
+            signature: "session.status()",
+            description:
+              "A snapshot: running, bpm, beat, bar, the players and the last error. It never throws.",
+            example: {pattern: "x.o-x.o-", options: {dur: 0.25}},
+          },
+          {
+            signature: "session.on(event, handler) / session.off(event, handler)",
+            description:
+              "Listen for session events. The \"error\" event carries {error, player, time, event}.",
+          },
+        ],
+      },
+      {
+        id: "voice",
+        title: "The voice",
+        intro:
+          "What `session.voice(name)` returns. A voice is a handle, not an instrument binding: the synth is the first argument of `play`.",
+        entries: [
+          {
+            signature: "voice.play(patternOrSynth, valueOrOptions?, options?)",
+            description:
+              "Play. With one argument it is a play string for the percussion synth \"play\"; with two it is an explicit synth and a value.",
+            detail:
+              "The short form needs the value to be a string and the options to be an object; anything else is read as the explicit form.",
+            code: `voice.play("x.o-x.o-", {dur: 1/4});        // play string, synth "play"\nvoice.play("saw", [0, 3, 7], {dur: 1/2});  // synth "saw", notes 0 3 7\nvoice.play("saw", [0, 3, 7]);               // no options`,
+            example: {pattern: "x.o-x.o-", options: {dur: 0.25}},
+          },
+          {
+            signature: "voice.stop() / voice.reset() / voice.hush()",
+            description:
+              "Stop before the next step, make the player replayable, or silence it now.",
+          },
+          {
+            signature: "voice.setQuantise(policy)",
+            description:
+              "When this voice's re-evaluations are heard. The same policy as `session.setQuantise`, and it sticks.",
+            example: {pattern: "x...x...", options: {dur: 0.25}},
+          },
+          {
+            signature: "voice.quantise",
+            description: "The policy in force, as a read-only property.",
+          },
+          {
+            signature: "voice.playing / voice.synth / voice.nextBeat / voice.eventsPlayed / voice.errored",
+            description: "Live state of the player behind the handle.",
+          },
+          {
+            signature: "voice.clock / voice.scheduler",
+            description: "The clock and the scheduler the voice belongs to.",
+          },
+        ],
+      },
+      {
+        id: "player",
+        title: "The player",
+        intro:
+          "The explicit, lower-level form. `session.voice(name).play(...)` is the same thing with the argument rules folded in.",
+        entries: [
+          {
+            signature: "player.play(synth, value, options?)",
+            description:
+              "Start or update the player. A stopped player starts at the quantise boundary; a playing player is updated in place, keeping its timing and its pattern cursor.",
+            code: `const player = session.player("bd");\nplayer.play("play", "x.o-x.o-", {dur: 1/4});`,
+          },
+          {
+            signature: "the play options",
+            description: "Everything a step can carry.",
+            table: {
+              head: ["option", "default", "what it does"],
+              rows: [
+                ["dur", "0.5 for \"play\", else 1", "how long the step lasts, in beats"],
+                ["sus", "0.5 for \"play\", else 1", "how long the sound lasts, in beats"],
+                ["amp", "1", "the level"],
+                ["oct", "5", "the octave, for pitched synths"],
+                ["root", "0", "the root note"],
+                ["scale", "major", "the scale for pitched synths"],
+                ["rate", "1", "the playback rate of a sample"],
+                ["pan", "0", "the stereo position, -1 to 1"],
+                ["sample", "0", "the sample number, for the sample player"],
+                ["delay", "0", "a musical offset, in beats"],
+                ["quantise", "the player's policy", '"now"|"step"|"beat"|"bar"|true|false|<beat>'],
+              ],
+            },
+          },
+          {
+            signature: "quantise: \"step\" (default) and \"bar\"",
+            description:
+              "\"step\" swaps the pattern at the next step and keeps the cursor — FoxDot's behaviour. \"bar\" swaps it on the bar and restarts the pattern from its first step.",
+            detail:
+              "A fresh player starts at the next bar by default inside a session; a raw Player starts now.",
+          },
+        ],
+      },
+      {
+        id: "clock",
+        title: "The clock",
+        intro:
+          "A piecewise, beat-continuous tempo map. Changing the tempo never moves the playhead.",
+        entries: [
+          {
+            signature: "new Clock({bpm, meter, time, latency})",
+            description: "A clock whose origin is the moment it was created.",
+          },
+          {
+            signature: "clock.bpm",
+            description:
+              "Read the tempo in force; set it to change it immediately and beat-continuously.",
+          },
+          {
+            signature: "clock.scheduleBpm(value, {at = \"bar\"})",
+            description:
+              "Change the tempo at a boundary: the next bar by default, \"now\", or a beat number. A beat in the past throws a RangeError.",
+          },
+          {
+            signature: "clock.now() / clock.timestamp",
+            description: "The current beat, and the seconds since the clock's origin.",
+          },
+          {
+            signature: "clock.secondsToBeats(s) / clock.beatsToSeconds(b)",
+            description: "Convert between the two domains, using the tempo map.",
+          },
+          {
+            signature: "clock.beatDuration(beats, atBeat?)",
+            description:
+              "How long a duration lasts, in seconds, at a given beat. Use this for durations; beatsToSeconds is for absolute positions.",
+          },
+          {
+            signature: "clock.barLength() / clock.bars(n) / clock.nextBar() / clock.nextAt(size, offset?)",
+            description: "The bar length in beats, and the next boundary of a given size.",
+          },
+          {
+            signature: "getDefaultClock() / setDefaultClock(clock)",
+            description: "The clock a raw Player uses when it is given none.",
+          },
+        ],
+      },
+      {
+        id: "scheduler",
+        title: "The scheduler",
+        intro:
+          "Takes the clock's pulse and asks each player for the events that are due.",
+        entries: [
+          {
+            signature: "new Scheduler({clock, sink, lookahead, lateGrace, resumeAfter, tickSource, onError})",
+            description:
+              "lookahead: how far ahead to schedule. lateGrace: how late a step may be and still sound (its own length by default). resumeAfter: a gap longer than this means the session was away. tickSource: a function (callback) → unsubscribe, so a host can drive the scheduler from its audio thread.",
+          },
+          {
+            signature: "scheduler.tick(nowSeconds?)",
+            description:
+              "Emit everything due before now + lookahead. Call it directly in tests; a host normally lets the tick source call it.",
+          },
+          {
+            signature: "scheduler.start({intervalMs, tickSource}) / scheduler.stop()",
+            description:
+              "Start pumping and stop again. stop() releases the tick source's unsubscribe.",
+          },
+          {
+            signature: "scheduler.add(player) / scheduler.remove(player) / scheduler.clear()",
+            description: "Put a player under the scheduler, take it out, or silence everything.",
+          },
+        ],
+      },
+      {
+        id: "sinks",
+        title: "Sinks and adapters",
+        intro:
+          "Where the events go. A sink is a function; the adapters are thin wrappers that wire a session to a backend.",
+        entries: [
+          {
+            signature: "createSuperdoughSink(options) → (event) => void",
+            description:
+              "Play Foxy events through superdough. Deadlines are computed in the clock's time domain, and a deadline that is already in the past is clamped to now.",
+            table: {
+              head: ["option", "default", "what it does"],
+              rows: [
+                ["superdough", "—", "the superdough function"],
+                ["getTime", "—", "the audio clock, in seconds"],
+                ["clock", "—", "the Foxy clock, for beat → seconds"],
+                ["latency", "clock.latency", "the scheduling lookahead, in seconds"],
+                ["originAudio", "the clock's origin", "the audio time of the clock's origin"],
+                ["cps", "clock.bpm/60/4", "cycles per second, for superdough"],
+                ["beatsPerCycle", "4", "the beat-to-cycle mapping"],
+                ["mapEvent", "—", "the last chance to shape the value"],
+                ["sampleMap", "—", "extra play-character → sample-name mappings"],
+                ["useDefaultSampleMap", "true", "use the built-in FoxDot mappings"],
+                ["unknownSample", '"silence"', '"name" passes an unmapped character through as a sample name'],
+                ["orbit", "—", "the superdough orbit the host must route"],
+                ["onError", "console.error", "called when the backend throws"],
+              ],
+            },
+          },
+          {
+            signature: "createWebdronBridge(options)",
+            description:
+              "A session bound to webdron: its AudioContext, its tempo and its orbit routing.",
+          },
+          {
+            signature: "createFoxyRuntime(options)",
+            description:
+              "A session plus the editor-style globals (foxy, p1..p9, p) for a host that wants them.",
+          },
+          {
+            signature: "eventToSuperdough(event, options?)",
+            description:
+              "The event → superdough value conversion on its own, for tests and for hosts with their own sink.",
+          },
+          {
+            signature: "cpsToBpm(cps, beatsPerCycle?) / syncClockBpm(clock, cps, beatsPerCycle?)",
+            description:
+              "Convert the host's cycles-per-second to Foxy's bpm, and push that tempo into a clock.",
+          },
+        ],
+      },
+      {
+        id: "patterns",
+        title: "Patterns and play strings",
+        intro:
+          "A pattern is a list of values that a step reads from; a play string is the FoxDot shorthand for one.",
+        entries: [
+          {
+            signature: "P(...) / new Pattern(...)",
+            description: "A pattern of values. P([0, 1, 2]) and P(0, 1, 2) are the same.",
+            example: {pattern: "x.o-", options: {dur: 0.25}},
+          },
+          {
+            signature: "PGroup(...)",
+            description: "A group of values that sound together.",
+          },
+          {
+            signature: "PRand([...])",
+            description: "A random value per step. Seed it for tests: PRand([1, 2], {rng: 42}).",
+          },
+          {
+            signature: "parsePlayString(text) → Pattern",
+            description: "Parse a FoxDot play string.",
+          },
+          {
+            signature: "the play-string grammar",
+            description: "What the characters in a play string mean.",
+            table: {
+              head: ["syntax", "meaning", "example"],
+              rows: [
+                ["x o", "sample characters", '"x.o-"'],
+                [". or space", "a rest: the step is silent", '"x. o-"'],
+                ["-", "the closed hi-hat", '"x-o-"'],
+                ["()", "a group, alternated each pass", '"x(oo)-"'],
+                ["[]", "several hits inside one step", '"x[--]o"'],
+                ["{}", "a random choice per step", '"x{-o}"'],
+                ["<>", "layers, played together", '"x<o>-"'],
+                ["|x2|", "character x, sample number 2", '"|x2|"'],
+              ],
+            },
+          },
+        ],
+      },
+      {
+        id: "timevar",
+        title: "Time variables and scales",
+        entries: [
+          {
+            signature: "new TimeVar(values, duration?, options?)",
+            description:
+              "A value that changes over time, selected by beat. Its duration is in beats.",
+          },
+          {
+            signature: "V(values, duration?) / V.lin(...) / V.exp(...) / V.sin(...)",
+            description: "The shorthands for a constant, linear, exponential or sine sweep.",
+          },
+          {
+            signature: "Scale / ScaleType / SCALES",
+            description: "The scales Foxy knows, and their type.",
+          },
+          {
+            signature: "midi(scale, octave, degree, root?) / midiToFreq(midi) / freqToMidi(freq) / rootToMidi(root)",
+            description: "Between a scale degree and a frequency.",
+          },
+        ],
+      },
+      {
+        id: "characters",
+        title: "The play characters",
+        intro:
+          "What each character of a play string means. FoxDot resolves a character to a sample folder; Foxy's sink maps it to a sample name, and a character with no faithful target is silent.",
+        entries: [
+          {
+            signature: "DEFAULT_PLAY_SAMPLE_MAP",
+            description: "The built-in mapping, in the sink.",
+            table: {
+              head: ["character", "FoxDot's meaning", "sample"],
+              rows: [
+                ["x", "bass drum", "bd"],
+                ["X", "heavy kick", "bd"],
+                ["o", "snare drum", "sd"],
+                ["O", "heavy snare", "sd"],
+                ["-", "closed hi-hat", "hh"],
+                ["=", "open hi-hat", "oh"],
+                ["* , H", "clap", "cp"],
+                ["#", "crash", "cr"],
+                ["~", "ride cymbal", "rd"],
+                ["s", "shaker", "sh"],
+                ["S", "tambourine", "tb"],
+                ["t", "rimshot", "rim"],
+                ["T", "cowbell", "cb"],
+                ["D", "dirty snare", "sd"],
+                [". or space", "silence", "—"],
+              ],
+            },
+          },
+        ],
+      },
+    ];
 
     // ── audio ──────────────────────────────────────────────────────────────
     const statusEl = document.getElementById("status");
