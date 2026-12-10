@@ -38,14 +38,25 @@ Pickup notes for the next session.
 
 ## Next
 
-1. **Audio stability (verify by ear).** ADR 0004 addresses the two causes: the
-   tick source is now the host's audio clock (never throttled), tempo follows
-   `onTempoChange` instead of a 250 ms poll, and a late step is judged against
-   its own length. What remains is the manual rehearsal below. See
-   [TECHNICAL-NOTES.md](TECHNICAL-NOTES.md#6-adr-0004-the-tick-source-and-the-lateness-rule).
-2. **Manual audible check.** Play a full set in a real browser: re-evaluate a
-   line mid-groove, change tempo, trigger a bad block, `hush()`. Headless
-   automation cannot verify sound.
+1. **Manual audible check.** The one thing no automation can do: play a full
+   set in a real browser — re-evaluate a line mid-groove, re-evaluate with a
+   different pattern length, `p1.setQuantise("bar")`, a tempo change, a
+   deliberate stall (switch tabs), a bad block, `hush()`. The
+   `/audible-check` command has the checklist and records the outcome.
+2. **ADR 0005 — host cycle/phase lock.** Gated on what the rehearsal shows:
+   webdron exposes no public cycle-boundary callback, but it does export
+   `scheduler` and `getCps()`, and Strudel's `Cyclist.now()` reads the host's
+   cycle position, so a lock is possible without a new host patch.
+3. **The FoxDot parity backlog**, in the order the architect costed it:
+   `rev` and the effects naming (`verb`/`delay`/`room` — superdough calls them
+   `room`/`delay`), then `Pvar`, then the expensive ones (`every`, `follow`).
+   Each needs an oracle fixture and a live-coding regression test.
+4. **Rebuild the stale `webdron/` checkout** with `tools/setup-webdron.sh`
+   instead of copying files into it; the drift between the series and the
+   checkout has already produced one misleading smoke-test "PASS".
+5. **The tooling** the project now carries: the `foxdot-parity` skill, and
+   the `/parity`, `/probe-audio`, `/decision`, `/webdron-sync` and
+   `/audible-check` commands.
 
 ## How to reproduce
 
