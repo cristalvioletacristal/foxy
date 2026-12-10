@@ -370,6 +370,180 @@
         ],
       },
       {
+        id: "player-methods",
+        title: "The player's other methods",
+        entries: [
+          {
+            signature: "player.setQuantise(policy)",
+            description: "The sticky update policy of this player: \"now\", \"step\", \"beat\", \"bar\", true, false or a beat number.",
+          },
+          {
+            signature: "player.stop() / player.reset() / player.hush()",
+            description:
+              "Stop before the next step (cancelling a staged update), clear the player so it can be replayed, or silence it now.",
+          },
+          {
+            signature: "player.quarantine(error)",
+            description:
+              "Stop scheduling this player but keep its definition, its timing and the error that stopped it.",
+          },
+          {
+            signature: "player.currentStepDuration()",
+            description: "How long the next step lasts, in beats.",
+          },
+          {
+            signature: "player.eventsFor(beat, step, dur?)",
+            description:
+              "The events for one step, without scheduling them. A rest gives an empty array.",
+          },
+          {
+            signature: "player.advanceUntil(horizonBeat, sink, notBefore?, stepThreshold?)",
+            description: "Emit every step up to a beat. The scheduler calls this; you rarely do.",
+          },
+          {
+            signature: "player(name, options?)",
+            description: "The factory form of `new Player(name, options)`.",
+          },
+        ],
+      },
+      {
+        id: "pattern-methods",
+        title: "Pattern methods",
+        intro:
+          "A pattern is a list of values; the methods either transform the values or reshape the list.",
+        entries: [
+          {
+            signature: "the value methods",
+            description: "Each returns a new pattern (or a PGroup).",
+            table: {
+              head: ["method", "what it does"],
+              rows: [
+                ["add / sub / mul / div / floorDiv / mod / pow", "arithmetic, on every value"],
+                ["pipe / concat", "append another pattern"],
+                ["zip", "pair the values of two patterns"],
+                ["map(fn)", "map every value"],
+                ["replace(sub, repl)", "replace a value everywhere"],
+                ["asGroup()", "the values as one PGroup"],
+                ["mirror()", "the values reversed"],
+                ["rotate(n)", "rotated by n"],
+                ["palindrome(a, b)", "a mirrored copy appended"],
+                ["stutter(n)", "every value repeated n times"],
+                ["every(n, method, ...args)", "apply a method every n cycles"],
+                ["loop(n, transform)", "repeat the cycle n times"],
+                ["trim(size)", "the first `size` expanded values"],
+                ["shuffle(rng, n)", "shuffled copies"],
+              ],
+            },
+          },
+          {
+            signature: "the reading methods",
+            description: "How a pattern is read.",
+            table: {
+              head: ["method", "what it does"],
+              rows: [
+                ["getitem(key)", "the value at a modular index"],
+                ["at(index)", "the same, with a negative index from the end"],
+                ["values(count)", "an array of values"],
+                ["getslice(start, stop, step)", "a slice as a pattern"],
+                ["rawLength / length", "the item count, and the expanded (lacing-aware) length"],
+                ["[...pattern]", "one expanded cycle"],
+              ],
+            },
+          },
+          {
+            signature: "the free functions",
+            description:
+              "The same operations without a pattern: add, sub, mul, div, floorDiv, pow, pipe, zip, mod, modi, gcd, lcm, asPattern, asStream.",
+          },
+        ],
+      },
+      {
+        id: "play-strings",
+        title: "Play strings",
+        entries: [
+          {
+            signature: "parsePlayString(text, options?) → Pattern",
+            description: "Parse a play string into a pattern.",
+            code: `parsePlayString("x[--]o")`,
+          },
+          {
+            signature: "randomPattern(values, options?)",
+            description: "A random value per step — the `P*` of FoxDot, under Foxy's name.",
+          },
+          {
+            signature: "feed(text, options?)",
+            description: "The raw tokenizer: the items and whether the string nests.",
+          },
+          {
+            signature: "PlayStringError / SubSequence / SampleRef",
+            description:
+              "The error a bad play string throws, and the two tagged values the parser produces: a `[]` group and a `|x2|` reference.",
+          },
+        ],
+      },
+      {
+        id: "adapters",
+        title: "The adapters",
+        intro:
+          "Thin wrappers over a session, for hosts that want the editor-style globals.",
+        entries: [
+          {
+            signature: "createFoxyRuntime(options) → foxy",
+            description:
+              "A callable `foxy`: `foxy(name)` is the voice, and the object carries `voice`, `player`, `p`, `play`, `stop`, `hush`, `only`, `status`, `start`, `dispose`, `syncTempo`, `clock`, `scheduler` and `session`.",
+            detail:
+              "There is no `foxy.foxy` property: use `foxy(name)` or `foxy.voice(name)`.",
+          },
+          {
+            signature: "createWebdronBridge(options) → bridge",
+            description:
+              "A session bound to webdron: its AudioContext, its tempo and its orbit routing. The bridge carries `clock`, `scheduler`, `session`, `audioContext`, `voice(name)`, `player(name)` and `syncTempo()`.",
+          },
+        ],
+      },
+      {
+        id: "exports",
+        title: "What Foxy exports",
+        intro:
+          "Everything importable from the package root, plus the subpath entry points.",
+        entries: [
+          {
+            signature: "the package root",
+            description: "Fifty-five names.",
+            code: `// patterns
+EMPTY, GeneratorPattern, P, PGroup, PRand, Pattern,
+add, asPattern, asStream, div, floorDiv, gcd, lcm, mod, modi, mul,
+pipe, pow, sub, zip,
+// play strings
+PlayStringError, SampleRef, SubSequence, feed, parsePlayString, randomPattern,
+// scales
+SCALES, Scale, ScaleType, freqToMidi, getFreqAndMidi, midi, midiToFreq, rootToMidi,
+// clock and time
+Clock, Scheduler, getDefaultClock, setDefaultClock,
+ChildTimeVar, TimeVar, V, expvar, linvar, sinvar,
+// players and sessions
+Player, player, FoxySession, createSession,
+// sinks and adapters
+DEFAULT_PLAY_SAMPLE_MAP, createSuperdoughSink, cpsToBpm, eventToSuperdough,
+syncClockBpm, createWebdronBridge, createFoxyRuntime`,
+          },
+          {
+            signature: "the subpath entry points",
+            description: "For the parts you want on their own.",
+            code: `import {createSession} from "foxy-live/session";
+import {Clock} from "foxy-live/clock";
+import {P} from "foxy-live/patterns";
+import {parsePlayString} from "foxy-live/playstring";
+import {Scale} from "foxy-live/scale";
+import {V} from "foxy-live/timevar";
+import {Player} from "foxy-live/player";
+import {createSuperdoughSink} from "foxy-live/sinks/superdough";
+import {createWebdronBridge} from "foxy-live/sinks/webdron";
+import {createFoxyRuntime} from "foxy-live/runtime";`,
+          },
+        ],
+      },
+      {
         id: "timevar",
         title: "Time variables and scales",
         entries: [
