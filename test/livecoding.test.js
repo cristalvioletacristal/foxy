@@ -419,6 +419,23 @@ describe("live edits", () => {
         assert.equal(r.scheduler.resumeAfter, 30);
     });
 
+    it("caps the lateness with the configured grace", () => {
+        const play = (options) => {
+            const r = rig(options);
+            r.session.play("p", "pads", [0], {dur: 1, quantise: false});
+            r.tick(0); // beat 0
+            r.at(1.2);
+            r.tick(1.2); // beat 2.4
+            return r.events.map((event) => event.beat);
+        };
+        // By default a step may be late by its own length: the step at beat 1
+        // (1.4 beats late) is dropped, the step at beat 2 (0.4 beats late) is
+        // kept.
+        assert.deepEqual(play({}), [0, 2]);
+        // A tight grace (0.1 s = 0.2 beats at 120 bpm) drops the later one too.
+        assert.deepEqual(play({lateGrace: 0.1}), [0]);
+    });
+
     it("keeps a step that is late by less than its own length", () => {
         const r = rig();
         r.session.play("p", "pads", [0], {dur: 1, quantise: false});

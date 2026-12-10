@@ -259,15 +259,16 @@ export class Scheduler {
         // past deadline to "now"), so a short hiccup does not punch a hole in
         // the music. The grace window is one beat: the old window was a whole
         // bar, which turned a one-second stall into a burst of stale notes.
-        const graceSeconds = this.lateGrace ?? this.clock.beatDuration(1, nowBeat);
         const resumeAfter = this.resumeAfter ?? this.clock.beatDuration(this.clock.barLength(), nowBeat);
         const resumed = Number.isFinite(previous) && effective - previous > resumeAfter;
         // Durations are converted with the tempo at the current beat, never
         // with the clock's current bpm: after a tempo change the two differ.
         const beatSeconds = this.clock.beatDuration(1, nowBeat);
         const lookaheadBeats = this.lookahead / beatSeconds;
-        // How late a step may be, in beats.
-        const graceBeats = graceSeconds / beatSeconds;
+        // How late a step may be. By default a step may be late by its own
+        // length; `lateGrace` caps that (in seconds, so it follows the tempo).
+        const graceBeats = this.lateGrace === null ? 1 : this.lateGrace / beatSeconds;
+        const stepGraceBeats = this.lateGrace === null ? Infinity : graceBeats;
         for (const player of [...this.players]) {
             try {
                 // A player that has not advanced a step yet has no history to
@@ -280,10 +281,13 @@ export class Scheduler {
                     : !this._ticked.has(player);
                 this._ticked.add(player);
                 const threshold = fresh || resumed ? nowBeat - lookaheadBeats : nowBeat - graceBeats;
-                // A step may be late by less than its own length. The rule is
-                // evaluated per step, with that step's own duration. A player
-                // that does not know the rule ignores the extra argument.
-                const stepThreshold = !fresh && !resumed ? (dur) => nowBeat - dur : null;
+                // A step may be late by less than its own length, and never by
+                // more than the configured grace. The rule is evaluated per
+                // step, with that step's own duration. A player that does not
+                // know the rule ignores the extra argument.
+                const stepThreshold = !fresh && !resumed
+                    ? (dur) => nowBeat - Math.min(dur, stepGraceBeats)
+                    : null;
                 player.advanceUntil(horizonBeat, this.sink, threshold, stepThreshold);
             } catch (error) {
                 // One bad player must not starve the rest of the set.
