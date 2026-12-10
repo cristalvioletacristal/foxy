@@ -205,6 +205,35 @@ async function run() {
     );
     assert(helperSynth === "play", `foxy.play lost the default synth: ${helperSynth}`);
 
+    // The editor's per-voice globals must forward the whole voice API, not
+    // only play/stop: a performer reaches for p1.setQuantise("bar") to make a
+    // voice wait for the bar.
+    const voiceApi = await evaluate(`(() => {
+        const names = ["play", "stop", "reset", "hush", "setQuantise"];
+        const missing = names.filter((name) => typeof p1[name] !== "function");
+        const missingOnProxy = names.filter((name) => typeof foxy("p1")[name] !== "function");
+        return {missing, missingOnProxy};
+    })()`);
+    assert(
+        voiceApi.missing.length === 0,
+        `p1 does not forward the voice API: ${JSON.stringify(voiceApi.missing)}`,
+    );
+    assert(
+        voiceApi.missingOnProxy.length === 0,
+        `foxy(name) does not forward the voice API: ${JSON.stringify(voiceApi.missingOnProxy)}`,
+    );
+    // The setting must reach the session's player, not just exist.
+    const quantisePolicy = await evaluate(`(() => {
+        p1.setQuantise("bar");
+        const policy = foxy.session().player("p1").updateQuantise;
+        p1.setQuantise("step");
+        return policy;
+    })()`);
+    assert(
+        quantisePolicy === "bar",
+        `p1.setQuantise did not reach the player: ${quantisePolicy}`,
+    );
+
     // The examples menu is the human test path: click a chip, press Ctrl+Enter.
     const foxyChips = await evaluate(
         `[...document.querySelectorAll(".chip")]

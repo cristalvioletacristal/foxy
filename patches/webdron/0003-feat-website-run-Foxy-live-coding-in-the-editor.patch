@@ -1,4 +1,4 @@
-From e92dd3f662f2de03996b1f370d58d7e587561507 Mon Sep 17 00:00:00 2001
+From c9f83df2d9387baf990cbe4bd7d3def92b801d80 Mon Sep 17 00:00:00 2001
 From: violeta <violetapadilha@proton.me>
 Date: Wed, 9 Dec 2026 02:58:33 -0300
 Subject: [PATCH 3/4] feat(website): run Foxy live coding in the editor
@@ -17,53 +17,16 @@ Two seams decide whether this works at all:
 The `@foxy` alias points at the Foxy source next to this checkout; FOXY_SRC
 overrides it.
 ---
- packages/website/nuxt.config.ts         |  18 ++
- packages/website/plugins/foxy.client.js | 356 ++++++++++++++++++++++++
- 2 files changed, 374 insertions(+)
+ packages/website/plugins/foxy.client.js | 388 ++++++++++++++++++++++++
+ 1 file changed, 388 insertions(+)
  create mode 100644 packages/website/plugins/foxy.client.js
 
-diff --git a/packages/website/nuxt.config.ts b/packages/website/nuxt.config.ts
-index 2498ed8..e7e6a3b 100644
---- a/packages/website/nuxt.config.ts
-+++ b/packages/website/nuxt.config.ts
-@@ -5,6 +5,11 @@ import { fileURLToPath } from "url";
- // nuxt.config.ts is always in packages/website/ — resolve project-root dirs from here
- const websiteDir = dirname(fileURLToPath(import.meta.url));
- 
-+// This webdron checkout lives inside the Foxy repo; expose Foxy's source to the
-+// webdron dev/build pipeline. Set FOXY_SRC to point at another checkout. Remove
-+// the alias/fs.allow entries to drop Foxy support.
-+const foxySrc = process.env.FOXY_SRC || resolve(websiteDir, "../../../src");
-+
- const baseURL = process.env.NUXT_APP_BASE_URL || "/";
- 
- export default defineNuxtConfig({
-@@ -107,6 +112,19 @@ export default defineNuxtConfig({
-     },
-   },
-   vite: {
-+    // Foxy source lives one repo up (this webdron checkout is nested in Foxy).
-+    resolve: {
-+      alias: {
-+        "@foxy": foxySrc,
-+      },
-+    },
-+    server: {
-+      fs: {
-+        // Allow the webdron root, the enclosing Foxy repo, and any explicit
-+        // FOXY_SRC override.
-+        allow: [resolve(websiteDir, "../.."), resolve(websiteDir, "../../.."), foxySrc],
-+      },
-+    },
-     plugins: [tailwindcss()],
-     define: {
-       global: "globalThis",
 diff --git a/packages/website/plugins/foxy.client.js b/packages/website/plugins/foxy.client.js
 new file mode 100644
-index 0000000..04ebbc2
+index 0000000..028767b
 --- /dev/null
 +++ b/packages/website/plugins/foxy.client.js
-@@ -0,0 +1,356 @@
+@@ -0,0 +1,388 @@
 +/**
 + * Foxy livecoding bridge for webdron.
 + *
@@ -328,18 +291,38 @@ index 0000000..04ebbc2
 +    const foxy = (name) => {
 +        const key = String(name ?? "p1");
 +        if (facades.has(key)) return facades.get(key);
++        // A call on a ready session applies straight away, so setting a
++        // policy and playing in the same block does what it says. Before the
++        // session exists the call is queued and replayed in order.
++        const onSession = (fn) => {
++            if (session) {
++                try {
++                    fn(session);
++                } catch (error) {
++                    report(error, key);
++                }
++                return api;
++            }
++            ensureSession()
++                .then((live) => fn(live))
++                .catch((error) => report(error, key));
++            return api;
++        };
 +        const api = {
 +            play(...args) {
-+                ensureSession()
-+                    .then((live) => live.voice(key).play(...args))
-+                    .catch((error) => report(error, key));
-+                return api;
++                return onSession((live) => live.voice(key).play(...args));
 +            },
 +            stop() {
-+                ensureSession()
-+                    .then((live) => live.stop(key))
-+                    .catch((error) => report(error, key));
-+                return api;
++                return onSession((live) => live.stop(key));
++            },
++            reset() {
++                return onSession((live) => live.voice(key).reset());
++            },
++            hush() {
++                return onSession((live) => live.voice(key).hush());
++            },
++            setQuantise(policy) {
++                return onSession((live) => live.voice(key).setQuantise(policy));
 +            },
 +        };
 +        facades.set(key, api);
@@ -408,6 +391,18 @@ index 0000000..04ebbc2
 +            },
 +            stop() {
 +                foxy(name).stop();
++                return player;
++            },
++            reset() {
++                foxy(name).reset();
++                return player;
++            },
++            hush() {
++                foxy(name).hush();
++                return player;
++            },
++            setQuantise(policy) {
++                foxy(name).setQuantise(policy);
 +                return player;
 +            },
 +        };
