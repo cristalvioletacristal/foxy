@@ -1,0 +1,64 @@
+From bf68d774c685e2746fe5a7e0f49eacb54208f942 Mon Sep 17 00:00:00 2001
+From: violeta <violetapadilha@proton.me>
+Date: Wed, 9 Dec 2026 02:58:33 -0300
+Subject: [PATCH 5/5] feat(core): let hosts read the transport position
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+The transport already knows where it is — the scheduler reports the current cycle and getCps() the tempo, and eventNow() derives a hap's audio time from them — but none of it is reachable from the package entry: index.mjs does not re-export ./transport.mjs, so a host that wants to align its own grid to the transport's cycle grid, or to follow the tempo event (onTempoChange) instead of polling getCps(), cannot.
+
+Export getCps, onTempoChange and the new transportPosition(). The latter returns the scheduler's current cycle, its phase inside that cycle, the tempo, and the audio time of cycle 0 derived the same way the transport places a hap (ac.currentTime - cycle / cps), or null when there is no running audio context. It never throws.
+---
+ packages/core/index.mjs     |  1 +
+ packages/core/transport.mjs | 25 +++++++++++++++++++++++++
+ 2 files changed, 26 insertions(+)
+
+diff --git a/packages/core/index.mjs b/packages/core/index.mjs
+index 35c571b..64d1019 100644
+--- a/packages/core/index.mjs
++++ b/packages/core/index.mjs
+@@ -5,6 +5,7 @@ export * from "./graph.mjs";
+ export {setHost, setEditor} from "./host.mjs";
+ export {nextOrbitNumber} from "./kinds.mjs";
+ export {registerPlainStringCall} from "./compile.mjs";
++export {getCps, onTempoChange, transportPosition} from "./transport.mjs";
+ export * from "./editor.mjs";
+ export * from "./ops/index.mjs";
+ export * from "./control.mjs";
+diff --git a/packages/core/transport.mjs b/packages/core/transport.mjs
+index 50fdb29..073f656 100644
+--- a/packages/core/transport.mjs
++++ b/packages/core/transport.mjs
+@@ -20,6 +20,31 @@ export function getCps() {
+     return scheduler?.cps ?? 0.5;
+ }
+ 
++/**
++ * Where the transport is, for a host that wants to align its own grid to it.
++ *
++ * `cycle` is the position in cycles since the scheduler started, `phase` is the
++ * position inside the current cycle (0..1), and `origin` is the audio time of
++ * cycle 0 — the same mapping the transport itself uses to place a hap
++ * (see the `tell` helper): ac.currentTime - cycle / cps.
++ */
++export function transportPosition() {
++    let rawCycle = 0;
++    try {
++        rawCycle = scheduler?.now?.() ?? 0;
++    } catch {
++        rawCycle = 0;
++    }
++    const cycle = Number(rawCycle);
++    const position = Number.isFinite(cycle) ? cycle : 0;
++    const cps = getCps();
++    const origin =
++        ac && Number.isFinite(ac.currentTime) && Number.isFinite(cps) && cps !== 0
++            ? ac.currentTime - position / cps
++            : null;
++    return {cycle: position, phase: position - Math.floor(position), cps, origin};
++}
++
+ // The time-sign rule, in one place: a time-shaped setting above 0 is a
+ // multiple of the hap's length, and at or below 0 is that many seconds.
+ export const seconds = (time, hapSeconds) => (time > 0 ? time * hapSeconds : -time);

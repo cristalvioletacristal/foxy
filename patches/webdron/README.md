@@ -19,12 +19,14 @@ cd webdron && pnpm install && pnpm build:core && pnpm dev
 | --- | --- | --- | --- | --- |
 | 1 | `feat(core): let hosts allocate a superdough orbit` | `packages/core/kinds.mjs`, `packages/core/index.mjs` | +6/-2 | webdron replaces superdough's direct destination connection, so every producer has to reach `masterOutput` through an orbit. Patterns get one automatically; a host that calls superdough directly has to take a number from the same sequence, or it collides with a pattern orbit (which is disconnected and deleted). |
 | 2 | `feat(core): let hosts declare calls that take plain strings` | `packages/core/compile.mjs`, `packages/core/index.mjs`, `packages/core/tests/compile.test.mjs` | +47/-10 | Every double-quoted string in a block is lowered to mini-notation before the code runs. A host global is not a signal call, so `p1.play("x.o-x.o-")` would arrive as a `Pattern`. `registerPlainStringCall()` lets a host declare its globals; the existing `FOREIGN_PLAIN` set is private and the `rawStrings` hint only applies to declared functions and chain methods. |
-| 3 | `feat(website): run Foxy live coding in the editor` | `packages/website/plugins/foxy.client.js`, `packages/website/nuxt.config.ts` | +284 | The editor integration itself: installs `foxy(name)`, `p1..p9` and `p(name)`, binds webdron's `AudioContext` into superdough, routes the orbit, follows the live `cps`, and points the `@foxy` alias at this repository's `src`. Play-argument normalization delegates to Foxy's `session.voice(name)`. |
+| 3 | `feat(website): run Foxy live coding in the editor` | `packages/website/plugins/foxy.client.js` | +398 | The editor integration itself: installs `foxy(name)`, `p1..p9` and `p(name)`, binds webdron's `AudioContext` into superdough, routes the orbit, follows the live `cps`, and points the `@foxy` alias at this repository's `src`. Play-argument normalization delegates to Foxy's `session.voice(name)`. |
 | 4 | `feat(website): add Foxy editor examples` | `packages/website/examples/foxy-*.txt` | +47 | Four auto-discovered examples (drums, live set, synth, controls) so the integration can be tried from the editor. |
+| 5 | `feat(core): let hosts read the transport position` | `packages/core/transport.mjs`, `packages/core/index.mjs` | +26 | The entry does not re-export `./transport.mjs`, so a host cannot follow the tempo event (`onTempoChange`) or read the tempo (`getCps`) without polling, and has no way to know where the transport is. `transportPosition()` reports the cycle, its phase, the tempo and the audio time of cycle 0, so a host can align its own grid to the transport's. |
 
-Total against upstream: **384 added / 12 changed lines in 10 files**, of which
-**53 lines are core** (2 in `index.mjs`, 6 in `kinds.mjs`, 47 in the compiler
-patch) and the rest is the website-side integration.
+Total against upstream: **524 added / 12 changed lines in 11 files**, of which
+**79 lines are core** (6 in patch 1, 47 in the compiler patch and 26 in the
+transport patch) and the rest is the website-side integration (the editor
+plugin and the examples).
 
 **Rule for the series:** a core patch must leave webdron's core loadable on
 its own. `packages/core/index.mjs` re-exports names, so a patch that exports
@@ -68,14 +70,18 @@ What remains is irreducible without giving up behaviour:
 
 ## Proposing the core patches upstream
 
-Patches 1 and 2 are written to be upstreamable on their own: they are
+Patches 1, 2 and 5 are written to be upstreamable on their own: they are
 generic hooks ("let a host allocate an orbit", "let a host declare calls
-that take plain strings"), they carry a unit test, and they do not mention
-Foxy in the code. If webdron accepts them, patches 1 and 2 disappear from
-this series and the fork shrinks to the website side.
+that take plain strings", "let a host read the transport position"), they
+carry a unit test where the behaviour needs one, and they do not mention
+Foxy in the code. If webdron accepts them, patches 1, 2 and 5 disappear from
+this series and the fork shrinks to the website side. Patch 5 is a third
+generic core patch of the same kind.
 
 - `packages/core/kinds.mjs` — export the orbit counter.
 - `packages/core/compile.mjs` — `registerPlainStringCall(object, method)`.
+- `packages/core/transport.mjs` — export `getCps`/`onTempoChange` and add
+  `transportPosition()`.
 
 ## Regenerating the series
 

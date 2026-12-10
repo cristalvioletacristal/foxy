@@ -1,7 +1,7 @@
-From c9f83df2d9387baf990cbe4bd7d3def92b801d80 Mon Sep 17 00:00:00 2001
+From 109014a413fb303fb747bd2934f83effc76ac1ab Mon Sep 17 00:00:00 2001
 From: violeta <violetapadilha@proton.me>
 Date: Wed, 9 Dec 2026 02:58:33 -0300
-Subject: [PATCH 3/4] feat(website): run Foxy live coding in the editor
+Subject: [PATCH 3/5] feat(website): run Foxy live coding in the editor
 
 Install one Foxy session as an editor global: `foxy(name)`, `p1..p9` and
 `p(name)`. Foxy owns the pattern, clock and session semantics; superdough
@@ -17,16 +17,16 @@ Two seams decide whether this works at all:
 The `@foxy` alias points at the Foxy source next to this checkout; FOXY_SRC
 overrides it.
 ---
- packages/website/plugins/foxy.client.js | 388 ++++++++++++++++++++++++
- 1 file changed, 388 insertions(+)
+ packages/website/plugins/foxy.client.js | 398 ++++++++++++++++++++++++
+ 1 file changed, 398 insertions(+)
  create mode 100644 packages/website/plugins/foxy.client.js
 
 diff --git a/packages/website/plugins/foxy.client.js b/packages/website/plugins/foxy.client.js
 new file mode 100644
-index 0000000..028767b
+index 0000000..51632a3
 --- /dev/null
 +++ b/packages/website/plugins/foxy.client.js
-@@ -0,0 +1,388 @@
+@@ -0,0 +1,398 @@
 +/**
 + * Foxy livecoding bridge for webdron.
 + *
@@ -73,6 +73,9 @@ index 0000000..028767b
 +    let session = null;
 +    let sessionPromise = null;
 +    let audioContext = null;
++    // The host module, once the session has been set up: the outer scope needs
++    // it for the helpers that answer questions about the host.
++    let core = null;
 +    let orbit = null;
 +    let orbitOutput = null;
 +    let masterOutput = null;
@@ -151,7 +154,9 @@ index 0000000..028767b
 +    }
 +
 +    function readCps() {
-+        const live = g.cps;
++        // The host's own accessor when the build has it, the global `cps`
++        // getter otherwise.
++        const live = typeof core.getCps === "function" ? core.getCps() : g.cps;
 +        return typeof live === "number" && Number.isFinite(live) && live > 0 ? live : 0.5;
 +    }
 +
@@ -161,7 +166,7 @@ index 0000000..028767b
 +
 +        sessionPromise = (async () => {
 +            const foxy = await import("@foxy/index.js");
-+            const core = await import("@webdron/core");
++            core = await import("@webdron/core");
 +            const superdough = await import("superdough");
 +
 +            // Bind to webdron's own audio graph. A bare `superdough` import can
@@ -368,6 +373,11 @@ index 0000000..028767b
 +    };
 +
 +    foxy.status = () => (session ? {ready: true, ...session.status()} : {ready: false});
++
++    // Where the host's transport is: the cycle position, the phase inside the
++    // current cycle, and the audio time of cycle 0.
++    foxy.transportPosition = () =>
++        typeof core.transportPosition === "function" ? core.transportPosition() : null;
 +    foxy.audioStatus = () =>
 +        audioContext
 +            ? {
