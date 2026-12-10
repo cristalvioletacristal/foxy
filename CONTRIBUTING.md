@@ -115,4 +115,5 @@ Foxy is AGPL-3.0-or-later. By contributing you agree that your contribution
 is licensed under the same terms. The parity fixtures are derived from
 FoxDot (CC BY-SA 4.0) — see `tools/fixtures/README.md` — and the vendored
 agent skills under `.agents/skills/` come from
-[claude-skills-pro](https://github.com/Hahaknight/claude-skills-pro) (MIT).
+[claude-skills-pro](https://github.com/Hahaknight/claude-skills-pro) and
+[mattpocock/skills](https://github.com/mattpocock/skills) (both MIT).
