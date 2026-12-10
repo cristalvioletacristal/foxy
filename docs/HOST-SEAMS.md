@@ -91,6 +91,11 @@ directly must therefore reserve an orbit and connect it to `masterOutput`:
 
 Without that last connection Foxy schedules correctly but is silent.
 
+The connection is also a resource: the plugin now disconnects its orbit and
+drops the references when the session is disposed, so a rebuild does not leave
+another connected orbit behind and `foxy.audioStatus()` cannot report a stale
+context.
+
 ## Compiler seam
 
 webdron's compiler lowers every double-quoted string to mini-notation unless a
