@@ -118,7 +118,7 @@ accessor twice with the same name returns the same underlying player. Raw
   takes a callback and returns an unsubscribe. The default wraps `setInterval`;
   a host passes its audio-thread clock (`createSession({tickSource})`), and
   `stop()`/`dispose()` unsubscribe.
-- A step may be late by at most its own length (`Player#currentStepDuration()`).
+- A step may be late by at most its own length (the duration of that step).
   A step later than that is dropped, not played late; a gap longer than a bar
   skips the backlog and keeps the phase. `lateGrace`/`resumeAfter` override the
   thresholds.

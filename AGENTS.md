@@ -17,7 +17,7 @@ Foxy is a pure-ESM JavaScript FoxDot-style live-coding library. Keep changes sma
 - New players default to next-bar start; re-evaluated players keep `nextBeat` and the pattern cursor (indexed `step % newLength`, like FoxDot; update quantise default `"step"`). An aligned update restarts the cursor at 0 (ADR 0003).
 - The update boundary is resolved per call, then by a sticky per-player policy (`player.setQuantise` / `session.setQuantise` / `voice.setQuantise`), then the session default. A per-call `quantise` wins for that call only.
 - The scheduler is pumped by an injectable `tickSource` (callback in, unsubscribe out); `stop()`/`dispose()` must call the unsubscribe. The default wraps `setInterval`, so the Node path is unchanged.
-- A step may be late by at most its own length (`currentStepDuration()`); a later step is dropped, not played late, and a gap longer than a bar skips the backlog while keeping the phase. Do not widen the grace back to a bar.
+- A step may be late by at most its own length (the duration of that step, resolved once per step); a later step is dropped, not played late, and a gap longer than a bar skips the backlog while keeping the phase. Do not widen the grace back to a bar.
 - A sink schedules in the clock's time domain: the superdough sink defaults its origin to the clock's origin and clamps a past deadline to now.
 - Audio durations use `clock.beatDuration(beats, atBeat)`. `beatsToSeconds()` is for absolute positions, not tempo-aware note duration.
 - Every live-coding behavior change needs a re-evaluation/regression test (fake clock/sink harness in `test/livecoding.test.js`).

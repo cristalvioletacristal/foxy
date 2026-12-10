@@ -331,7 +331,7 @@ throttled (ADR 0004).
 
 **Source of truth.** [ADR 0004](adr/0004-injectable-tick-and-tempo-events.md);
 `src/clock.js` (`Scheduler.start`/`stop`, `tick`, `_graceBeat`);
-`src/player.js` (`currentStepDuration`).
+`src/player.js` (the per-step duration in `advanceUntil`).
 
 **Status.** met.
 
@@ -456,7 +456,7 @@ tempo change, plus a human check that the lock does not jump the playhead.
 | R8 | `src/session.js` (`dispose`), `src/clock.js` (`Scheduler.stop`), `patches/webdron/0003-*.patch` | `test/livecoding.test.js`, `test/clock.test.js`; plugin dispose inspection |
 | R9 | `package.json`, `AGENTS.md`, ADR 0001 | `npm test`; `package.json` inspection |
 | R10 | `src/index.js`, sink injection | `npm test` in plain Node |
-| R11 | `src/clock.js` (`Scheduler`), `src/player.js` (`currentStepDuration`) | `test/clock.test.js`, `test/livecoding.test.js`; ADR 0004 |
+| R11 | `src/clock.js` (`Scheduler`), `src/player.js` (`advanceUntil`) | `test/clock.test.js`, `test/livecoding.test.js`; ADR 0004 |
 | R12 | `src/sinks/superdough.js` (`originAudio`, `when`) | `test/superdough-sink.test.js`; ADR 0004 |
 
 ---

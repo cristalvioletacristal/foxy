@@ -63,17 +63,21 @@ the tempo follows the host's event.**
 - **A step may be late by at most its own length.** The lateness a step may
   have and still be emitted is that step's own duration: a step later than its
   own length has already overlapped the step after it, so it is dropped rather
-  than played late. The rule is judged per step, with that step's own
-  duration, so a pattern whose durations vary is judged correctly, and asking
-  for a duration never happens speculatively — a tick that has nothing to do
-  does not consume a generator's randomness. This replaces the bar-sized
-  window, which turned a one-second stall into a burst of stale notes. At
-  exactly its own length the step is kept and coincides with the next step; the
-  boundary is recorded here rather than hidden.
+  than played late. The rule is judged per step, inside the player, with the
+  duration that step has already resolved — so a pattern whose durations vary
+  is judged correctly, a step's duration is resolved **once** (a generator
+  duration is drawn once per step, not once per use), and a tick that has
+  nothing to do never resolves a duration. This replaces the bar-sized window,
+  which turned a one-second stall into a burst of stale notes. At exactly its
+  own length the step is kept and coincides with the next step; the boundary is
+  recorded here rather than hidden.
 - **After a real gap the backlog is history.** A gap longer than a bar (a
   background tab, a long GC) skips the missed steps, keeping their beat and
   their pattern step, so the phase survives; up to one lookahead of steps may
   still be emitted.
+- Durations are converted with the **tempo at the beat being scheduled**, not
+  with the clock's current bpm: after a tempo change the two differ. The grace
+  and the lookahead are both converted that way.
 - The sink clamps a deadline that is already in the past to "now", so a step
   that is slightly late still sounds instead of being refused by the audio
   backend. **A sink may therefore receive an event whose `seconds` are in the

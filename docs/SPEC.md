@@ -128,7 +128,7 @@ work element-wise with patterns (`p.add(P([0, 1]))`).
   never emits an event twice and never rewinds.
 - `Scheduler#tick()` isolates players: a throwing player is reported and cannot
   starve the rest of the set (see `LIVECODING.md` for the quarantine policy).
-- A step may be late by at most **its own length** (`Player#currentStepDuration()`).
+- A step may be late by at most **its own length** (the duration of that step).
   A step later than that has already overlapped the next one, so it is dropped
   instead of played late. The rule is judged **per step**, with that step's own
   duration, so a pattern with varying durations is judged correctly and a tick
