@@ -1,9 +1,9 @@
-# ADR 0005 — Should Foxy's bar grid be locked to the host's cycle grid?
+# ADR 0005 — Foxy's bar grid is locked to the host's cycle grid
 
-- **Status:** proposed
+- **Status:** accepted
 - **Date:** 2026-12-10
-- **Decision owner:** the project owner (this ADR records the options and the
-  cost; the decision needs a rehearsal, not an argument)
+- **Requirement:** [R13 in docs/REQUIREMENTS.md](../REQUIREMENTS.md) — Foxy must
+  be synchronisable with Strudel.
 
 ## Context
 
@@ -81,18 +81,29 @@ every pattern in the editor would shift. Not viable.
 it trades FoxDot semantics, the standalone use and the event contract for a
 phase lock that is a preference rather than a defect.
 
-## What this depends on
+## Decision
 
-Whether the flam is worth fixing at all depends on whether a performer
-actually plays Foxy and the host's own patterns at the same time. If Foxy is
-used alone — the case the project was built for — options A and B are
-indistinguishable, and the cost of B is not worth paying.
+**B — lock Foxy's beat 0 to the host's cycle 0.** Being synchronisable with
+Strudel is a requirement (R13), not a preference: a performer who writes a
+Foxy line and an editor pattern expects them to be in phase, and today they
+are not. The cost is one generic core patch and about five lines in the
+plugin, and Foxy's core, its event contract and its FoxDot semantics are
+untouched.
 
-The rehearsal that decides it: in webdron, play a Foxy line and an editor
-pattern (`s("bd ~ ~ ~")`) together, and hear whether the two downbeats
-coincide. The demo above is the same relationship without the host.
+The mechanism: the plugin creates Foxy's clock with a time provider offset by
+the host's cycle origin, so Foxy's beat 0 *is* the host's cycle 0, and since a
+bar is a cycle in 4/4 the downbeats coincide.
 
-## Consequences of choosing B
+```js
+const {origin} = core.transportPosition();
+const clock = new foxy.Clock({bpm, time: () => ac.currentTime - origin});
+```
+
+The host side is already in place: `transportPosition()` is the fifth core
+patch (`patches/webdron/0005-*.patch`), and `foxy.transportPosition()` exposes
+it to the editor.
+
+## Consequences
 
 - The webdron plugin's clock is created from the host's cycle origin, so the
   plugin must wait for a running transport to read it (it already waits for
@@ -102,14 +113,17 @@ coincide. The demo above is the same relationship without the host.
   where the transport is.
 - Foxy's core is unchanged; the decision lives in the host adapter.
 - The demo becomes a regression check: with the lock, the markers line up.
+- The lock is **the default** for a host with a transport. A host without one
+  (standalone Node, Flok) has no cycle to lock to and keeps its own origin.
 
-## Open questions
+## Follow-ups
 
-- Should the lock be the default for a host with a transport, or opt-in
-  (`foxy.lockToHost()`)? The default is simpler; the opt-in keeps a performer
-  who wants their own bar 1 in control.
 - If the host's tempo changes while Foxy is locked, the bar grid follows the
   new tempo (the tempo event already does this) — but a *phase* change in the
   host (a transport restart) would move the host's cycle 0 under Foxy's feet.
-  The lock would have to be re-read, or the grid would drift. That needs a
-  decision before the lock is switched on.
+  The lock has to be re-read on a transport restart, or the grid will drift.
+- The lock is currently a host-adapter decision. If Foxy is to be
+  synchronisable with Strudel in *any* host — not only webdron — the phase
+  concept belongs in Foxy's core as something a host can set, with webdron as
+  the first implementation. That is part of the requirements work, not of this
+  ADR.

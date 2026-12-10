@@ -446,6 +446,31 @@ tempo change, plus a human check that the lock does not jump the playhead.
 
 ---
 
+## R13 — Foxy must be synchronisable with Strudel
+
+**Statement.** A performer must be able to play a Foxy voice and a Strudel
+pattern in the same host and have them in phase: one downbeat, one tempo, no
+flam between them.
+
+**Why.** The host's editor is Strudel. A performer who writes a Foxy line and
+an editor pattern expects them to line up; today they share the tempo but not
+the phase, so the two downbeats sit at an arbitrary constant offset — a flam
+that never resolves (ADR 0005). Being in phase is a requirement of the
+product, not a refinement.
+
+**Source of truth.** [ADR 0005](adr/0005-host-phase-lock.md);
+`patches/webdron/0005-*.patch` (`transportPosition()`);
+[HOST-SEAMS.md](HOST-SEAMS.md).
+
+**Status.** accepted — ADR 0005. The host side is in place; the plugin's clock
+is not yet anchored to the host's cycle origin.
+
+**Verified by.** `demo/phase-lock.html` (two grids, one kick each) and the
+editor example `foxy phase lock`: with the lock, the markers line up and there
+is one kick.
+
+---
+
 ## Traceability
 
 | Req | Implemented in | Proven by |
@@ -462,6 +487,7 @@ tempo change, plus a human check that the lock does not jump the playhead.
 | R10 | `src/index.js`, sink injection | `npm test` in plain Node |
 | R11 | `src/clock.js` (`Scheduler`), `src/player.js` (`advanceUntil`) | `test/clock.test.js`, `test/livecoding.test.js`; ADR 0004 |
 | R12 | `src/sinks/superdough.js` (`originAudio`, `when`) | `test/superdough-sink.test.js`; ADR 0004 |
+| R13 | `patches/webdron/0005-*.patch`, the plugin's clock | `demo/phase-lock.html`; ADR 0005 |
 
 ---
 

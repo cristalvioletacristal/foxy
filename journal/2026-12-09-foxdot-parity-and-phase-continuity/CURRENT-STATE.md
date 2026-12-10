@@ -44,6 +44,20 @@ Pickup notes for the next session.
   bar-sized grace and 1 kick in time under the step-duration grace; 3 s and 6 s
   stalls resume at the current position in both.
 
+## Also decided and done in this session
+
+- **ADR 0005 is accepted.** Being synchronisable with Strudel is a
+  requirement (R13), so the host's cycle origin is the anchor for Foxy's bar
+  grid: the plugin creates the clock with a time provider offset by
+  `core.transportPosition().origin`. The host side is in place (the fifth core
+  patch); the plugin's clock is not anchored yet, and a transport restart has
+  to re-read the lock.
+- **The demos are now only livecoding ones.** `demo/standalone.html` (a manual
+  test harness) and `demo/synth-presets.html` (a preset playground) are gone;
+  their live-coding role is covered by the editor's example chips and by
+  `demo/webdron-bridge.html`. The API reference moved out of `demo/` to
+  `docs/reference.html`, because it is a reference and not a demo.
+
 ## Next
 
 1. **Manual audible check.** The one thing no automation can do: play a full
