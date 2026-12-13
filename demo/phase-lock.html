@@ -58,54 +58,58 @@
   <div class="grid host" id="hostGrid"><span class="label">host's cycles (webdron/Strudel)</span></div>
   <div class="grid foxy" id="foxyGrid"><span class="label">Foxy's bars</span></div>
 
-  <h2>The two options</h2>
+  <h2>What the two grids show</h2>
   <ul>
     <li>
-      <strong>A — tempo sync only (today).</strong> Foxy's bar grid starts with
-      its session. The offset between the grids is whatever it happens to be,
-      and it stays that way forever. Nothing is wrong; the two grids simply
-      disagree about where the downbeat is.
+      <strong>A — no lock (the fallback when the host has no running
+      transport).</strong> Foxy's bar grid starts with its session. The offset
+      between the grids is whatever it happens to be, and it stays that way
+      forever. Nothing is wrong; the two grids simply disagree about where the
+      downbeat is.
     </li>
     <li>
-      <strong>B — phase lock.</strong> Foxy's beat 0 is the host's cycle 0, so
-      the downbeats always coincide. The cost: Foxy needs to know where the
-      host's cycle 0 is, which the host does not currently publish — one small
-      core patch (<code>transportPosition()</code>).
+      <strong>B — phase lock (what Foxy does with a running transport).</strong>
+      Foxy's musical zero is the audio time of the host's cycle 0, so the
+      downbeats coincide. The host publishes that instant with
+      <code>transportPosition()</code>, and Foxy's clock takes it as its
+      <code>origin</code>. The slider below is that offset: 0 ms is the lock.
     </li>
   </ul>
 
   <h2>Try it</h2>
   <ol>
     <li>Start the audio, then play both grids.</li>
-    <li>Move the offset to 0 ms: the markers line up and the flam disappears — one kick.</li>
-    <li>Move it to 120–200 ms: the flam comes back, and stays for as long as you listen.</li>
-    <li>This is the whole decision: a constant, permanent flam between Foxy and the host's own patterns, or one small host API to remove it.</li>
+    <li>Move the offset to 0 ms and press Play again: the markers line up and the flam disappears — one kick. That is the lock.</li>
+    <li>Move it to 120–200 ms and press Play again: the flam comes back, and stays for as long as you listen. That is what a host without the lock sounds like.</li>
+    <li>Each grid's clock is built with its own <code>origin</code>, so the slider really moves the grid. (Offsetting the clock's <code>time</code> provider would do nothing: <code>timestamp = time() − origin</code>, so a constant offset cancels.)</li>
   </ol>
 
   <h2>In webdron, the same thing</h2>
   <p>
     The page above stands in for the host with a second Foxy grid, so that the
     relationship is exact. In the editor, the host's grid is the editor's own
-    patterns, so you hear the flam between a Foxy voice and a Strudel pattern:
+    patterns; with the transport running when the Foxy session starts, the two
+    land as one kick:
   </p>
-  <pre>// Foxy, on its own bar grid
+  <pre>// Foxy, on the host's bar grid
 p1.play("x...x...x...x...", { dur: 1 })
 
 // The editor's own pattern, on the host's cycle grid
-s("bd ~ ~ ~")</pre>
+d1: s("bd ~ ~ ~").out()</pre>
   <p>
-    Start the transport first, then evaluate the Foxy line a moment later: the
-    two kicks will not coincide, and they will not drift either — they will
-    stay that far apart. With a phase lock, Foxy's bar 0 would be the
-    transport's cycle 0 and the two would be one kick.
+    Start the transport first, then evaluate the Foxy line: with ADR 0005 the
+    two kicks coincide. If the transport was not running when the Foxy session
+    was created, Foxy keeps its own origin instead, and the two kicks sit at a
+    constant offset — the flam this page lets you hear.
   </p>
 
-  <h2>What this demo does not decide</h2>
+  <h2>What this demo does not cover</h2>
   <p>
     Phase lock is only worth its cost if you actually play Foxy and the
     host's own patterns at the same time. If you play Foxy alone, the two
     options are indistinguishable — and Foxy alone is the case the project
-    was built for.
+    was built for. The demo also cannot tell you whether the lock survives a
+    transport restart; it does not today (ADR 0005, follow-up).
   </p>
 
   <script type="module">
@@ -132,13 +136,15 @@ s("bd ~ ~ ~")</pre>
     const BAR = 4;     // beats in a 4/4 bar
 
     function makeGrid(offsetSeconds) {
-      // The clock's origin decides where this grid's beat 0 is. With no offset
-      // it is the host's cycle 0 (the locked option); with an offset it is
-      // wherever the session happened to start (today's behaviour).
+      // The clock's origin is where this grid's musical zero sits: the host's
+      // cycle 0 for the locked grid, and that instant shifted by the slider for
+      // the flam. Passing the offset through `time` instead would do nothing:
+      // `timestamp` is `time() - origin`, so the offset cancels.
       const clock = new foxy.Clock({
         bpm: BPM,
         meter: [BAR, 4],
-        time: () => ac.currentTime - offsetSeconds,
+        time: () => ac.currentTime,
+        origin: hostOrigin + offsetSeconds,
       });
       const scheduler = new foxy.Scheduler({
         clock,
@@ -229,7 +235,6 @@ s("bd ~ ~ ~")</pre>
         // The same pack the webdron host loads, so the sounds match.
         await sd.samples("github:tidalcycles/uzu-drumkit");
         foxy = await import("../src/index.js");
-        hostOrigin = ac.currentTime;
         setStatus("ready. Press \"Play both grids\".");
         document.getElementById("play").disabled = false;
       } catch (error) {
@@ -242,6 +247,9 @@ s("bd ~ ~ ~")</pre>
       if (!ac) return;
       stopAll();
       const offset = Number(document.getElementById("offset").value) / 1000;
+      // A second of headroom, so the slider's +offset still lands in the past:
+      // `Clock` refuses a future origin (musical time would start before zero).
+      hostOrigin = ac.currentTime - 1;
       const host = makeGrid(0);
       const mine = makeGrid(offset);
       window.__phaseLockGrids = [

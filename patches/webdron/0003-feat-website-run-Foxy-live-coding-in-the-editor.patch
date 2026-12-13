@@ -18,8 +18,8 @@ The `@foxy` alias points at the Foxy source next to this checkout; FOXY_SRC
 overrides it.
 ---
  packages/website/nuxt.config.ts         |  17 +
- packages/website/plugins/foxy.client.js | 408 ++++++++++++++++++++++++
- 2 files changed, 425 insertions(+)
+ packages/website/plugins/foxy.client.js | 448 ++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 465 insertions(+)
  create mode 100644 packages/website/plugins/foxy.client.js
 
 diff --git a/packages/website/nuxt.config.ts b/packages/website/nuxt.config.ts
@@ -59,10 +59,10 @@ index 2498ed8..e614271 100644
        global: "globalThis",
 diff --git a/packages/website/plugins/foxy.client.js b/packages/website/plugins/foxy.client.js
 new file mode 100644
-index 0000000..291c58b
+index 0000000..6122cce
 --- /dev/null
 +++ b/packages/website/plugins/foxy.client.js
-@@ -0,0 +1,408 @@
+@@ -0,0 +1,448 @@
 +/**
 + * Foxy livecoding bridge for webdron.
 + *
@@ -238,9 +238,45 @@ index 0000000..291c58b
 +            orbitOutput.connect(masterOutput);
 +
 +            const beatsPerCycle = 4;
++            // Anchor Foxy's bar grid to the host's cycle grid while the
++            // transport is running (ADR 0005): musical zero becomes the audio
++            // time of the host's cycle 0, so a Foxy downbeat and an editor
++            // downbeat are the same instant. No running transport means there
++            // is no grid to lock to, and the session's own origin wins.
++            let hostRunning = false;
++            const readHostOrigin = () => {
++                const transport =
++                    typeof core.transportPosition === "function" ? core.transportPosition() : null;
++                hostRunning = Boolean(transport?.running);
++                const value = transport?.origin;
++                if (!transport?.running || typeof value !== "number" || !Number.isFinite(value)) {
++                    return null;
++                }
++                return value;
++            };
++            let hostOrigin = readHostOrigin();
++            // The transport's first tick can place cycle 0 up to a tick plus a
++            // cycle in the future (Strudel's cycle is `lastBegin + ...`). Wait
++            // for the next tick instead of silently giving up the lock —
++            // evaluating a host line and a Foxy line in one block lands here.
++            if (
++                hostOrigin !== null &&
++                hostOrigin > audio.currentTime &&
++                hostOrigin - audio.currentTime < 0.5
++            ) {
++                await new Promise((resolve) =>
++                    setTimeout(resolve, (hostOrigin - audio.currentTime) * 1000 + 30),
++                );
++                hostOrigin = readHostOrigin();
++            }
++            if (hostOrigin !== null && hostOrigin > audio.currentTime) {
++                console.warn("[foxy] phase lock skipped: the host's cycle 0 is in the future");
++                hostOrigin = null;
++            }
 +            const clock = new foxyModule.Clock({
 +                bpm: foxyModule.cpsToBpm(readCps(), beatsPerCycle),
 +                time: () => audio.currentTime,
++                origin: hostOrigin,
 +            });
 +
 +            const liveSession = foxyModule.createSession({
@@ -315,6 +351,10 @@ index 0000000..291c58b
 +            };
 +
 +            session = liveSession;
++            // The lock decision, visible to a performer and to the smoke test.
++            // A skipped lock is not an error: the session keeps its own origin,
++            // and the performer should know which grid they are on.
++            foxy.phaseLock = {locked: hostOrigin !== null, originAtLock: hostOrigin, hostRunning};
 +            console.log('[foxy] ready — try: p1.play("x.o-x.o-", { dur: 1/4 })');
 +            return liveSession;
 +        })().catch((error) => {
@@ -422,7 +462,7 @@ index 0000000..291c58b
 +    // Where the host's transport is: the cycle position, the phase inside the
 +    // current cycle, and the audio time of cycle 0.
 +    foxy.transportPosition = () =>
-+        typeof core.transportPosition === "function" ? core.transportPosition() : null;
++        core && typeof core.transportPosition === "function" ? core.transportPosition() : null;
 +    foxy.audioStatus = () =>
 +        audioContext
 +            ? {

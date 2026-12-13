@@ -137,21 +137,21 @@ index 0000000..98aa17b
 +p5.play("|x2|", {dur: 1/8})
 diff --git a/packages/website/examples/foxy-phase-lock.txt b/packages/website/examples/foxy-phase-lock.txt
 new file mode 100644
-index 0000000..1b589f1
+index 0000000..9ec02ab
 --- /dev/null
 +++ b/packages/website/examples/foxy-phase-lock.txt
 @@ -0,0 +1,15 @@
-+// Foxy and the editor do not share a downbeat.
++// Foxy and the editor share a downbeat.
 +//
-+// Start the transport (play button), then evaluate this block.
-+// You hear a Foxy kick and an editor kick a fraction of a beat apart: a flam
-+// that never goes away, because the two grids run at the same speed but start
-+// at different moments.
++// Start the transport (any editor pattern does it), then evaluate this block.
++// Foxy's bar grid is anchored to the host's cycle grid while the transport is
++// running (ADR 0005), so this Foxy kick and the editor kick land together.
 +//
-+// Re-evaluate with the Foxy line a little further down the block and the flam
-+// moves: the offset between the grids is whatever it happens to be.
++// Re-evaluate the Foxy line and it stays in phase; change the tempo with
++// setcps() and both grids change rate together.
 +//
-+// This is the whole of ADR 0005. Tempo is shared; the phase is not.
++// Without a running transport there is no grid to lock to: Foxy then starts
++// from its own origin, which is the old tempo-sync-only behaviour.
 +
 +p1.play("x...x...x...x...", {dur: 1/4})
 +

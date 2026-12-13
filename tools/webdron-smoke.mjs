@@ -149,6 +149,13 @@ async function run() {
         return Boolean(button);
     })()`);
 
+    // ADR 0005 anchors Foxy to the host's cycle grid, and that grid only exists
+    // once the transport is running. Headless Chromium does not start webdron's
+    // transport (evaluating a pattern registers it, but the cyclist never
+    // starts), so the lock below can only be asserted when a browser does start
+    // it. Without a transport Foxy must fall back to its own origin instead of
+    // pretending to be locked.
+
     await evaluate(`p1.play("x.o-", {dur: 1})`);
 
     // New players start at the next bar and the session only initialises once
@@ -283,6 +290,54 @@ async function run() {
     await sleep(1200);
     tempo = await evaluate("foxy.status().bpm");
     assert(Math.abs(tempo - 240) < 1, `cps sync did not reach 240 bpm (got ${tempo})`);
+
+    // ADR 0005: the Foxy clock is anchored to the host's cycle grid, so the
+    // bar phase must match the transport's (a cycle is four beats).
+    const phaseLock = await evaluate(`(() => {
+        const transport = foxy.transportPosition();
+        const clock = foxy.session()?.clock;
+        if (!transport || !clock) return {error: "no transport or session"};
+        const barBeats = clock.barLength();
+        const hostBeat = ((transport.phase * barBeats) % barBeats + barBeats) % barBeats;
+        const foxyBeat = ((clock.now() % barBeats) + barBeats) % barBeats;
+        const raw = Math.abs(foxyBeat - hostBeat);
+        return {
+            running: transport.running,
+            foxyOrigin: clock.origin,
+            hostOrigin: transport.origin,
+            // A bar apart is the same instant musically.
+            phaseDeltaBeats: Math.min(raw, barBeats - raw),
+        };
+    })()`);
+    assert(typeof phaseLock.running === "boolean", `bad transport state: ${JSON.stringify(phaseLock)}`);
+    // The plugin reports the decision it actually took, so the fallback branch
+    // asserts something real instead of inferring it from the host's state.
+    const lockReport = await evaluate("foxy.phaseLock ?? null");
+    assert(
+        lockReport && typeof lockReport.locked === "boolean",
+        `the plugin does not report its phase-lock decision: ${JSON.stringify(lockReport)}`,
+    );
+    assert(
+        lockReport.locked ? Number.isFinite(lockReport.originAtLock) : lockReport.originAtLock === null,
+        `the lock report is inconsistent: ${JSON.stringify(lockReport)}`,
+    );
+    phaseLock.locked = lockReport.locked;
+    phaseLock.lockHostRunning = lockReport.hostRunning;
+    if (lockReport.locked) {
+        // Phase only: `transportPosition().origin` is cycle 0 *at the current
+        // cps* and the smoke has already called setcps(1), so the host origin
+        // legitimately differs from the origin Foxy locked to. The phase is
+        // tempo-invariant, which is what the lock promises.
+        assert(
+            phaseLock.phaseDeltaBeats < 0.1,
+            `Foxy and the host disagree about the bar phase: ${JSON.stringify(phaseLock)}`,
+        );
+        phaseLock.verified = "locked";
+    } else {
+        phaseLock.verified = lockReport.hostRunning
+            ? "skipped (transport was running but its origin was unusable)"
+            : "fallback (no running transport when the session was created)";
+    }
 
     // The rest of this file calls Foxy through Runtime.evaluate, which skips
     // webdron's compiler. A user's code goes through it, and it rewrites
@@ -419,6 +474,7 @@ async function run() {
                 voices,
                 audio,
                 schedulingVerified,
+                phaseLock,
                 bpm: tempo ?? status.bpm,
                 compiled,
                 lastError,
