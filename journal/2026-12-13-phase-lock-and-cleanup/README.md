@@ -150,3 +150,36 @@ absolute beat is asserted.
 - `webdron.bak/` keep/delete.
 - Pushing: the owner's instruction for this session was no pushes (Codeberg
   included), so nothing was pushed.
+
+## 7. The owner's first real session
+
+Checked by ear in a real browser, same day:
+
+- **The lock works when the transport is already running**, and the phase holds
+  until the transport is restarted. Starting Foxy *first* still gives the
+  documented fallback (no grid to lock to), so the two patterns sit at a
+  constant offset. Re-locking a playing session needs the cursor rebase
+  described in ADR 0005 — it is a feature with an audible snap, not a one-line
+  fix, and the 30-second-case (Foxy playing long before the transport starts)
+  would otherwise delay every voice by the time since the session started.
+- **A small constant latency between Foxy and Strudel is audible.** The grid
+  is locked (phase), so the remainder was in when each scheduler hands its
+  event to superdough: the sink added `latency` (0.1 s by default) to every
+  deadline, while Strudel schedules a hap at its own audio time. The sink now
+  schedules at the musical time (`originAudio + seconds + delay`); scheduling
+  margin is the scheduler's `lookahead`. That is a fix to hear, not to infer —
+  the next audible session decides whether anything is left.
+- **The `foxy phase lock` example was wrong:** webdron's editor needs
+  `d1: sd(s("bd ~ ~ ~")).out()`, not `d1: s(...).out()`, which compiles but
+  plays nothing. Fixed in patch 4 and the standalone demo (the older session
+  already had it right, so this was a regression from the rewrite).
+- **Ctrl+.** should stop Foxy, as it does in FoxDot and Strudel. Added: patch 6
+  exports `onSilence` with a release function, and the plugin subscribes to
+  hush the session. The smoke now presses Ctrl+. through the real editor
+  keymap and asserts every Foxy voice stopped.
+- **Leaked browsers.** A smoke run interrupted before its `finally` left a
+  headless Chromium alive with the CDP port open — and every later run attached
+  to it instead of starting its own, opening another tab that schedules audio.
+  That was the "many instances, constant sound". The smoke now refuses to run
+  when the CDP port is taken, spawns detached and kills the whole process group
+  (including on SIGINT/SIGTERM), and still removes its profile.
