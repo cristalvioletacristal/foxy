@@ -132,9 +132,14 @@ Read the patch series, not the checkout, when the two disagree.
 
 - It dispatches real key events (`tools/webdron-smoke.mjs:131-144`) and
   `Ctrl+Shift+Enter` to evaluate the document through the real editor/compiler
-  path (`tools/webdron-smoke.mjs:289-300`).
+  path (`tools/webdron-smoke.mjs:331-390`).
 - It defines `schedulingVerified` as `eventsPlayed > 0`
-  (`tools/webdron-smoke.mjs:181`).
+  (`tools/webdron-smoke.mjs:188`).
+- It reports the ADR 0005 phase lock (`tools/webdron-smoke.mjs:296-325`): when
+  the host transport is running it asserts the lock's bar-phase delta; headless
+  Chromium never starts the transport, so in practice it reports
+  `phaseLock.verified: "fallback"` and asserts nothing about the lock. Neither
+  outcome is audible evidence.
 - It also checks the teaching example chips (`foxy characters`, `foxy
   patterns`, `foxy quantise`, `foxy timevar`, `foxy phase lock`) and that the
   editor globals expose `foxy.V`, `foxy.P`, `foxy.TimeVar` and

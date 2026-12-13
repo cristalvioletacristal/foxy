@@ -20,8 +20,10 @@ The clock never restarts; a bad block never stops the music.
 
 - No JavaScript `eval`/REPL inside Foxy core. The host (webdron) evaluates code;
   Foxy exposes a session API the host calls.
-- No Strudel cycle/phase lock yet. Tempo sync only.
 - No Flok adapter, collab sync, distributed clocks, or persisted sessions.
+- No re-locking after a host transport restart. The host's cycle origin is read
+  once, when the session is created (ADR 0005); re-locking a playing session
+  would move every player's cursor and needs a session-level rebase.
 - No full FoxDot surface (`>>`, `PlayerKey`, `follow`, `solo`, `Pvar`).
 - No change to the event object contract unless an ADR amends it.
 - `foxdot-style-sugar` is not merged. Its `session()` registry is superseded by
@@ -204,6 +206,10 @@ Changes inside `webdron/` are allowed **only** for Foxy support.
     policy wins once, and an invalid policy throws.
 13. A superdough deadline in the past is clamped to now, and the sink's default
     origin is the clock's origin.
+14. A clock created with a host `origin` starts at the host's phase: a new
+    player's next bar is the host's next bar, and its sink deadlines sit at the
+    host origin. A constant offset on the `time` provider is **not** an anchor
+    (it cancels in `timestamp`).
 
 ## Decisions confirmed for v0.4
 

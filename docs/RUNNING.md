@@ -77,6 +77,16 @@ Rules that bite:
   (`p1.play('x.o-x.o-')`) always work.
 - Tempo follows webdron's live `cps` (1 cycle = 4 beats). `foxy.setBpm(x)` is
   Foxy's own quantised tempo.
+- **Phase follows the host transport.** If the transport is running when the
+  Foxy session starts, Foxy's bar grid is anchored to the host's cycle grid
+  (ADR 0005), so a Foxy downbeat and an editor pattern's downbeat are the same
+  instant. Start the transport before the first Foxy evaluation; a transport
+  started later does not move Foxy's grid (the lock is read once, and
+  re-locking a playing session would jump every player's cursor).
+  `foxy.transportPosition()` shows `{cycle, phase, cps, running, origin}`, and
+  `foxy.phaseLock` shows the decision the plugin actually took
+  (`{locked, originAtLock, hostRunning}`). Without a running transport Foxy
+  keeps its own origin (tempo sync only).
 
 **No sound?** Evaluate `foxy.audioStatus()`. It must report
 `state: "running"`, a `currentTime` that keeps increasing, and an `orbit`
@@ -97,6 +107,15 @@ A run reports `schedulingVerified: true` only when the headless audio clock
 advances. `false` is expected on machines with no audio device (headless
 Chromium's `AudioContext` can report `running` while `currentTime` stalls).
 It is wiring evidence, never audibility evidence — the last mile is human.
+
+The same applies to the ADR 0005 phase lock. Headless Chromium registers an
+editor pattern but never starts webdron's transport, so the smoke can only
+assert the lock when a browser does start one; otherwise it reports
+`phaseLock.verified: "fallback"` and asserts nothing about the lock. (It cannot:
+with no running transport the host's reported origin is "now", which is
+indistinguishable from Foxy's own.) Verify the lock in a real browser: evaluate
+an editor pattern, start the transport, then evaluate `foxy phase lock` — one
+kick, not two.
 
 ## D. Standalone demos (no webdron)
 

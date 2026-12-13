@@ -44,9 +44,10 @@ those two.
 - [ ] Propose the two webdron core patches upstream (orbit counter export,
       `registerPlainStringCall`) so the website-side patch is all that is
       left to fork.
-- [ ] Strudel phase/transport lock: decide and implement sync depth beyond
-      tempo. Options: drive Foxy from webdron's scheduler, or compile Foxy
-      patterns into Strudel patterns/haps.
+- [x] Strudel phase/transport lock: Foxy's clock is anchored to the host's cycle
+      origin when the transport is running (ADR 0005, `new Clock({origin})`);
+      tempo sync alone was not enough. Re-locking after a transport restart is
+      still open (it needs a session-level cursor rebase).
 - [ ] Pitched synth mapping: define how Foxy synth names (`pads`, etc.) map to
       webdron/superdough synths or webdron graph nodes.
 - [ ] Validate a full webdron set: multiple Foxy voices alongside `sd()`,

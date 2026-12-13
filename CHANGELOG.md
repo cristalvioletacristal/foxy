@@ -11,6 +11,15 @@ Target: **0.4.0**.
 
 ### Added
 
+- `new Clock({origin})` — musical zero can be anchored to a host's grid instead
+  of the moment the clock was created. A host with a running transport passes
+  the audio time that maps to its cycle 0 at the current tempo, so Foxy's bar
+  lines coincide with the host's. (`origin` is tempo-relative: a later tempo
+  change moves it while the cycle phase stays exact.) The webdron plugin does
+  this when the transport is running (ADR
+  [0005](docs/adr/0005-host-phase-lock.md)), so a Foxy voice and an editor
+  pattern share one downbeat; without a transport Foxy keeps its own origin.
+  An origin later than `time()` throws `RangeError`.
 - `session.voice(name)` — a stable live-coding handle over the session player.
   Its short form `voice.play("x.o-x.o-", {dur})` uses the percussion synth
   `"play"`; the explicit `voice.play("saw", [0, 3, 7], {dur})` form names a

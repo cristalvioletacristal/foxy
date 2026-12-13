@@ -369,10 +369,11 @@ not the sink's creation time).
 
 ---
 
-## Open decisions
+## Decisions
 
-These are not requirements yet. Each lists the options, what each costs, and
-what evidence would settle it.
+Each entry lists the options, what each costs, and what evidence settles it.
+One of them (phase lock) is now a requirement and is kept here as the record of
+how it was decided; the rest are still open.
 
 ### 1. Own clock versus a Strudel-backed pattern engine
 
@@ -427,22 +428,31 @@ independent of the bar.
 **What would settle it.** A rehearsal showing performers want auto-fitting
 patterns, plus a decision on whether the mode is per player or per session.
 
-### 4. Phase-locking Foxy's bar grid to the host's cycle grid
+### 4. Phase-locking Foxy's bar grid to the host's cycle grid (settled)
 
-**Facts.** This is feasible today: webdron exports `scheduler` and `getCps()`
+**Settled: lock it** — [ADR 0005](adr/0005-host-phase-lock.md), implemented as
+R13's mechanism. Foxy's clock takes the host's cycle origin while the transport
+is running; the "tempo sync only" option below is now only the fallback for a
+host with no running transport.
+
+**Facts.** webdron exports `scheduler` and `getCps()`
 (`webdron/packages/core/transport.mjs:12,19`), and Strudel's `Cyclist.now()`
 exists (`/tmp/opencode/strudel/packages/core/cyclist.mjs:153`), so the host's
-cycle position can be read.
+cycle position can be read. One correction from the implementation: offsetting
+the clock's `time` provider (the ADR's first draft) is a no-op, because
+`timestamp = time() - origin`; the origin itself has to move.
 
 **Options.**
 
 | Option | Cost |
 | --- | --- |
-| Keep tempo sync only (current) | Foxy and webdron patterns can drift in phase even when the tempo matches. |
-| Lock the bar grid to the host cycle | A host-specific coupling and a phase-alignment policy; must keep the clock monotonic (ADR 0002). |
+| Keep tempo sync only (rejected for a running transport) | Foxy and webdron patterns drift in phase even when the tempo matches — a flam that never resolves. |
+| Lock the bar grid to the host cycle (chosen) | A host-specific coupling and a phase-alignment policy; must keep the clock monotonic (ADR 0002). |
 
-**What would settle it.** A test or demo that shows aligned downbeats after a
-tempo change, plus a human check that the lock does not jump the playhead.
+**What settled it.** `test/clock.test.js` (anchored phase across a tempo
+change, no playhead jump), `test/livecoding.test.js` (the next host bar) and
+`test/superdough-sink.test.js` (one time domain), plus the audible A/B still
+listed as open under R13.
 
 ---
 
@@ -462,12 +472,23 @@ product, not a refinement.
 `patches/webdron/0005-*.patch` (`transportPosition()`);
 [HOST-SEAMS.md](HOST-SEAMS.md).
 
-**Status.** accepted — ADR 0005. The host side is in place; the plugin's clock
-is not yet anchored to the host's cycle origin.
+**Status.** implemented for a running host transport; the audible acceptance
+is still pending. The plugin anchors Foxy's clock to the host's cycle origin
+when `transportPosition().running` is true, and falls back to the session's own
+origin otherwise. The lock is read
+once, when the session is created: a transport started (or restarted) later
+does not move Foxy's grid, because re-locking would jump every player's cursor
+(ADR 0005's follow-up).
 
-**Verified by.** `demo/phase-lock.html` (two grids, one kick each) and the
-editor example `foxy phase lock`: with the lock, the markers line up and there
-is one kick.
+**Verified by.** `npm test` (`test/clock.test.js`: an origin anchors the
+playhead, a time-provider offset does not, and an anchored clock keeps the
+host's bar phase across a tempo change; `test/livecoding.test.js`: a new player
+starts on the host's next bar and the adapters forward `origin`;
+`test/superdough-sink.test.js`: deadlines sit at the host origin). The webdron
+smoke can only assert the lock when a browser starts the host transport, which
+headless Chromium does not, so it reports `phaseLock.verified: "fallback"` and
+is **not** evidence for this requirement. The acceptance is the audible A/B:
+`foxy phase lock` next to an editor kick should sound as one kick.
 
 ---
 
@@ -487,7 +508,7 @@ is one kick.
 | R10 | `src/index.js`, sink injection | `npm test` in plain Node |
 | R11 | `src/clock.js` (`Scheduler`), `src/player.js` (`advanceUntil`) | `test/clock.test.js`, `test/livecoding.test.js`; ADR 0004 |
 | R12 | `src/sinks/superdough.js` (`originAudio`, `when`) | `test/superdough-sink.test.js`; ADR 0004 |
-| R13 | `patches/webdron/0005-*.patch`, the plugin's clock | `demo/phase-lock.html`; ADR 0005 |
+| R13 | `src/clock.js` (`origin`), `patches/webdron/0003-0005` | `test/clock.test.js`, `test/livecoding.test.js`, `test/superdough-sink.test.js`; manual audible A/B (the smoke reports the lock, it is not proof) |
 
 ---
 

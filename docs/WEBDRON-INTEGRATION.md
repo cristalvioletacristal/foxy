@@ -284,8 +284,9 @@ const session = createSession({
 
 ## Gaps / next steps
 
-- No Strudel-cycle/phase lock between the Foxy scheduler and webdron scheduler;
-  tempo is synced only.
+- Phase lock: Foxy's bar grid is anchored to the host's cycle origin when the
+  transport is running (ADR 0005). A transport started after the Foxy session
+  is not re-locked; that needs a session-level cursor rebase.
 - Pitched Foxy synth names are passed through as `s`; they only sound if the
   backend has that synth/sample name registered.
 - No packaged ESM build or type definitions yet.
