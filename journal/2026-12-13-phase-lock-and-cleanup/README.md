@@ -183,3 +183,22 @@ Checked by ear in a real browser, same day:
   That was the "many instances, constant sound". The smoke now refuses to run
   when the CDP port is taken, spawns detached and kills the whole process group
   (including on SIGINT/SIGTERM), and still removes its profile.
+
+## 8. The tracker, and the release
+
+The project had a journal and a roadmap but no place to *ask for work*. GitHub
+issues are now the tracker:
+
+- the stray "." issue was deleted;
+- seven issues carry the backlog (re-lock on transport start, the audible
+  rehearsal, synth mapping, packaging and the npm decision, the upstream
+  Codeberg proposal, Flok, and the tracker/journal/ADR split itself);
+- seven labels describe the kind of work (`live-coding`, `audio`,
+  `phase-lock`, `webdron-host`, `release`, `needs-audible-check`, `decision`).
+
+The split is written down in `CONTRIBUTING.md`: an issue is a task, a journal
+entry is a session, an ADR is a decision. The journal stays.
+
+The release: `v0.4.0`, tagged on `main` after CI, with the changelog section
+as the release note. npm stays unpublished — the trigger is a consumer, not a
+date (see `docs/PUBLISHING.md`).

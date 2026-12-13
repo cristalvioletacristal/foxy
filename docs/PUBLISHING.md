@@ -4,9 +4,9 @@ How Foxy is published: the Git remote on GitHub, the npm package, and what
 has to be true before either.
 
 **Status: the repository is published on GitHub; the npm package does not
-exist yet.** `main` and the `v0.3.0` tag are pushed. Everything below about
-npm is the runbook for the day it happens — see
-[When to publish](#when-to-publish) for the trigger.
+exist yet.** `main` and the release tags are pushed, and the work is tracked
+in GitHub issues. Everything below about npm is the runbook for the day it
+happens — see [When to publish](#when-to-publish) for the trigger.
 
 ## Where things live
 
@@ -41,8 +41,13 @@ To publish a new version:
 
 ```bash
 git push origin main
-git push origin v0.3.1        # name the tag; --tags would push every tag you have
+git push origin v0.4.0        # name the tag; --tags would push every tag you have
 ```
+
+`main` is the integration branch and is always green: work lands as a pull
+request from a branch, CI runs on it (Node 20, 22, 24, 26), and the release
+is a tag on top of it. The changelog section for the version is the release
+note; `package.json`'s `version` is bumped with it.
 
 `--tags` pushes every tag in the repository, including any you have not
 looked at yet, so name the one you mean.

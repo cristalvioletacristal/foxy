@@ -6,7 +6,7 @@ makes its contract narrow and strict. Read this before changing anything.
 ## Run the tests first
 
 ```bash
-npm test              # 155 cases, including the live-coding contract gate
+npm test              # 189 cases, including the live-coding contract gate
 npm run test:watch    # while working
 ```
 
@@ -60,6 +60,30 @@ claims have to be verified by ear in a real browser.
   what. Conventional Commits (`feat:`, `fix:`, `test:`, `docs:`).
 - **Do not add runtime dependencies.** The core is pure ESM with none.
 
+## Where the work is tracked
+
+Three kinds of record, and they are not interchangeable:
+
+| Kind | What it holds | Where |
+| --- | --- | --- |
+| **Issue** | The work: what is open, what blocks it, what "done" means. One issue per outcome. | GitHub issues |
+| **Journal entry** | The session: what was tried, what failed, what was measured. History, not a task list. | `journal/` |
+| **ADR** | The decision: what was chosen, what was rejected, what would change it. | `docs/adr/` |
+
+A task someone could pick up tomorrow is an issue, not a journal line, and a
+journal note that opens a task links to the issue. A decision that changes a
+contract gets an ADR, and the issue links to that.
+
+## Branches, pull requests, releases
+
+- `main` is the integration branch; it is always green.
+- Work happens on a branch (`feat/...`, `fix/...`) and lands as a pull
+  request, so CI runs on it and the change is reviewed before it is
+  integrated.
+- One logical change per commit, Conventional Commits
+  (`feat:`, `fix:`, `test:`, `docs:`, `chore:`).
+- A release is a tag plus a changelog section; see `docs/PUBLISHING.md`.
+
 ## Project workflows
 
 The repository carries the workflows it needs, so that the work does not have
@@ -103,7 +127,8 @@ by `tools/setup-webdron.sh` from the patch series in `patches/webdron/`.
   checkout.
 - Each core patch must leave webdron's core loadable on its own; the rule
   and the check are in `patches/webdron/README.md`.
-- The two core patches are generic hooks and are worth proposing upstream
+- The core patches (orbit counter, plain-string calls, transport position,
+  silence hook) are generic and are worth proposing upstream
   (<https://codeberg.org/ndr0n/webdron>). Codeberg's terms now exclude
   "vibe-coded projects", though its guidance says incidental LLM
   contributions to an established human project are unlikely affected. Open

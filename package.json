@@ -1,6 +1,6 @@
 {
   "name": "foxy-live",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "FoxDot-style live coding for JavaScript and WebAudio",
   "type": "module",
   "license": "AGPL-3.0-or-later",
