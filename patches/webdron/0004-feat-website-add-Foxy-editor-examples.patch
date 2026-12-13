@@ -155,7 +155,7 @@ index 0000000..9ec02ab
 +
 +p1.play("x...x...x...x...", {dur: 1/4})
 +
-+d1: s("bd ~ ~ ~").out()
++d1: sd(s("bd ~ ~ ~")).out()
 diff --git a/packages/website/examples/foxy-quantise.txt b/packages/website/examples/foxy-quantise.txt
 new file mode 100644
 index 0000000..9772298

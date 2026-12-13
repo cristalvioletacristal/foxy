@@ -1,0 +1,51 @@
+From bbcb98ff739490b3469a0c1042874b3ca1ed15fc Mon Sep 17 00:00:00 2001
+From: violeta <violetapadilha@proton.me>
+Date: Sun, 13 Dec 2026 13:43:19 -0300
+Subject: [PATCH 6/6] feat(core): let hosts hear when everything is silenced
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Ctrl+. and Ctrl+h call the editor's stop(), which calls silence(), which calls
+removeAll() and announces it on host.announceSilence(). A host that plays its
+own voices through the same audio graph needs that event — otherwise a
+performer has to type a host-specific stop command while the editor's own
+patterns go quiet.
+
+The hook already exists but is not exported from the package entry, and it
+returns nothing, so a host cannot subscribe and cannot release the
+subscription on teardown. Export onSilence and return a release function, the
+shape setHost() already uses.
+---
+ packages/core/host.mjs  | 1 +
+ packages/core/index.mjs | 2 +-
+ 2 files changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/packages/core/host.mjs b/packages/core/host.mjs
+index 73119b2..6c161dc 100644
+--- a/packages/core/host.mjs
++++ b/packages/core/host.mjs
+@@ -52,6 +52,7 @@ const silenceListeners = new Set();
+ 
+ export function onSilence(listener) {
+     silenceListeners.add(listener);
++    return () => silenceListeners.delete(listener);
+ }
+ 
+ export function announceSilence() {
+diff --git a/packages/core/index.mjs b/packages/core/index.mjs
+index 64d1019..75daabd 100644
+--- a/packages/core/index.mjs
++++ b/packages/core/index.mjs
+@@ -2,7 +2,7 @@ export * from "./canvas/canvas.mjs";
+ export * from "./canvas/signalgraph.mjs";
+ export * from "./engine.mjs";
+ export * from "./graph.mjs";
+-export {setHost, setEditor} from "./host.mjs";
++export {setHost, setEditor, onSilence} from "./host.mjs";
+ export {nextOrbitNumber} from "./kinds.mjs";
+ export {registerPlainStringCall} from "./compile.mjs";
+ export {getCps, onTempoChange, transportPosition} from "./transport.mjs";
+-- 
+2.56.1
+

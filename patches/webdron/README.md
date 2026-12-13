@@ -22,8 +22,9 @@ cd webdron && pnpm install && pnpm build:core && pnpm dev
 | 3 | `feat(website): run Foxy live coding in the editor` | `packages/website/plugins/foxy.client.js`, `packages/website/nuxt.config.ts` | +465 | The editor integration itself: installs `foxy(name)`, `p1..p9` and `p(name)`, binds webdron's `AudioContext` into superdough, routes the orbit, follows the live `cps`, anchors the clock to the host's cycle origin while the transport runs (ADR 0005), and points the `@foxy` alias at this repository's `src`. Play-argument normalization delegates to Foxy's `session.voice(name)`. |
 | 4 | `feat(website): add Foxy editor examples` | `packages/website/examples/foxy-*.txt` | +133 | Nine auto-discovered examples (drums, live set, synth, controls, characters, patterns, quantise, timevar, phase lock) so the integration can be tried from the editor. |
 | 5 | `feat(core): let hosts read the transport position` | `packages/core/transport.mjs`, `packages/core/index.mjs` | +30 | The entry does not re-export `./transport.mjs`, so a host cannot follow the tempo event (`onTempoChange`) or read the tempo (`getCps`) without polling, and has no way to know where the transport is. `transportPosition()` reports the cycle, its phase, the tempo, whether the scheduler is running, and the audio time of cycle 0, so a host can align its own grid to the transport's. |
+| 6 | `feat(core): let hosts hear when everything is silenced` | `packages/core/host.mjs`, `packages/core/index.mjs` | +2/-1 | Ctrl+. and Ctrl+h call `silence()`, which calls `removeAll()` and announces it on `host.announceSilence()`; a host playing its own voices needs that event. `onSilence` was not exported and returned nothing, so a host could neither subscribe nor release on teardown. Export it and return a release function. |
 
-Total against upstream: **681 added / 12 changed lines in 16 files**, of which
+Total against upstream: **700 added / 13 changed lines in 17 files**, of which
 **83 lines are core** (6 in patch 1, 47 in the compiler patch and 30 in the
 transport patch) and the rest is the website-side integration (the editor
 plugin and the examples).

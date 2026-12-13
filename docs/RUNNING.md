@@ -63,7 +63,9 @@ In the browser:
    `p1.play("x.o-x.o-x.o-x.o-", {dur: 1/8})`. The voice is updated in place,
    not duplicated.
 5. Try `foxy controls`: `foxy.status()`, `foxy.setBpm(150)`,
-   `foxy.only("p1")`, `foxy.hush()`.
+   `foxy.only("p1")`, `foxy.hush()`. **Ctrl+.** (or Ctrl+h) is webdron's
+   stop-all: it silences the editor's patterns *and* Foxy's voices, the same
+   key FoxDot and Strudel use.
 
 Rules that bite:
 

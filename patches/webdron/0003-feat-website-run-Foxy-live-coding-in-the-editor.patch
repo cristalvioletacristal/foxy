@@ -18,8 +18,8 @@ The `@foxy` alias points at the Foxy source next to this checkout; FOXY_SRC
 overrides it.
 ---
  packages/website/nuxt.config.ts         |  17 +
- packages/website/plugins/foxy.client.js | 448 ++++++++++++++++++++++++++++++++++++++++++
- 2 files changed, 465 insertions(+)
+ packages/website/plugins/foxy.client.js | 465 ++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 482 insertions(+)
  create mode 100644 packages/website/plugins/foxy.client.js
 
 diff --git a/packages/website/nuxt.config.ts b/packages/website/nuxt.config.ts
@@ -59,10 +59,10 @@ index 2498ed8..e614271 100644
        global: "globalThis",
 diff --git a/packages/website/plugins/foxy.client.js b/packages/website/plugins/foxy.client.js
 new file mode 100644
-index 0000000..6122cce
+index 0000000..00075f3
 --- /dev/null
 +++ b/packages/website/plugins/foxy.client.js
-@@ -0,0 +1,448 @@
+@@ -0,0 +1,465 @@
 +/**
 + * Foxy livecoding bridge for webdron.
 + *
@@ -305,6 +305,22 @@ index 0000000..6122cce
 +
 +            liveSession.start();
 +
++            // Ctrl+. (and Ctrl+h) run webdron's stop-all, which silences the
++            // editor's patterns and announces it. Foxy voices have to go quiet
++            // with them — FoxDot and Strudel both stop on that key, and typing
++            // foxy.hush() mid-set is too slow. The core patch exports onSilence
++            // and returns a release function.
++            const silenceUnsubscribe =
++                typeof core.onSilence === "function"
++                    ? core.onSilence(() => {
++                          try {
++                              liveSession.hush();
++                          } catch (error) {
++                              report(error);
++                          }
++                      })
++                    : null;
++
 +            // Follow webdron's tempo continuously. The clock stays beat-continuous;
 +            // only the rate changes, never the playhead. Prefer the host's event;
 +            // keep the poll only as a fallback for a build without it.
@@ -340,6 +356,7 @@ index 0000000..6122cce
 +                    }
 +                };
 +                if (typeof tempoUnsubscribe === "function") release(tempoUnsubscribe);
++                if (typeof silenceUnsubscribe === "function") release(silenceUnsubscribe);
 +                if (tempoTimer) release(() => clearInterval(tempoTimer));
 +                // Drop the cache first, so even a throwing dispose cannot keep
 +                // ensureSession() handing out this dead session.

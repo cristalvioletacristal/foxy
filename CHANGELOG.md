@@ -20,6 +20,9 @@ Target: **0.4.0**.
   [0005](docs/adr/0005-host-phase-lock.md)), so a Foxy voice and an editor
   pattern share one downbeat; without a transport Foxy keeps its own origin.
   An origin later than `time()` throws `RangeError`.
+- **Ctrl+.** (and Ctrl+h) in webdron now silences Foxy's voices as well as the
+  editor's patterns — the same stop-all key FoxDot and Strudel use. It used to
+  require typing `foxy.hush()` mid-set.
 - `session.voice(name)` — a stable live-coding handle over the session player.
   Its short form `voice.play("x.o-x.o-", {dur})` uses the percussion synth
   `"play"`; the explicit `voice.play("saw", [0, 3, 7], {dur})` form names a

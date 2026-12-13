@@ -15,6 +15,7 @@
  */
 import {spawn} from "node:child_process";
 import {rm} from "node:fs/promises";
+import {connect} from "node:net";
 
 const URL_TO_TEST = process.env.WEBDRON_URL || "http://localhost:3000/";
 const CHROME = process.env.CHROME || "chromium";
@@ -22,6 +23,33 @@ const PORT = Number(process.env.CDP_PORT || 9334);
 const profile = `/tmp/foxy-webdron-smoke-${Date.now()}`;
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// A stale browser from an interrupted run holds the CDP port, and a new run
+// would silently attach to it: tabs pile up in the old browser (each one
+// scheduling audio) while the new Chromium exits. Refuse instead.
+function portInUse(port) {
+    return new Promise((resolve) => {
+        const socket = connect({host: "127.0.0.1", port});
+        socket.setTimeout(300);
+        socket.once("connect", () => {
+            socket.destroy();
+            resolve(true);
+        });
+        socket.once("error", () => resolve(false));
+        socket.once("timeout", () => {
+            socket.destroy();
+            resolve(false);
+        });
+    });
+}
+
+if (await portInUse(PORT)) {
+    console.error(
+        `FAIL: CDP port ${PORT} is already in use — a previous smoke run was interrupted.\n` +
+            `      Kill it first: pkill -f 'remote-debugging-port=${PORT}'`,
+    );
+    process.exit(1);
+}
 
 const chrome = spawn(
     CHROME,
@@ -34,8 +62,25 @@ const chrome = spawn(
         `--user-data-dir=${profile}`,
         "about:blank",
     ],
-    {stdio: ["ignore", "ignore", "ignore"]},
+    // Detached, so the whole browser tree can be killed as one group. Without
+    // this an interrupted run left the browser (and its audio service) behind.
+    {stdio: ["ignore", "ignore", "ignore"], detached: true},
 );
+
+function killChrome() {
+    try {
+        process.kill(-chrome.pid, "SIGKILL");
+    } catch {
+        chrome.kill("SIGKILL");
+    }
+}
+
+for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
+    process.once(signal, () => {
+        killChrome();
+        process.exit(1);
+    });
+}
 
 let ws;
 const pending = new Map();
@@ -450,6 +495,40 @@ async function run() {
         `compiled foxy.stop did not stop p1: ${JSON.stringify(stoppedStatus)}`,
     );
 
+    // Ctrl+. is webdron's stop-all, the same key FoxDot and Strudel use. It
+    // must silence Foxy voices, not only the editor's patterns.
+    await evaluate(`p1.play("x.o-", {dur: 1, quantise: false})`);
+    await sleep(300);
+    const beforeStop = await evaluate(
+        "Object.fromEntries(foxy.status().players.map((player) => [player.name, player.playing]))",
+    );
+    assert(
+        beforeStop.p1 === true,
+        `p1 is not playing before the Ctrl+. test: ${JSON.stringify(beforeStop)}`,
+    );
+    await evaluate(
+        `[...document.querySelectorAll(".cm-content")].find((pane) => pane.isContentEditable)?.focus()`,
+    );
+    for (const type of ["keyDown", "keyUp"]) {
+        await send("Input.dispatchKeyEvent", {
+            type,
+            key: ".",
+            code: "Period",
+            windowsVirtualKeyCode: 190,
+            nativeVirtualKeyCode: 190,
+            modifiers: 2, // Ctrl
+        });
+    }
+    await sleep(400);
+    const afterStop = await evaluate(
+        "foxy.status().players.map((player) => [player.name, player.playing])",
+    );
+    assert(
+        afterStop.every(([, playing]) => playing === false),
+        `Ctrl+. did not silence Foxy: ${JSON.stringify(afterStop)}`,
+    );
+    console.log("Ctrl+. silenced Foxy:", JSON.stringify(afterStop));
+
     assert(exceptions.length === 0, `page exceptions: ${exceptions.join("; ")}`);
     assert(foxyErrors.length === 0, `[foxy] errors: ${foxyErrors.join("; ")}`);
 
@@ -502,7 +581,7 @@ try {
     process.exitCode = 1;
 } finally {
     ws?.close();
-    chrome.kill("SIGKILL");
+    killChrome();
     // Every run used to leave its Chromium profile behind in /tmp (~2 MB per
     // run, and 97 of them had accumulated). Chromium has just been killed, so
     // a few retries are enough for the file handles to drop.
