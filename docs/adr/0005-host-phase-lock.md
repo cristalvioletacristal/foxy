@@ -37,11 +37,17 @@ The fifth core patch (`patches/webdron/0005-*.patch`) adds
 {cycle, phase, cps, running, origin}   // origin = the audio time of cycle 0
 ```
 
-`origin` is computed the way the transport itself places a hap
-(`transport.mjs`: `ac.currentTime - (now - begin) / cps`), so it is the same
-mapping the host uses. It is the audio time that maps to cycle 0 **at the
-current tempo**: a later tempo change moves it, while the cycle phase stays
-exact — which is all a phase lock needs. The same patch exports `getCps` and `onTempoChange`,
+`origin` is the audio time at which the host **places** the events of cycle 0:
+the same mapping the transport uses to place a hap
+(`(begin - cyclesAtChange) / cps + secondsAtChange + latency`).
+
+That is deliberately *not* where the transport's own clock says cycle 0 is.
+The scheduler's cycle grid (what `now()` reports) runs `clock.duration` later
+than the events it plays — 50 ms with webdron's clock (`duration` 0.05 s,
+`latency` 0.1 s). Locking to the grid instead of the placement leaves Foxy half
+a tick behind the events it is supposed to line up with: a constant flam that
+no phase lock can remove. The origin is therefore tempo-relative (a later
+tempo change moves it) while the phase stays exact. The same patch exports `getCps` and `onTempoChange`,
 which the plugin had been unable to use until now.
 
 ## The options

@@ -8,11 +8,15 @@ Content-Transfer-Encoding: 8bit
 
 The transport already knows where it is — the scheduler reports the current cycle and getCps() the tempo, and eventNow() derives a hap's audio time from them — but none of it is reachable from the package entry: index.mjs does not re-export ./transport.mjs, so a host that wants to align its own grid to the transport's cycle grid, or to follow the tempo event (onTempoChange) instead of polling getCps(), cannot.
 
-Export getCps, onTempoChange and the new transportPosition(). The latter returns the scheduler's current cycle, its phase inside that cycle, the tempo, whether the scheduler is actually running, and the audio time of cycle 0 derived the same way the transport places a hap (ac.currentTime - cycle / cps), or null when there is no running audio context. `running` matters: a scheduler that has not started reports cycle 0 at whatever "now" is, so the origin is not a cycle-0 landmark until the transport runs. It never throws.
+Export getCps, onTempoChange and the new transportPosition(). The latter returns the scheduler's current cycle, its phase inside that cycle, the tempo, whether the scheduler is actually running, and the audio time at which the transport places the events of cycle 0 — the same mapping the transport itself uses to place a hap: (begin - cyclesAtChange) / cps + secondsAtChange + latency.
+
+That is not where the transport's own clock says cycle 0 is. Its cycle grid (what now() reports) runs clock.duration later than the events it plays, so a host that aligns to the nominal grid sits half a tick behind the events it is supposed to line up with — audible as a constant flam. The origin here is the placement, not the grid.
+
+`running` matters: a scheduler that has not started reports cycle 0 at whatever "now" is, so the origin is not a cycle-0 landmark until the transport runs. It never throws.
 ---
  packages/core/index.mjs     |  1 +
- packages/core/transport.mjs | 29 +++++++++++++++++++++++++++++
- 2 files changed, 30 insertions(+)
+ packages/core/transport.mjs | 38 ++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 39 insertions(+)
 
 diff --git a/packages/core/index.mjs b/packages/core/index.mjs
 index 35c571b..64d1019 100644
@@ -27,10 +31,10 @@ index 35c571b..64d1019 100644
  export * from "./ops/index.mjs";
  export * from "./control.mjs";
 diff --git a/packages/core/transport.mjs b/packages/core/transport.mjs
-index 50fdb29..809975c 100644
+index 50fdb29..7b9f5dd 100644
 --- a/packages/core/transport.mjs
 +++ b/packages/core/transport.mjs
-@@ -20,6 +20,35 @@ export function getCps() {
+@@ -20,6 +20,44 @@ export function getCps() {
      return scheduler?.cps ?? 0.5;
  }
  
@@ -56,9 +60,18 @@ index 50fdb29..809975c 100644
 +    // A scheduler that has not started reports cycle 0 at whatever "now" is,
 +    // so the origin is only meaningful while the transport is running.
 +    const running = Boolean(scheduler?.started);
++    // Where the host actually *plays* a cycle, which is not where its clock
++    // says the cycle is. The scheduler places a cycle's events at
++    // `(begin - cyclesAtChange) / cps + secondsAtChange + latency`, while its
++    // own cycle grid (what `now()` reports) runs `clock.duration` later than
++    // that. Aligning to the nominal grid puts a host 50 ms behind the events
++    // it is supposed to line up with, which is audible as a constant flam.
++    const cyclesAtChange = Number(scheduler?.num_cycles_at_cps_change);
++    const secondsAtChange = Number(scheduler?.seconds_at_cps_change);
++    const latency = Number(scheduler?.latency);
 +    const origin =
-+        ac && Number.isFinite(ac.currentTime) && Number.isFinite(cps) && cps !== 0
-+            ? ac.currentTime - position / cps
++        Number.isFinite(secondsAtChange) && Number.isFinite(cyclesAtChange) && Number.isFinite(latency)
++            ? secondsAtChange + latency - cyclesAtChange / cps
 +            : null;
 +    return {cycle: position, phase: position - Math.floor(position), cps, running, origin};
 +}
@@ -66,3 +79,5 @@ index 50fdb29..809975c 100644
  // The time-sign rule, in one place: a time-shaped setting above 0 is a
  // multiple of the hap's length, and at or below 0 is that many seconds.
  export const seconds = (time, hapSeconds) => (time > 0 ? time * hapSeconds : -time);
+
+diff --git

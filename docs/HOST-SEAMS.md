@@ -71,7 +71,11 @@ webdron's scheduler clock is an `AudioWorklet`, not a `setInterval`.
   (`webdron/packages/core/editor.mjs:60`).
 - Target time is computed in `@strudel/core/cyclist.mjs:47-71`, offset by
   `latency`, which defaults to `0.1` s (`@strudel/core/cyclist.mjs:17`,
-  assigned at `:33`).
+  assigned at `:33`). The scheduler places a cycle's events at
+  `(begin - cyclesAtChange) / cps + secondsAtChange + latency`, while its own
+  cycle grid (`now()`, `cyclist.mjs:105-111`) runs `clock.duration` (0.05 s)
+  later. **A host must align to the placement, not to the grid** — 50 ms apart,
+  which is audible. `transportPosition().origin` returns the placement.
 - **There is no public cycle-boundary callback.** The per-cycle hook is the
   callback passed into `createClock` in `@strudel/core/zyklus.mjs:20-33`; it is
   private, since the module only exports `createClock` as its default
