@@ -24,6 +24,9 @@ then rethink requirements.
 
 No leaked Chromium, no orphan `node --test`, no duplicate dev servers —
 the accumulation was two long-lived servers plus disk, not a process leak.
+Disk had one more source worth fixing: every `npm run test:webdron` left its
+Chromium `--user-data-dir` behind in `/tmp` (97 profiles, ~2 MB each). The
+smoke now removes it in `finally`, and the 97 were deleted.
 
 Cleaned: the HTTP server and its wrapper were killed, the dev stack was
 restarted from a fresh build of the patch series (twice, see §4), the scratch
