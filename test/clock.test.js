@@ -54,6 +54,78 @@ describe("Clock", () => {
         assert.equal(clock.now(), 0);
     });
 
+    it("starts at a host origin instead, so a running transport defines the grid", () => {
+        let seconds = 1_000;
+        const clock = new Clock({bpm: 120, time: () => seconds, origin: 995});
+        assert.equal(clock.timestamp, 5);
+        assert.equal(clock.now(), 10); // 5 s at 2 beats/s
+        seconds = 1_001;
+        assert.equal(clock.now(), 12);
+    });
+
+    it("cannot be anchored by offsetting the time provider", () => {
+        // The mistake ADR 0005 originally prescribed: a constant offset cancels
+        // in `timestamp`, so the musical playhead still starts at zero. This
+        // pins the cancellation in Clock; the plugin's wiring is covered by the
+        // webdron smoke.
+        const plain = new Clock({bpm: 60, time: () => 1_000});
+        const shifted = new Clock({bpm: 60, time: () => 1_000 - 900});
+        assert.equal(plain.now(), 0);
+        assert.equal(shifted.now(), 0);
+        assert.equal(shifted.origin, 100);
+    });
+
+    it("stays beat-continuous across a tempo change when anchored", () => {
+        let seconds = 500;
+        const clock = new Clock({bpm: 120, time: () => seconds, origin: 490});
+        assert.equal(clock.now(), 20); // 10 s at 2 beats/s
+        clock.bpm = 240;
+        assert.equal(clock.now(), 20, "the playhead does not jump");
+        seconds = 501;
+        assert.equal(clock.now(), 24);
+        // The mapping and the bar grid must agree with the playhead: a broken
+        // segment rebuild would leave `now()` right and every duration wrong.
+        assert.equal(clock.beatsToSeconds(clock.now()), clock.timestamp);
+        assert.equal(clock.nextBar(), 28, "the next bar after beat 24 is 28");
+    });
+
+    it("keeps the host's bar phase across a tempo change", () => {
+        // A host model: cycles accumulate, then the tempo doubles. Foxy is
+        // locked to the host's cycle 0 and must stay on the same bar grid.
+        let seconds = 0;
+        const clock = new Clock({bpm: 120, time: () => seconds, origin: 0});
+        let hostCycles = 0;
+        let hostAt = 0;
+        let hostCps = 0.5;
+
+        // Change tempo off the bar and off the integer-second grid: a broken
+        // segment rebuild can still land on the same bar phase by accident.
+        seconds = 8.5; // 4.25 cycles = 17 beats
+        hostCycles += (seconds - hostAt) * hostCps;
+        hostAt = seconds;
+        hostCps = 1;
+        clock.bpm = hostCps * 60 * 4; // 1 cycle = 4 beats
+
+        seconds = 9.5;
+        hostCycles += (seconds - hostAt) * hostCps; // 1 cycle = 4 beats
+        assert.equal(clock.now(), 21);
+        const bar = clock.barLength();
+        const hostBeat = (hostCycles * bar) % bar;
+        const foxyBeat = clock.now() % bar;
+        assert.ok(Math.abs(hostBeat - foxyBeat) < 1e-9, `phase drifted: ${foxyBeat} vs ${hostBeat}`);
+    });
+
+    it("rejects an origin that is not a finite time in the past", () => {
+        assert.throws(() => new Clock({time: () => 10, origin: 11}), RangeError);
+        assert.throws(() => new Clock({time: () => 10, origin: Number.NaN}), RangeError);
+        assert.throws(() => new Clock({time: () => 10, origin: "soon"}), RangeError);
+        assert.throws(() => new Clock({time: () => 10, origin: "5"}), RangeError);
+        assert.throws(() => new Clock({time: () => 10, origin: false}), RangeError);
+        assert.equal(new Clock({time: () => 10, origin: 10}).now(), 0); // exactly now is fine
+        assert.equal(new Clock({time: () => 10, origin: 0}).now(), 20); // 0 is an origin, not "unset"
+        assert.equal(new Clock({time: () => 10, origin: -10}).now(), 40); // before the time domain is allowed
+    });
+
     it("rejects invalid tempo, meter, and latency", () => {
         assert.throws(() => new Clock({bpm: 0}), RangeError);
         assert.throws(() => new Clock({bpm: Number.NaN}), RangeError);

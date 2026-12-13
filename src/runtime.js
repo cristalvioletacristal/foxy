@@ -17,6 +17,7 @@ export function createFoxyRuntime(options = {}) {
         getCps,
         bpm = 120,
         latency = 0.1,
+        origin = null,
         beatsPerCycle = 4,
         lookahead = 0.1,
         tickSource = null,
@@ -39,7 +40,7 @@ export function createFoxyRuntime(options = {}) {
         throw new TypeError("createFoxyRuntime needs getTime() or audioContext");
     }
 
-    const clock = new Clock({bpm, time: timeFn, latency});
+    const clock = new Clock({bpm, time: timeFn, latency, origin});
     const session = createSession({
         clock,
         lookahead,

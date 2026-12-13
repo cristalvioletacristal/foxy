@@ -34,15 +34,31 @@ function normalizeMeter(meter) {
 }
 
 export class Clock {
-    constructor({bpm = 120, meter = [4, 4], time = () => Date.now() / 1000, latency = 0.1} = {}) {
+    constructor({bpm = 120, meter = [4, 4], time = () => Date.now() / 1000, latency = 0.1, origin = null} = {}) {
         this._bpm = positiveNumber(Number(bpm), "bpm");
         this.meter = normalizeMeter(meter);
         this.time = typeof time === "function" ? time : () => Number(time);
-        if (typeof this.time !== "function") throw new TypeError("clock time must be a function or number");
-        // Musical time starts at zero when the clock is created; event.seconds
-        // is therefore relative to this origin, which a WebAudio sink can add
-        // to its own currentTime.
-        this.origin = this.time();
+        // Musical zero is this clock's origin, in the same (audio) time domain
+        // as `time`; event.seconds is therefore relative to it, and a WebAudio
+        // sink can add it to its own currentTime. It defaults to the moment the
+        // clock was created. A host whose transport has been running passes the
+        // host's cycle origin instead, so Foxy starts at the phase the host is
+        // already in and the two bar grids coincide (ADR 0005).
+        //
+        // This has to be an origin, not an offset on `time`: `timestamp` is
+        // `time() - origin`, so a constant offset on the provider cancels.
+        const now = this.time();
+        if (origin === null || origin === undefined) {
+            this.origin = now;
+        } else {
+            if (typeof origin !== "number" || !Number.isFinite(origin)) {
+                throw new RangeError(`clock origin must be a finite time, got ${origin}`);
+            }
+            if (origin > now + EPSILON) {
+                throw new RangeError("clock origin cannot be later than now; musical time would start before zero");
+            }
+            this.origin = origin;
+        }
         this.latency = Number(latency);
         if (!Number.isFinite(this.latency) || this.latency < 0) {
             throw new RangeError("clock latency must be a non-negative finite number");

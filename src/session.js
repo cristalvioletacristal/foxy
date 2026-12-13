@@ -92,6 +92,7 @@ export class FoxySession {
             meter = [4, 4],
             time,
             latency = 0.1,
+            origin = null,
             lookahead = 0.1,
             intervalMs = 25,
             tickSource = null,
@@ -104,7 +105,9 @@ export class FoxySession {
             autoStart = false,
         } = options;
 
-        this.clock = providedClock ?? new Clock({bpm, meter, time, latency});
+        // A provided clock owns its own origin: `origin` only applies when the
+        // session builds the clock.
+        this.clock = providedClock ?? new Clock({bpm, meter, time, latency, origin});
         this.defaultQuantise = defaultQuantise;
         this.updateQuantise = updateQuantise;
         this.onPlayerError = onPlayerError;

@@ -213,8 +213,8 @@
           "A piecewise, beat-continuous tempo map. Changing the tempo never moves the playhead.",
         entries: [
           {
-            signature: "new Clock({bpm, meter, time, latency})",
-            description: "A clock whose origin is the moment it was created.",
+            signature: "new Clock({bpm, meter, time, latency, origin})",
+            description: "A clock whose origin is the moment it was created, or the host's cycle origin (tempo-relative). An origin later than time() throws RangeError.",
           },
           {
             signature: "clock.bpm",

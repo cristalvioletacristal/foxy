@@ -182,7 +182,7 @@ const clock = new Clock({bpm: 120, meter: 4});
 const scheduler = new Scheduler({
   clock,
   sink: (event) => {
-    // event.beat is musical time; event.seconds is relative to clock start.
+    // event.beat is musical time; event.seconds is relative to the clock's origin.
     console.log(event.player, event.synth, event.degree, event.freq ?? "");
   },
 });

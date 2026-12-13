@@ -164,6 +164,34 @@ describe("superdough sink", () => {
     assert.equal(calls[0][1], 2.05);
   });
 
+  it("places a locked clock's deadlines at the host origin", () => {
+    let seconds = 100; // audio clock
+    const hostOrigin = 90; // the host's cycle 0 happened ten seconds ago
+    const clock = new Clock({bpm: 120, meter: [4, 4], time: () => seconds, origin: hostOrigin});
+    const calls = [];
+    const sink = createSuperdoughSink({
+      superdough: (...args) => calls.push(args),
+      getTime: () => seconds,
+      clock,
+      latency: 0.05,
+    });
+
+    sink({
+      synth: "play",
+      degree: "x",
+      amp: 1,
+      dur: 0.5,
+      sus: 0.5,
+      seconds: 10, // ten seconds since musical zero, i.e. now
+      delay: 0,
+      beat: 20,
+    });
+
+    // deadline = host origin + event seconds + latency. The clock's creation
+    // time is not part of it, so the sink shares the host's grid.
+    assert.equal(calls[0][1], 90 + 10 + 0.05);
+  });
+
   it("schedules through superdough using clock-origin seconds", () => {
     const clock = new Clock({bpm: 120, meter: [4, 4], time: () => 0});
     const calls = [];

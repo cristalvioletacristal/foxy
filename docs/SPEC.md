@@ -26,7 +26,9 @@ Give JavaScript users the FoxDot feel:
 - FoxDot IDE, REPL, UDP/OSC/SuperCollider transport, MIDI, FoxDot sample banks.
 - 1:1 SuperCollider synth/effect parity. Foxy emits events; sound design is a
   separate backend concern.
-- Strudel cycle/phase lock, Flok, collab sync, or a second scheduler.
+- Strudel-backed pattern algebra, Flok, collab sync, or a second scheduler.
+  The *phase* lock to a host grid is not a second scheduler: it is one clock
+  origin (ADR 0005, `new Clock({origin})`).
 - Full generator-pattern library. v0.4 covers the container/sequence core below.
 
 ## Public API
@@ -112,7 +114,16 @@ work element-wise with patterns (`p.add(P([0, 1]))`).
 ## Clock and scheduling contract
 
 - Beats are the canonical musical time. `Clock#now()` returns beats measured
-  from the clock's creation; `Clock#timestamp` is seconds from that origin.
+  from the clock's origin; `Clock#timestamp` is seconds from it. The origin
+  defaults to the moment the clock was created. `new Clock({origin})` anchors
+  musical zero to a host's grid instead: the audio time that maps to the host's
+  cycle 0 *at the current tempo* (a later tempo change moves it while the cycle
+  phase stays exact), which is how a host phase-locks Foxy
+  (ADR [0005](adr/0005-host-phase-lock.md)). `createSession`, `createFoxyRuntime`
+  and `createWebdronBridge` accept the same `origin` option and forward it.
+  An origin later than `time()` throws `RangeError`, and a constant offset on
+  `time` does **not** move the origin: `timestamp` is `time() - origin`, so the
+  offset cancels.
 - Tempo is a piecewise map of `(startBeat, startSeconds, bpm)` segments, not a
   single linear factor. `Clock#beatsToSeconds(beat)` and
   `Clock#secondsToBeats(sec)` use the segment covering that position, so
@@ -209,7 +220,8 @@ are `null`.
   array throws `RangeError`.
 - Arithmetic on non-pattern values follows JavaScript (`NaN` stays `NaN`).
   Division by zero mirrors FoxDot and yields `0`.
-- `Clock` rejects non-finite bpm, meter, or latency; `Scheduler` rejects a
+- `Clock` rejects non-finite bpm, meter and latency, and a non-numeric or
+  non-finite `origin`; `Scheduler` rejects a
   non-positive lookahead.
 - A throwing player is caught per scheduler tick, surfaced through
   `session.on("error")`/`onError`, and quarantined by default. A throwing sink

@@ -85,6 +85,24 @@ describe("live session identity", () => {
         assert.equal(r.events[0].beat, 4);
     });
 
+    it("starts a new player on the host's bar grid when the clock is anchored", () => {
+        let seconds = 500;
+        const clock = new Clock({bpm: 120, meter: [4, 4], time: () => seconds, origin: 490});
+        const events = [];
+        const scheduler = new Scheduler({clock, sink: (event) => events.push(event)});
+        const session = createSession({clock, scheduler});
+
+        // Beat 20 now; the host's next bar is 24, not 4 (its own origin).
+        session.play("p", "pads", [0], {dur: 1});
+        scheduler.tick();
+        assert.equal(events.length, 0);
+
+        seconds = 502; // timestamp 12 s = beat 24
+        scheduler.tick();
+        assert.equal(events.length, 1);
+        assert.equal(events[0].beat, 24);
+    });
+
     it("honours quantise:false for an immediate start", () => {
         const r = rig();
         r.session.play("p", "pads", [0], {dur: 1, quantise: false});
@@ -760,6 +778,38 @@ describe("adapters use the session registry", () => {
             assert.equal(runtime("x").eventsPlayed, 1);
         } finally {
             runtime.dispose();
+        }
+    });
+
+    it("forwards a host origin through the session, runtime and bridge", () => {
+        // The documented way to build a session is `createSession()`, so the
+        // phase lock must survive that path, not only a hand-built Clock.
+        const session = createSession({time: () => 500, origin: 490, autoStart: false});
+        try {
+            assert.equal(session.clock.origin, 490);
+            assert.equal(session.clock.now(), 20);
+        } finally {
+            session.dispose();
+        }
+
+        const runtime = createFoxyRuntime({superdough: () => {}, getTime: () => 500, origin: 490});
+        try {
+            assert.equal(runtime.clock.origin, 490);
+            assert.equal(runtime.clock.now(), 20);
+        } finally {
+            runtime.dispose();
+        }
+
+        const bridge = createWebdronBridge({
+            audioContext: {currentTime: 500},
+            superdough: () => {},
+            origin: 490,
+        });
+        try {
+            assert.equal(bridge.clock.origin, 490);
+            assert.equal(bridge.clock.now(), 20);
+        } finally {
+            bridge.session.dispose();
         }
     });
 });
