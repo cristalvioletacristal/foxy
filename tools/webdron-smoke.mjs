@@ -14,6 +14,7 @@
  * Foxy player, follows a tempo change, and exits non-zero on failure.
  */
 import {spawn} from "node:child_process";
+import {rm} from "node:fs/promises";
 
 const URL_TO_TEST = process.env.WEBDRON_URL || "http://localhost:3000/";
 const CHROME = process.env.CHROME || "chromium";
@@ -502,4 +503,8 @@ try {
 } finally {
     ws?.close();
     chrome.kill("SIGKILL");
+    // Every run used to leave its Chromium profile behind in /tmp (~2 MB per
+    // run, and 97 of them had accumulated). Chromium has just been killed, so
+    // a few retries are enough for the file handles to drop.
+    await rm(profile, {recursive: true, force: true, maxRetries: 5, retryDelay: 100}).catch(() => {});
 }
