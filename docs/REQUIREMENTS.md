@@ -365,7 +365,8 @@ that gap, and a slightly late step could be refused (ADR 0004).
 
 **Verified by.** `npm test` (`test/superdough-sink.test.js`: "clamps a deadline
 that is already in the past to now"; the default origin is the clock's origin,
-not the sink's creation time).
+not the sink's creation time; and a deadline sits at its musical time with no
+latency shift).
 
 ---
 

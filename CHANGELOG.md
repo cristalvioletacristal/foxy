@@ -35,6 +35,13 @@ Target: **0.4.0**.
 
 ### ⚠️ Breaking
 
+- The superdough sink no longer adds a `latency` term to deadlines: an event is
+  scheduled at its musical time (`originAudio + event.seconds + delay`). The
+  old term put every Foxy event a constant `latency` (0.1 s by default) behind
+  a host pattern, which is audible as a flam. Scheduling margin is the
+  scheduler's `lookahead`; a deadline already in the past is clamped to now.
+  The `latency` sink option and `clock.latency` no longer move events.
+
 - `createFoxyRuntime()(name)` — the runtime object is callable — now returns
   the live voice facade, matching the webdron editor's `p1..p9`/`foxy(name)`
   handles. Use `createFoxyRuntime().player(name)` for the raw `Player`.
@@ -110,6 +117,13 @@ First public release: the repository and the npm package are now publishable,
 and the webdron integration no longer needs a modified copy of webdron.
 
 ### ⚠️ Breaking
+
+- The superdough sink no longer adds a `latency` term to deadlines: an event is
+  scheduled at its musical time (`originAudio + event.seconds + delay`). The
+  old term put every Foxy event a constant `latency` (0.1 s by default) behind
+  a host pattern, which is audible as a flam. Scheduling margin is the
+  scheduler's `lookahead`; a deadline already in the past is clamped to now.
+  The `latency` sink option and `clock.latency` no longer move events.
 
 - The npm package is named **`foxy-live`**, not `foxy` — the name `foxy` is taken on npm by an unrelated project, so `from "foxy-live"` is the import. Nothing was ever published under the name `foxy`. The repository keeps the name `foxy`.
 - The repository no longer contains the `FoxDot/`, `sc3-plugins/` and `webdron/` checkouts. They were gitlinks without a `.gitmodules` file, so a fresh clone could not resolve them — the webdron commit existed on no remote at all. The directories are now gitignored; see `docs/RUNNING.md` for how to obtain them.

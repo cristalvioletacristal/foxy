@@ -237,7 +237,7 @@ repo) and can be overridden with `FOXY_SRC=/path/to/foxy/src`.
 - `value.note`: note name from `midinote` for pitched synth events.
 - `value.freq`: fallback when no `midinote` is present.
 - `value.gain` / `value.pan`: from `amp` / `pan`.
-- `deadline`: `originAudio + event.seconds + delayDuration + latency`.
+- `deadline`: `originAudio + event.seconds + delayDuration` (the event's musical time; no latency term).
 - `hapDuration`: `clock.beatDuration(event.sus ?? event.dur, event.beat)`.
 - `cps`: cycles per second passed to superdough (default `clock.bpm / 60 / 4`,
   i.e. 1 cycle = 4 beats), can be a function for live tempo sync.

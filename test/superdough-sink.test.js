@@ -117,7 +117,6 @@ describe("superdough sink", () => {
       superdough: (...args) => calls.push(args),
       getTime: () => 10,
       clock,
-      latency: 0.05,
     });
 
     sink({
@@ -144,7 +143,6 @@ describe("superdough sink", () => {
       superdough: (...args) => calls.push(args),
       getTime: () => seconds,
       clock,
-      latency: 0.05,
     });
 
     sink({
@@ -161,7 +159,7 @@ describe("superdough sink", () => {
     // The clock's origin is two seconds before the sink's audio time, so the
     // deadline is the clock's origin plus the event's seconds, not "now" plus
     // them: the old default put every deadline two seconds late.
-    assert.equal(calls[0][1], 2.05);
+    assert.equal(calls[0][1], 2);
   });
 
   it("places a locked clock's deadlines at the host origin", () => {
@@ -173,7 +171,6 @@ describe("superdough sink", () => {
       superdough: (...args) => calls.push(args),
       getTime: () => seconds,
       clock,
-      latency: 0.05,
     });
 
     sink({
@@ -187,9 +184,9 @@ describe("superdough sink", () => {
       beat: 20,
     });
 
-    // deadline = host origin + event seconds + latency. The clock's creation
-    // time is not part of it, so the sink shares the host's grid.
-    assert.equal(calls[0][1], 90 + 10 + 0.05);
+    // deadline = host origin + event seconds. The clock's creation time is not
+    // part of it, so the sink shares the host's grid exactly.
+    assert.equal(calls[0][1], 90 + 10);
   });
 
   it("schedules through superdough using clock-origin seconds", () => {
@@ -218,7 +215,7 @@ describe("superdough sink", () => {
     assert.equal(calls.length, 1);
     const [value, deadline, duration, cps, begin] = calls[0];
     assert.deepEqual(value, {s: "bd", n: 0, gain: 1});
-    assert.equal(deadline, 10 + 0.5 + 0.05);
+    assert.equal(deadline, 10 + 0.5);
     assert.ok(Math.abs(duration - 0.25) < 1e-9);
     assert.equal(cps, 0.5);
     assert.equal(begin, 0.25); // beat 1 / 4 beats-per-cycle
@@ -247,17 +244,21 @@ describe("superdough sink", () => {
     );
   });
 
-  it("defaults the deadline latency from the clock", () => {
+  it("puts a deadline at its musical time, with no latency shift", () => {
+    // A sink latency used to be added to every deadline, which put Foxy a
+    // constant `latency` behind a host pattern (an audible flam). The deadline
+    // is the musical time; scheduling margin is the scheduler's `lookahead`.
     const clock = new Clock({bpm: 120, meter: [4, 4], time: () => 0, latency: 0.2});
     const calls = [];
     const sink = createSuperdoughSink({
       superdough: (...args) => calls.push(args),
       getTime: () => 0,
       clock,
+      latency: 0.2, // accepted for compatibility, must not move the deadline
     });
 
     sink({synth: "pads", midinote: 60, dur: 1, sus: 1, seconds: 0, delay: 0, beat: 0});
-    assert.ok(Math.abs(calls[0][1] - 0.2) < 1e-9);
+    assert.equal(calls[0][1], 0, "the clock latency shifted the deadline");
   });
 
   it("applies FoxDot-style delay as a beat offset", () => {
@@ -308,7 +309,7 @@ describe("superdough sink", () => {
       delay: 0,
     });
 
-    assert.equal(calls[0][1], 1); // deadline: event.seconds + latency
+    assert.equal(calls[0][1], 1); // deadline: event.seconds
     assert.ok(Math.abs(calls[0][2] - 0.25) < 1e-9); // one beat at 240 bpm
   });
 

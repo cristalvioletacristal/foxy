@@ -39,7 +39,6 @@ const session = createSession({
   bpm: 120,
   meter: [4, 4],
   time: () => audio.currentTime, // seconds; omit for wall clock
-  latency: 0.1,               // clock/sink latency
   lookahead: 0.1,             // scheduler lookahead (seconds)
   tickSource: (cb) => () => {}, // host clock tick; default is setInterval
   lateGrace: null,           // seconds; caps each step's own-length window

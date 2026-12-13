@@ -185,14 +185,18 @@ export function eventToSuperdough(event, options = {}) {
  * Timing model:
  * - Foxy `event.seconds` is seconds since the Foxy clock origin.
  * - The sink maps that origin to an audio-time origin.
- * - deadline = originAudio + event.seconds + delaySeconds + latency
+ * - deadline = originAudio + event.seconds + delaySeconds
+ * - a deadline already in the past is clamped to now.
+ *
+ * The deadline is the event's musical time. It deliberately does **not** add a
+ * latency: doing so shifted every Foxy event behind a host pattern by exactly
+ * that amount, which is audible as a constant flam. Scheduling margin belongs
+ * to the scheduler's `lookahead`, not to the sink.
  *
  * @param {object} options
  * @param {(value: object, deadline: number, hapDuration: number, cps?: number, begin?: number) => any} options.superdough
  * @param {() => number} options.getTime Current audio time in seconds.
  * @param {import("../clock.js").Clock} options.clock Foxy clock (used for beat->seconds).
- * @param {number} [options.latency] Scheduling lookahead in seconds. Defaults to
- *   `clock.latency` (0.1).
  * @param {number} [options.originAudio] Audio time corresponding to Foxy clock origin. Defaults to the audio time of the clock's own origin.
  * @param {number|(() => number)} [options.cps] Cycles per second passed to superdough. May be a function for live tempo sync. Defaults to clock.bpm/60/4 (1 cycle = 4 beats).
  * @param {number} [options.beatsPerCycle=4] Beat-to-cycle mapping used for superdough's `begin` value.
@@ -210,7 +214,6 @@ export function createSuperdoughSink(options = {}) {
     superdough,
     getTime,
     clock,
-    latency: latencyOption,
     mapEvent,
     sampleMap,
     useDefaultSampleMap = true,
@@ -228,13 +231,6 @@ export function createSuperdoughSink(options = {}) {
   if (!clock || typeof clock.beatsToSeconds !== "function") {
     throw new TypeError("createSuperdoughSink needs a Foxy clock");
   }
-  // One latency source: an explicit sink option wins, otherwise follow the
-  // clock so a host that configures the clock gets the deadline it expects.
-  const latency = latencyOption ?? clock.latency ?? 0.1;
-  if (!Number.isFinite(latency) || latency < 0) {
-    throw new RangeError("createSuperdoughSink needs a non-negative latency");
-  }
-
   // One clock domain: by default the audio origin is the audio time of the
   // clock's own origin, so the gap between "when the clock was created" and
   // "when the sink was created" is not added to every deadline. A clock
@@ -278,7 +274,7 @@ export function createSuperdoughSink(options = {}) {
           ? clock.beatDuration(beats, event.beat ?? 0)
           : clock.beatsToSeconds(beats);
       const delaySeconds = durationAt(event.delay ?? 0);
-      const deadline = originAudio + (event.seconds ?? 0) + delaySeconds + latency;
+      const deadline = originAudio + (event.seconds ?? 0) + delaySeconds;
       // A step that is slightly late still sounds: clamp its deadline to now
       // instead of handing the audio backend a time in the past.
       const when = Math.max(getTime(), deadline);

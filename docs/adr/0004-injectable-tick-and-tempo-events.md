@@ -41,7 +41,12 @@ Two more facts shape this decision:
   computed `deadline = originAudio + event.seconds + delaySeconds + latency`,
   where `event.seconds` is relative to the *clock's* origin but `originAudio`
   was taken when the *sink* was created. A host that created the clock and the
-  sink a moment apart silently pushed every deadline later by that gap.
+  sink a moment apart silently pushed every deadline later by that gap. The
+  `+ latency` term was a second, separate shift: it put every Foxy event a
+  constant `latency` (0.1 s by default) behind a host pattern, which is audible
+  as a flam. The deadline is now the musical time (`originAudio +
+  event.seconds + delaySeconds`); scheduling margin is the scheduler's
+  `lookahead`.
 
 ## Decision
 
