@@ -220,6 +220,17 @@ async function run() {
     assert(status.players[0].name === "p1", "unexpected player name");
     assert(status.players[0].playing, "player did not start");
 
+    // The re-lock surface: the policies are settable live, and a session that
+    // has not moved its grid says so.
+    const relockSurface = await evaluate(`({
+        setRelock: typeof foxy.setRelock,
+        voiceRelock: typeof foxy("p1").setRelock,
+        relock: foxy.status().relock,
+    })`);
+    assert(relockSurface.setRelock === "function", "foxy.setRelock is missing");
+    assert(relockSurface.voiceRelock === "function", "foxy(name).setRelock is missing");
+    assert(relockSurface.relock === null, `a fresh session reports a re-lock: ${JSON.stringify(relockSurface)}`);
+
     const audio = await evaluate("foxy.audioStatus()");
     assert(audio, "foxy.audioStatus() is empty; the plugin did not bind an AudioContext");
     assert(audio.state === "running", `AudioContext is ${audio.state}, not running`);

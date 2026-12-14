@@ -315,3 +315,19 @@ another upstreamable patch (issue #6).
 The `small` default, which the owner will settle by ear. And the upstream
 transport lifecycle event, which is an optimisation rather than a dependency:
 polling already detects every trigger.
+
+### How to hear it
+
+In webdron, with the transport running:
+
+1. Evaluate a Foxy voice and an editor pattern
+   (`d1: sd(s("bd ~ ~ ~")).out()`).
+2. `setcps(1)` — the host re-anchors its checkpoint, and Foxy follows it.
+   The console prints one line per re-lock; `foxy.status().relock` carries the
+   last one.
+3. `foxy.setRelock("p1", {small: "join"})` — the next small correction makes
+   the voice jump to the next downbeat instead of moving with the grid. Set it
+   back to `{small: "shift"}` to hear the other one.
+
+Whether a small correction should shift or join is the owner's call, and the
+knob is live so both can be heard.
