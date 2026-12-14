@@ -59,7 +59,7 @@ index 2498ed8..e614271 100644
        global: "globalThis",
 diff --git a/packages/website/plugins/foxy.client.js b/packages/website/plugins/foxy.client.js
 new file mode 100644
-index 0000000..c4cf063
+index 0000000..05864fc
 --- /dev/null
 +++ b/packages/website/plugins/foxy.client.js
 @@ -0,0 +1,526 @@
@@ -96,7 +96,7 @@ index 0000000..c4cf063
 +}
 +// The global `foxy` facade has more methods that take a voice name. Register
 +// them explicitly so editor strings do not become mini-notation patterns.
-+for (const method of ["player", "stop", "only"]) {
++for (const method of ["player", "stop", "only", "setQuantise", "setRelock"]) {
 +    registerPlainStringCall("foxy", method);
 +}
 +

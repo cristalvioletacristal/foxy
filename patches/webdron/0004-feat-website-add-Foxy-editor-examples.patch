@@ -1,24 +1,27 @@
-From 73e75f3b899b077eb30f6dd1ec8d297f781afdd8 Mon Sep 17 00:00:00 2001
+From 427e1caba983629bc70f07ca921a3deea498ad96 Mon Sep 17 00:00:00 2001
 From: violeta <violetapadilha@proton.me>
-Date: Wed, 9 Dec 2026 02:58:33 -0300
-Subject: [PATCH 4/5] feat(website): add Foxy editor examples
+Date: Mon, 14 Dec 2026 02:29:59 -0300
+Subject: [PATCH] feat(website): add Foxy editor examples
 
-Four examples that show the live-coding surface in the editor: the drums, the
-live set, the synth and the controls.
+Examples that show the live-coding surface in the editor: the drums, the live
+set, the synth, the controls, the characters, the play-string grammar, the
+update boundary, a time variable, the phase lock and the re-lock.
 
-The characters, the play-string grammar, the update boundary, a time variable
-and the phase: each one is a block a performer can evaluate and change.
+Each one is written to be read and then run, one block at a time: the comment
+above a block says what it is for and what to listen for, and the block below
+it is the line to evaluate.
 ---
- packages/website/examples/foxy-characters.txt | 17 +++++++++++++++
- packages/website/examples/foxy-controls.txt   | 13 ++++++++++++
- packages/website/examples/foxy-drums.txt      | 13 ++++++++++++
- packages/website/examples/foxy-live-set.txt   | 12 +++++++++++
- packages/website/examples/foxy-patterns.txt   | 21 +++++++++++++++++++
- packages/website/examples/foxy-phase-lock.txt | 15 +++++++++++++
- packages/website/examples/foxy-quantise.txt   | 16 ++++++++++++++
- packages/website/examples/foxy-synth.txt      |  9 ++++++++
- packages/website/examples/foxy-timevar.txt    | 17 +++++++++++++++
- 9 files changed, 133 insertions(+)
+ packages/website/examples/foxy-characters.txt | 17 ++++++++
+ packages/website/examples/foxy-controls.txt   | 13 +++++++
+ packages/website/examples/foxy-drums.txt      | 13 +++++++
+ packages/website/examples/foxy-live-set.txt   | 12 ++++++
+ packages/website/examples/foxy-patterns.txt   | 21 ++++++++++
+ packages/website/examples/foxy-phase-lock.txt | 23 +++++++++++
+ packages/website/examples/foxy-quantise.txt   | 16 ++++++++
+ packages/website/examples/foxy-relock.txt     | 39 +++++++++++++++++++
+ packages/website/examples/foxy-synth.txt      |  9 +++++
+ packages/website/examples/foxy-timevar.txt    | 17 ++++++++
+ 10 files changed, 180 insertions(+)
  create mode 100644 packages/website/examples/foxy-characters.txt
  create mode 100644 packages/website/examples/foxy-controls.txt
  create mode 100644 packages/website/examples/foxy-drums.txt
@@ -26,6 +29,7 @@ and the phase: each one is a block a performer can evaluate and change.
  create mode 100644 packages/website/examples/foxy-patterns.txt
  create mode 100644 packages/website/examples/foxy-phase-lock.txt
  create mode 100644 packages/website/examples/foxy-quantise.txt
+ create mode 100644 packages/website/examples/foxy-relock.txt
  create mode 100644 packages/website/examples/foxy-synth.txt
  create mode 100644 packages/website/examples/foxy-timevar.txt
 
@@ -137,25 +141,33 @@ index 0000000..98aa17b
 +p5.play("|x2|", {dur: 1/8})
 diff --git a/packages/website/examples/foxy-phase-lock.txt b/packages/website/examples/foxy-phase-lock.txt
 new file mode 100644
-index 0000000..9ec02ab
+index 0000000..9b3bbc5
 --- /dev/null
 +++ b/packages/website/examples/foxy-phase-lock.txt
-@@ -0,0 +1,15 @@
+@@ -0,0 +1,23 @@
 +// Foxy and the editor share a downbeat.
 +//
-+// Start the transport (any editor pattern does it), then evaluate this block.
-+// Foxy's bar grid is anchored to the host's cycle grid while the transport is
-+// running (ADR 0005), so this Foxy kick and the editor kick land together.
++// Read this first, then run it one block at a time: put the cursor in a
++// block and press Ctrl+Enter. Keep the webdron audio on and listen.
 +//
-+// Re-evaluate the Foxy line and it stays in phase; change the tempo with
-+// setcps() and both grids change rate together.
-+//
-+// Without a running transport there is no grid to lock to: Foxy then starts
-+// from its own origin, which is the old tempo-sync-only behaviour.
++// What to listen for: the editor's kick is on the downbeat of every cycle.
++// Foxy's kick should land on it too — one kick, not two.
 +
++// 1. The editor's own pattern, on the editor's grid. Evaluating it starts
++//    the transport.
++d1: sd(s("bd ~ ~ ~")).out()
++
++// 2. Foxy's voice. Its bar grid is anchored to the host's cycle grid while
++//    the transport is running (ADR 0005), so this kick lands on the editor's
++//    kick: one kick, not two.
 +p1.play("x...x...x...x...", {dur: 1/4})
 +
-+d1: sd(s("bd ~ ~ ~")).out()
++// 3. Re-evaluate the Foxy line and it stays in phase. Change the tempo with
++//    setcps() and both grids change rate together.
++//
++//    Without a running transport there is no grid to lock to: Foxy then starts
++//    from its own origin, which is the old tempo-sync-only behaviour. Stop
++//    the transport (Ctrl+.) to hear that.
 diff --git a/packages/website/examples/foxy-quantise.txt b/packages/website/examples/foxy-quantise.txt
 new file mode 100644
 index 0000000..9772298
@@ -178,6 +190,51 @@ index 0000000..9772298
 +// pattern arrives on the downbeat, from its first step.
 +
 +p1.play("x.o-x.o-x.o-x.o-", {dur: 1/4})
+diff --git a/packages/website/examples/foxy-relock.txt b/packages/website/examples/foxy-relock.txt
+new file mode 100644
+index 0000000..545a266
+--- /dev/null
++++ b/packages/website/examples/foxy-relock.txt
+@@ -0,0 +1,39 @@
++// Shift or join? The phase lock, with two answers.
++//
++// Read this first, then run it one block at a time: put the cursor in a
++// block and press Ctrl+Enter. Ctrl+Shift+Enter runs everything at once, which
++// spoils the point. Keep the webdron audio on and listen.
++//
++// What to listen for: the editor's kick is on the downbeat of every cycle.
++// Foxy's kick, in step 2, is not — it starts in the middle of a bar on
++// purpose, so it flames against the editor's kick. The phase lock is what
++// decides what happens when the grids have to be corrected: the voices can
++// move with the grid ("shift"), or they can join it and land on the
++// downbeat ("join").
++
++// 1. The editor's own pattern, on the editor's grid. Evaluating it starts the
++//    transport; its kick is on the downbeat of every cycle.
++d1: sd(s("bd ~ ~ ~")).out()
++
++// 2. A Foxy voice, started in the middle of a bar on purpose, so its hits are
++//    deliberately off the downbeat. The grids are locked to each other now,
++//    but this voice is not on them: it flames against the editor's kick.
++p1.play("x...x...x...x...", {dur: 1/4, quantise: false})
++
++// 3. Change the tempo. The host's grid moves, and Foxy follows it. The
++//    correction is a fraction of a beat, so it is inaudible on its own — but
++//    watch what it does to the voice: with the default "shift" policy the
++//    voices move with the grid, so the flam is still there. Listen: the two
++//    kicks are still apart.
++setcps(1)
++
++// 4. Ask Foxy for the other answer. This voice should join the grid instead
++//    of sliding with it.
++foxy.setRelock("p1", {small: "join"})
++
++// 5. Change the tempo again. This time the voice joins the grid: its hits
++//    land on the downbeat, and the flam against the editor's kick is gone.
++//    The console prints the correction either way.
++setcps(0.5)
++
++// To hear the difference again: Ctrl+. stops everything, then run from step 1.
 diff --git a/packages/website/examples/foxy-synth.txt b/packages/website/examples/foxy-synth.txt
 new file mode 100644
 index 0000000..d63e4f2
@@ -216,3 +273,6 @@ index 0000000..9a24b8a
 +let notes = foxy.P([0, 3, 7, 10])
 +
 +p2.play("triangle", notes, {dur: 1/2, oct: 4, amp: 0.3})
+-- 
+2.56.1
+

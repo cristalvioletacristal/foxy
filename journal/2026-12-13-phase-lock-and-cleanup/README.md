@@ -381,3 +381,35 @@ In webdron, with the transport running:
 
 Whether a small correction should shift or join is the owner's call, and the
 knob is live so both can be heard.
+
+## 9. Writing examples: read first, then run
+
+The owner asked for an example that makes the difference between "shift" and
+"join" audible, and said the thing that matters about examples: they are read
+*and* run, by a human, line by line.
+
+The new example (`foxy relock`, in the editor's examples) follows that shape:
+
+- the header says what the example is for, how to run it (one block at a time,
+  Ctrl+Enter) and **what to listen for**;
+- each step is a numbered comment above the line to evaluate, in the order it
+  is meant to be run;
+- the steps are built so the difference is audible: the editor's kick is on the
+  downbeat, Foxy's voice is started in the middle of a bar on purpose (so it
+  flames), a tempo change with the default "shift" policy leaves the flam
+  there, and the same change with "join" puts the voice on the downbeat and
+  the flam is gone.
+
+Writing the example found a bug: `foxy.setRelock("p1", ...)` was a syntax
+error in the editor, because webdron's compiler lowers double-quoted strings
+into mini-notation and `foxy.setRelock` was not registered as a plain-string
+call. The plugin now registers it (and `foxy.setQuantise`).
+
+And the example is *executed* by the smoke — an example that does not run is
+worse than no example. The smoke loads the chip, evaluates it through the real
+editor path, and checks that the transport started, that the policy was set
+and that the voice is playing.
+
+The principles for writing examples (a short guide: the header says what to
+listen for, the steps are numbered, each line is the line to evaluate, and the
+example is executed by the smoke) are worth writing down properly later.

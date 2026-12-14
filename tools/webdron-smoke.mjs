@@ -311,13 +311,14 @@ async function run() {
         `expected Foxy example chips, found ${JSON.stringify(foxyChips)}`,
     );
     // The teaching examples must be there: the characters, the grammar, the
-    // update boundary, a time variable and the phase.
+    // update boundary, a time variable, the phase and the re-lock.
     for (const name of [
         "foxy characters",
         "foxy patterns",
         "foxy quantise",
         "foxy timevar",
         "foxy phase lock",
+        "foxy relock",
     ]) {
         assert(
             foxyChips.some((chip) => chip === name || chip.startsWith(name)),
@@ -613,6 +614,45 @@ async function run() {
         `a tempo change broke the alignment: ${JSON.stringify(afterTempo)}`,
     );
     console.log("phase lock:", JSON.stringify({lock, afterTempo}));
+
+    // The re-lock example must actually run: its lines are a step-by-step
+    // demonstration, and an example that does not work is worse than none.
+    const relockExample = await evaluate(`(() => {
+        const chip = [...document.querySelectorAll(".chip")]
+            .find((candidate) => candidate.textContent.trim() === "foxy relock");
+        if (!chip) return false;
+        chip.click();
+        return true;
+    })()`);
+    assert(relockExample, "the foxy relock example chip was not found");
+    await sleep(600);
+    await evaluate(
+        `[...document.querySelectorAll(".cm-content")]
+            .find((pane) => (pane.innerText || "").includes("setRelock"))?.focus()`,
+    );
+    for (const type of ["keyDown", "keyUp"]) {
+        await send("Input.dispatchKeyEvent", {
+            type,
+            key: "Enter",
+            code: "Enter",
+            windowsVirtualKeyCode: 13,
+            nativeVirtualKeyCode: 13,
+            modifiers: 10, // Ctrl + Shift: evaluate the whole document
+        });
+    }
+    await sleep(2500);
+    const relockState = await evaluate(`(() => {
+        const session = foxy.session();
+        const player = session?.player("p1");
+        return {
+            transport: foxy.transportPosition()?.running === true,
+            policy: player?.relock ?? null,
+            playing: player?.playing === true,
+        };
+    })()`);
+    assert(relockState.transport === true, `the example did not start the transport: ${JSON.stringify(relockState)}`);
+    assert(relockState.policy?.small === "join", `the example did not set the policy: ${JSON.stringify(relockState)}`);
+    assert(relockState.playing === true, `the example did not play the voice: ${JSON.stringify(relockState)}`);
 
     console.log(
         JSON.stringify(
