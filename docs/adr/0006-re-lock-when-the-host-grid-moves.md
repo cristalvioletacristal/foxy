@@ -67,6 +67,29 @@ beat number moved; `Scheduler.rebase(deltaSeconds)` shifts the scheduler's
 baseline into the new domain; and the superdough sink reads the clock's origin
 *live* instead of freezing it at construction, so deadlines follow.
 
+### The correction is measured, not copied
+
+**The host's origin is not the thing to copy.** A host that has changed tempo
+has a *piecewise* map: it re-anchors its own checkpoint, so its origin jumps by
+the whole elapsed time, while its *grid* moves by a tick. Measured on the real
+arithmetic (a cps change after 200 s, with the checkpoint one 43 ms tick
+later):
+
+| | value |
+| --- | --- |
+| the host's origin after the change | 100.043 s |
+| the host's grid, which actually moved | 43 ms |
+| Foxy's phase error | 0.172 beats (43 ms) |
+| Foxy's beat if the origin had been copied | 200 beats (100 s) **off** |
+
+So `session.alignTo({origin, rate, at})` **measures** the difference between
+the two grids — Foxy's beat against the reference grid's beat position — and
+corrects by that. The reference is described the way a host describes its own:
+the audio time of its beat zero and its rate in beats per second. Adopting the
+origin wholesale was the first implementation, and it was wrong by two orders
+of magnitude; the test in `test/livecoding.test.js` ("corrects a tempo change
+by the phase error, not by adopting the host origin") pins the difference.
+
 ### The voices
 
 For a **small** shift nothing else is needed: the voices move with the grid.

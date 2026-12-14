@@ -423,6 +423,47 @@ export class FoxySession {
         return report;
     }
 
+    /**
+     * Align the session's grid with a reference grid.
+     *
+     * A host describes its own grid the way the transport does: the audio time
+     * of its beat zero (`origin`) and its rate in beats per second (`rate`).
+     * The session measures how far its own grid is from that and corrects the
+     * difference.
+     *
+     * It does **not** adopt the reference's origin. A host whose tempo
+     * changed has a *piecewise* map: its origin jumps by the whole elapsed
+     * time, while its grid moves by a tick. Adopting the origin would put
+     * Foxy hundreds of beats away from the host (ADR 0006).
+     *
+     * Returns the re-lock report, or null when the grids already agree (or
+     * when the two rates disagree, in which case the difference is a tempo
+     * disagreement rather than a phase).
+     */
+    alignTo({origin, rate, at = null, offset = 0, tolerance = 0.01} = {}) {
+        const value = Number(origin);
+        const beatsPerSecond = Number(rate);
+        if (typeof origin !== "number" || !Number.isFinite(value)) {
+            throw new RangeError(`alignTo needs a finite origin, got ${origin}`);
+        }
+        if (!Number.isFinite(beatsPerSecond) || beatsPerSecond <= 0) {
+            throw new RangeError(`alignTo needs a positive rate, got ${rate}`);
+        }
+        // The two grids must move at the same rate, or the difference between
+        // them is a tempo disagreement, not a phase.
+        if (Math.abs(this.clock.bpm / 60 - beatsPerSecond) > 0.01 * beatsPerSecond) return null;
+        const when = at === null ? this.clock.time() : Number(at);
+        const reference = offset + beatsPerSecond * (when - value);
+        const errorBeats = this.clock.now() - reference;
+        if (Math.abs(errorBeats) < tolerance) return null;
+        const deltaSeconds = errorBeats / beatsPerSecond;
+        // The origin cannot be in the future: musical time would start before
+        // zero. A correction that overshoots is clamped and the next tick
+        // finishes it.
+        const target = Math.min(this.clock.origin + deltaSeconds, this.clock.time());
+        return this.reanchor(target);
+    }
+
     status() {
         const beat = this.clock.now();
         const barLength = this.clock.barLength();

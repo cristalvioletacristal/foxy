@@ -316,6 +316,35 @@ The `small` default, which the owner will settle by ear. And the upstream
 transport lifecycle event, which is an optimisation rather than a dependency:
 polling already detects every trigger.
 
+### The bug the owner found: the re-lock copied the host's origin
+
+The first implementation of the re-lock made the plugin adopt the host's
+origin when the host's grid moved. That is wrong, and by a lot.
+
+A host that has changed tempo has a **piecewise** map: it re-anchors its own
+checkpoint, so its *origin* jumps by the whole elapsed time, while its *grid*
+moves by one tick. Measured on the real arithmetic (a cps change after 200 s,
+the checkpoint one 43 ms tick later):
+
+| | value |
+| --- | --- |
+| the host's origin after the change | 100.043 s |
+| the host's grid, which actually moved | 43 ms |
+| Foxy's phase error | 0.172 beats (43 ms) |
+| Foxy's beat if the origin had been copied | **200 beats (100 s) off** |
+
+That is what the owner heard: the grids were nowhere near each other, and when
+the tempo doubled it looked like the Foxy bar had become a multiple of the
+editor's cycle.
+
+The fix: **measure the difference and correct by that.**
+`session.alignTo({origin, rate, at})` compares Foxy's beat with the reference
+grid's beat position and corrects the difference; the reference is described
+the way a host describes its own (the audio time of its beat zero and its rate
+in beats per second). The test "corrects a tempo change by the phase error, not
+by adopting the host origin" pins both numbers: the correction is 43 ms, and
+Foxy's origin becomes 43 ms — not 100 s.
+
 ### How to hear it
 
 In webdron, with the transport running:

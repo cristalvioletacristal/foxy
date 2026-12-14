@@ -154,6 +154,72 @@ describe("live session identity", () => {
         assert.ok(player.nextBeat <= 4, `the voice is still ten seconds away: ${player.nextBeat}`);
     });
 
+    it("corrects a tempo change by the phase error, not by adopting the host origin", () => {
+        // The host's own arithmetic after a tempo change: it re-anchors its
+        // checkpoint one tick later, so its *origin* jumps by the whole elapsed
+        // time while its *grid* moves by that tick (43 ms).
+        const cpsOld = 0.5;
+        const cpsNew = 1;
+        const t1 = 200; // the cps change happens here (cycle 100)
+        const tick = 0.043;
+        const hostOriginAfter = t1 + tick - (t1 * cpsOld) / cpsNew;
+
+        let seconds = 0;
+        const clock = new Clock({bpm: cpsOld * 240, meter: [4, 4], time: () => seconds});
+        const events = [];
+        const scheduler = new Scheduler({clock, sink: (event) => events.push(event)});
+        const session = createSession({clock, scheduler});
+        session.play("p", "pads", [0], {dur: 1, quantise: false});
+
+        // The tempo event: Foxy's rate follows the host.
+        seconds = t1;
+        clock.bpm = cpsNew * 240;
+
+        // The host's checkpoint: one tick later, with its origin moved.
+        seconds = t1 + tick;
+        const report = session.alignTo({
+            origin: hostOriginAfter,
+            rate: cpsNew * 4,
+            at: seconds,
+        });
+        assert.ok(report, "the tempo change was not corrected");
+        // The correction is the tick (43 ms), not the host's origin (100 s).
+        assert.ok(
+            Math.abs(report.deltaSeconds - tick) < 1e-6,
+            `the correction was ${report.deltaSeconds} s, expected ${tick} s`,
+        );
+        assert.ok(
+            Math.abs(clock.origin - tick) < 1e-6,
+            `Foxy's origin became ${clock.origin}, expected ${tick}`,
+        );
+
+        // The grids agree: Foxy's beat and the host's beat position match.
+        const reference = cpsNew * 4 * (seconds - hostOriginAfter);
+        assert.ok(Math.abs(clock.now() - reference) < 1e-6, `${clock.now()} vs ${reference}`);
+    });
+
+    it("catches up with a transport that started after the session", () => {
+        // Foxy's session exists; the transport starts a minute later, so the
+        // host's grid is a minute away from Foxy's own. The correction is that
+        // whole minute, and the voices join the bar rather than following the
+        // grid a minute into the future.
+        let seconds = 0;
+        const clock = new Clock({bpm: 120, meter: [4, 4], time: () => seconds});
+        const scheduler = new Scheduler({clock, sink: () => {}});
+        const session = createSession({clock, scheduler});
+        session.play("p", "pads", [0], {dur: 1, quantise: false});
+
+        seconds = 60;
+        const hostOrigin = 60; // the transport's cycle 0 is now
+        const report = session.alignTo({origin: hostOrigin, rate: 0.5 * 4, at: seconds});
+        assert.ok(report, "the transport start was not corrected");
+        assert.ok(Math.abs(report.deltaSeconds - 60) < 1e-6, `corrected by ${report.deltaSeconds} s`);
+        assert.equal(report.small, false, "a minute is not a small correction");
+        const player = session.player("p");
+        assert.equal(player.nextBeat % 4, 0, `the voice did not join the bar grid: ${player.nextBeat}`);
+        assert.ok(player.nextBeat <= 4, `the voice is still a minute away: ${player.nextBeat}`);
+    });
+
     it("reports the re-lock and lets a voice choose its own policy", () => {
         let seconds = 0;
         const clock = new Clock({bpm: 120, meter: [4, 4], time: () => seconds});

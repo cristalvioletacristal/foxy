@@ -18,8 +18,8 @@ The `@foxy` alias points at the Foxy source next to this checkout; FOXY_SRC
 overrides it.
 ---
  packages/website/nuxt.config.ts         |  17 +
- packages/website/plugins/foxy.client.js | 518 ++++++++++++++++++++++++++++++++++++++++++
- 2 files changed, 535 insertions(+)
+ packages/website/plugins/foxy.client.js | 525 ++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 542 insertions(+)
  create mode 100644 packages/website/plugins/foxy.client.js
 
 diff --git a/packages/website/nuxt.config.ts b/packages/website/nuxt.config.ts
@@ -59,10 +59,10 @@ index 2498ed8..e614271 100644
        global: "globalThis",
 diff --git a/packages/website/plugins/foxy.client.js b/packages/website/plugins/foxy.client.js
 new file mode 100644
-index 0000000..acc18c3
+index 0000000..c49d296
 --- /dev/null
 +++ b/packages/website/plugins/foxy.client.js
-@@ -0,0 +1,518 @@
+@@ -0,0 +1,525 @@
 +/**
 + * Foxy livecoding bridge for webdron.
 + *
@@ -287,10 +287,17 @@ index 0000000..acc18c3
 +                    typeof core.transportPosition === "function" ? core.transportPosition() : null;
 +                const value = transport?.origin;
 +                if (!transport?.running || typeof value !== "number" || !Number.isFinite(value)) return;
-+                const delta = value - clock.origin;
-+                if (Math.abs(delta) < 1e-6) return;
 +                try {
-+                    const report = liveSession.reanchor(value);
++                    // Measure the difference between the two grids and correct
++                    // it. The host's *origin* is not the thing to copy: after a
++                    // tempo change the host's origin jumps by the whole elapsed
++                    // time, while its grid moves by a tick (ADR 0006).
++                    const report = liveSession.alignTo({
++                        origin: value,
++                        rate: transport.cps * beatsPerCycle,
++                        at: audio.currentTime,
++                    });
++                    if (!report) return;
 +                    foxy.phaseLock = {
 +                        locked: true,
 +                        originAtLock: report.origin,
