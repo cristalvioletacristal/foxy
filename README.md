@@ -8,6 +8,12 @@ embedding Python, SuperCollider, or a second audio engine.
 The core is pure ESM with no runtime dependencies. A sink turns events into
 WebAudio notes. A webdron plugin is included for live coding in the browser.
 
+## Examples
+
+The editor examples live in [`examples/`](examples/) — plain text files, one per
+example, written to be read first and then run one block at a time. The webdron
+patch series carries the same files, and a test checks that the two agree.
+
 ## Status
 
 v0.4 (unreleased) is implemented and tested: patterns, play strings, scales, clock,

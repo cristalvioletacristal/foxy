@@ -1,0 +1,21 @@
+// The play-string grammar.
+//
+//   ()   a group, alternated each pass      "x(xo)-"
+//   []   several hits inside one step        "x[--]o"
+//   {}   a random choice per step            "x{-o}"
+//   <>   layers, played together             "x<xo>-"
+//   |x2| character x, sample number 2        "|x2|"
+//   .    a rest
+//
+// Each of these is one step per character, so a line of eight characters
+// lasts eight steps: at the default dur that is one 4/4 bar.
+
+p1.play("x(xo)-", {dur: 1/8})
+
+p2.play("x[--]o", {dur: 1/8})
+
+p3.play("x{-o}", {dur: 1/8})
+
+p4.play("x<xo>-", {dur: 1/8})
+
+p5.play("|x2|", {dur: 1/8})

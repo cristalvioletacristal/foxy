@@ -1,4 +1,4 @@
-From 620c06944245da7c7678b485296a8195874838bc Mon Sep 17 00:00:00 2001
+From b7d7030dc5ee19fb78c024f37c27932fcddf9521 Mon Sep 17 00:00:00 2001
 From: violeta <violetapadilha@proton.me>
 Date: Mon, 14 Dec 2026 02:29:59 -0300
 Subject: [PATCH] feat(website): add Foxy editor examples
@@ -12,16 +12,16 @@ above a block says what it is for and what to listen for, and the block below
 it is the line to evaluate.
 ---
  packages/website/examples/foxy-characters.txt | 17 +++++++
- packages/website/examples/foxy-controls.txt   | 13 +++++
- packages/website/examples/foxy-drums.txt      | 13 +++++
+ packages/website/examples/foxy-controls.txt   | 13 ++++++
+ packages/website/examples/foxy-drums.txt      | 13 ++++++
  packages/website/examples/foxy-live-set.txt   | 12 +++++
  packages/website/examples/foxy-patterns.txt   | 21 +++++++++
- packages/website/examples/foxy-phase-lock.txt | 23 +++++++++
- packages/website/examples/foxy-quantise.txt   | 16 +++++++
- packages/website/examples/foxy-relock.txt     | 47 +++++++++++++++++++
+ packages/website/examples/foxy-phase-lock.txt | 23 ++++++++++
+ packages/website/examples/foxy-quantise.txt   | 35 +++++++++++++++
+ packages/website/examples/foxy-relock.txt     | 45 +++++++++++++++++++
  packages/website/examples/foxy-synth.txt      |  9 ++++
  packages/website/examples/foxy-timevar.txt    | 17 +++++++
- 10 files changed, 188 insertions(+)
+ 10 files changed, 205 insertions(+)
  create mode 100644 packages/website/examples/foxy-characters.txt
  create mode 100644 packages/website/examples/foxy-controls.txt
  create mode 100644 packages/website/examples/foxy-drums.txt
@@ -170,32 +170,51 @@ index 0000000..9b3bbc5
 +//    the transport (Ctrl+.) to hear that.
 diff --git a/packages/website/examples/foxy-quantise.txt b/packages/website/examples/foxy-quantise.txt
 new file mode 100644
-index 0000000..9772298
+index 0000000..7432e21
 --- /dev/null
 +++ b/packages/website/examples/foxy-quantise.txt
-@@ -0,0 +1,16 @@
+@@ -0,0 +1,35 @@
 +// When a re-evaluation is heard.
 +//
-+// By default a voice changes at its next step — FoxDot's behaviour — and the
-+// pattern keeps its place: re-evaluating the same line does not make the
-+// pattern walk across the bar.
++// Read this first, then run it one block at a time: put the cursor in a
++// block and press Ctrl+Enter. Keep the webdron audio on and listen.
 +//
-+// Make a voice wait for the bar instead, once, and it keeps that policy:
-+// p1.setQuantise("bar")
++// What to listen for: the voice's pattern has a snare near the end of the
++// bar. When you change the pattern, the question is *when* the change is
++// heard. The default policy swaps at the next step, so the bar is cut short;
++// the "bar" policy lets the old pattern finish the bar and starts the new one
++// on the downbeat, so the phrase survives.
 +//
-+// ... and back again:
-+// p1.setQuantise("step")
-+//
-+// Try it: set the policy to "bar", change the pattern, and evaluate. The new
-+// pattern arrives on the downbeat, from its first step.
++// "x" is a kick, "o" a snare, and "." a rest. The pattern is sixteen steps,
++// one bar at dur 1/4.
 +
-+p1.play("x.o-x.o-x.o-x.o-", {dur: 1/4})
++// 1. A voice whose pattern ends with a snare.
++p1.play("x..x..o.......", {dur: 1/4})
++
++// 2. Change the pattern. The default policy is "step" — the swap is heard at
++//    the next step, so the snare arrives early and the bar is cut short.
++//    Listen for the snare moving.
++p1.play("x..x..x.......", {dur: 1/4})
++
++// 3. The same change with the "bar" policy: the old pattern finishes the bar
++//    and the new one starts on the downbeat. Listen for the difference: the
++//    phrase is kept whole.
++foxy.setQuantise("p1", "bar")
++p1.play("x..x..x.......", {dur: 1/4})
++
++// 4. The policy is sticky, and it can be written in the voice's own
++//    declaration, where it applies from the first evaluation. This voice
++//    always waits for the bar.
++p2.play("x..x..o.......", {dur: 1/4, "update-quantise": "bar"})
++
++// 5. And back to the default, the same way.
++foxy.setQuantise("p2", "step")
 diff --git a/packages/website/examples/foxy-relock.txt b/packages/website/examples/foxy-relock.txt
 new file mode 100644
-index 0000000..7c76a83
+index 0000000..4b15c66
 --- /dev/null
 +++ b/packages/website/examples/foxy-relock.txt
-@@ -0,0 +1,47 @@
+@@ -0,0 +1,45 @@
 +// Shift or join? The phase lock, with two answers.
 +//
 +// Read this first, then run it one block at a time: put the cursor in a
@@ -219,7 +238,7 @@ index 0000000..7c76a83
 +//
 +//    The re-lock policy is an option of the voice, like dur or room: it says
 +//    what happens to this voice when the grids have to be corrected.
-+p1.play("x...x...x...x...", {dur: 1/4, quantise: false, relock: {small: "shift"}})
++p1.play("x...x...x...x...", {dur: 1/4, quantise: false, "relock-small": "shift"})
 +
 +// 3. Change the tempo. The host's grid moves, and Foxy follows it. The
 +//    correction is a fraction of a beat, so it is inaudible on its own — but
@@ -234,8 +253,6 @@ index 0000000..7c76a83
 +//    "join" it puts itself on the downbeat, and you hear it move.
 +foxy.setRelock("p1", {small: "shift"})
 +setcps(1)
-+
-+setcps(0.5)
 +
 +setcps(0.99)
 +
@@ -260,7 +277,7 @@ index 0000000..d63e4f2
 +p3.play("square", [7, 5, 3, 2], {dur: 1/4, oct: 5, amp: 0.25, scale: "minor"})
 diff --git a/packages/website/examples/foxy-timevar.txt b/packages/website/examples/foxy-timevar.txt
 new file mode 100644
-index 0000000..9a24b8a
+index 0000000..465de85
 --- /dev/null
 +++ b/packages/website/examples/foxy-timevar.txt
 @@ -0,0 +1,17 @@
@@ -273,9 +290,9 @@ index 0000000..9a24b8a
 +// foxy.V reaches Foxy's time variables from an editor block; foxy.P and
 +// foxy.parsePlayString reach the pattern helpers.
 +
-+let cutoff = foxy.V.lin([300, 4000], 8)
++let cutoffHz = foxy.V.lin([300, 4000], 8)
 +
-+p1.play("saw", [0, 3, 7, 10], {dur: 1/2, cutoff, amp: 0.4})
++p1.play("saw", [0, 3, 7, 10], {dur: 1/2, cutoff: cutoffHz, amp: 0.4})
 +
 +// A pattern as a value: the notes are a pattern, so they can be transformed.
 +let notes = foxy.P([0, 3, 7, 10])

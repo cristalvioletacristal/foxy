@@ -1,0 +1,17 @@
+// A value that changes over time.
+//
+// V.lin interpolates from the first value to the last over the given number
+// of beats; V.exp and V.sin bend the curve. The value is selected by beat, so
+// it lines up with the music.
+//
+// foxy.V reaches Foxy's time variables from an editor block; foxy.P and
+// foxy.parsePlayString reach the pattern helpers.
+
+let cutoffHz = foxy.V.lin([300, 4000], 8)
+
+p1.play("saw", [0, 3, 7, 10], {dur: 1/2, cutoff: cutoffHz, amp: 0.4})
+
+// A pattern as a value: the notes are a pattern, so they can be transformed.
+let notes = foxy.P([0, 3, 7, 10])
+
+p2.play("triangle", notes, {dur: 1/2, oct: 4, amp: 0.3})

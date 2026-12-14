@@ -1,0 +1,45 @@
+// Shift or join? The phase lock, with two answers.
+//
+// Read this first, then run it one block at a time: put the cursor in a
+// block and press Ctrl+Enter. Ctrl+Shift+Enter runs everything at once, which
+// spoils the point. Keep the webdron audio on and listen.
+//
+// What to listen for: the editor's kick is on the downbeat of every cycle.
+// Foxy's kick, in step 2, is not — it starts in the middle of a bar on
+// purpose, so it flames against the editor's kick. The phase lock is what
+// decides what happens when the grids have to be corrected: the voices can
+// move with the grid ("shift"), or they can join it and land on the downbeat
+// ("join").
+
+// 1. The editor's own pattern, on the editor's grid. Evaluating it starts the
+//    transport; its kick is on the downbeat of every cycle.
+d1: sd(s("bd ~ ~ ~")).out()
+
+// 2. A Foxy voice, started in the middle of a bar on purpose, so its hits are
+//    deliberately off the downbeat. The grids are locked to each other now,
+//    but this voice is not on them: it flames against the editor's kick.
+//
+//    The re-lock policy is an option of the voice, like dur or room: it says
+//    what happens to this voice when the grids have to be corrected.
+p1.play("x...x...x...x...", {dur: 1/4, quantise: false, "relock-small": "shift"})
+
+// 3. Change the tempo. The host's grid moves, and Foxy follows it. The
+//    correction is a fraction of a beat, so it is inaudible on its own — but
+//    watch what it does to the voice: with the "shift" policy the voices move
+//    with the grid, so the flam is still there. Listen: the two kicks are
+//    still apart.
+setcps(1)
+
+// 4. Feel the difference, one block at a time. Each of these blocks is a
+//    tempo change; run them one after the other and listen to what the voice
+//    does. With "shift" it slides with the grid and stays where it is; with
+//    "join" it puts itself on the downbeat, and you hear it move.
+foxy.setRelock("p1", {small: "shift"})
+setcps(1)
+
+setcps(0.99)
+
+foxy.setRelock("p1", {small: "join"})
+setcps(1)
+
+// To hear the difference again: Ctrl+. stops everything, then run from step 1.

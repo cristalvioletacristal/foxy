@@ -422,3 +422,42 @@ The example ends with a cluster of tempo changes to run one at a time, because
 The owner also asked for the policy to be settable in the player declaration,
 like `dur` or `room`. It is: `p1.play("x...", {dur: 1/4, relock: {small:
 "join"}})` — a policy like `quantise`, sticky, and never passed to the sink.
+
+## 10. The knobs, the examples, and what the examples found
+
+The owner asked for the knobs to be uniform and for the examples to live in
+the repository rather than inside a patch.
+
+**The knobs.** There are three, and they are all *policies* — things that
+decide when something is heard, not sounds:
+
+| Option | What it is |
+| --- | --- |
+| `quantise` | where *this* update is heard (one call only) |
+| `update-quantise` | the sticky policy: where later updates are heard |
+| `relock-when` / `relock-phase` / `relock-small` | the voice's re-lock policy |
+
+They are flat and dashed in the voice declaration, like `dur` and `room`:
+`p1.play("x...", {dur: 1/4, "relock-small": "join"})`. The dashed keys need
+quotes in the source, which is the one wart.
+
+The confusion the owner hit is now the rule: `quantise` is the *per-call*
+boundary and `update-quantise` is the sticky one. The relock policy has no
+per-call form, because a re-lock policy is only meaningful for the future.
+
+**The examples** now live in `examples/`, one plain text file each, and the
+patch series carries the same files. `tools/check-examples.mjs` compares them
+and a test runs it, so the two cannot drift.
+
+**What the examples found.** Running them (the smoke now loads every example
+from its chip, evaluates it through the real editor path and checks that no
+new error appears) found two broken lines that had been in the examples all
+along:
+
+- `foxy.setQuantise("p1", "bar")` — the global `foxy` facade had no
+  `setQuantise` (only the per-voice facades did). The plugin has it now.
+- `let cutoff = ...` in the time-variable example — "cutoff" is a built-in
+  name in webdron, and the editor refuses it. It is `cutoffHz` now.
+
+An example that does not run is worse than no example, and the only way to
+know is to run it.

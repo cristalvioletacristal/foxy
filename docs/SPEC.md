@@ -74,9 +74,21 @@ wrappers over it and must not keep their own registries.
 - `options`: `dur`, `sus`, `amp`, `oct`, `root`, `scale`, `rate`, `pan`,
   `sample`, `delay`, plus effect/backend options such as `room` or `verb`. Each
   may be a scalar, array, `Pattern`, or `TimeVar`. Unknown options are resolved
-  per event and passed through to the sink. Two are policies rather than sound
-  options and never reach the sink: `quantise` (when a re-evaluation is heard)
-  and `relock` (the voice's re-lock policy: `{when, phase, small}`).
+  per event and passed through to the sink. A few are policies rather than
+  sound options, and never reach the sink:
+
+  | Option | What it is |
+  | --- | --- |
+  | `quantise` | where *this* update is heard (one call only) |
+  | `update-quantise` | the sticky policy: where later updates are heard |
+  | `relock-when` | when the voice joins a new grid: "now" \| "bar" \| "step" |
+  | `relock-phase` | whether it keeps its place in the pattern: "preserve" \| "restart" |
+  | `relock-small` | what a sub-bar correction does: "shift" \| "join" |
+
+  The policy options are flat and dashed, like the other options, so they read
+  the same way in a voice declaration. (A dashed key needs quotes in the
+  source: `{"relock-small": "join"}`.) The same policies are settable at
+  runtime with `voice.setQuantise(policy)` and `voice.setRelock(policy)`.
 
 `session.voice(name)` is the live-facing handle. Its short form
 `voice.play(value, options)` uses synth `"play"`; `voice.play(synth, value,

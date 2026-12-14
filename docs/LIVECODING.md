@@ -213,9 +213,12 @@ Changes inside `webdron/` are allowed **only** for Foxy support.
     scheduler keeps ticking, no step is replayed or dropped, and the voices
     either move with the grid (a sub-bar correction) or join the new bar grid
     (a bigger one). The re-lock is reported in `status().relock`.
-16. A re-lock policy is a policy, not a sound option: it is written in the
-    play call (`{relock: {small: "join"}}`), it is sticky like `quantise`, and
-    it never reaches the sink.
+16. A policy is a policy, not a sound option. `quantise` is where *this*
+    update is heard; `update-quantise` is the sticky policy for later ones;
+    `relock-when`, `relock-phase` and `relock-small` are the voice's re-lock
+    policy. They are written flat in the play call
+    (`{"relock-small": "join"}`), they are sticky, and they never reach the
+    sink.
 
 ## Decisions confirmed for v0.4
 

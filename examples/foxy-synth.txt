@@ -1,0 +1,9 @@
+// Pitched Foxy voices through superdough.
+// Waveforms: sine, triangle, square, sawtooth (aliases sin/tri/sqr/saw),
+// plus supersaw. Scale defaults to major; pass scale: "minor" etc. to change it.
+
+p1.play("saw", [0, 0, 7, 5], {dur: 1/2, oct: 2, amp: 0.7, scale: "minor"})
+
+p2.play("triangle", [0, 2, 4, 7, 4, 2], {dur: 1/4, oct: 4, amp: 0.4, scale: "minor"})
+
+p3.play("square", [7, 5, 3, 2], {dur: 1/4, oct: 5, amp: 0.25, scale: "minor"})

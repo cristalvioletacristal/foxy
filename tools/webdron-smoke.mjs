@@ -615,32 +615,46 @@ async function run() {
     );
     console.log("phase lock:", JSON.stringify({lock, afterTempo}));
 
-    // The re-lock example must actually run: its lines are a step-by-step
-    // demonstration, and an example that does not work is worse than none.
-    const relockExample = await evaluate(`(() => {
-        const chip = [...document.querySelectorAll(".chip")]
-            .find((candidate) => candidate.textContent.trim() === "foxy relock");
-        if (!chip) return false;
-        chip.click();
-        return true;
-    })()`);
-    assert(relockExample, "the foxy relock example chip was not found");
-    await sleep(600);
-    await evaluate(
-        `[...document.querySelectorAll(".cm-content")]
-            .find((pane) => (pane.innerText || "").includes("setRelock"))?.focus()`,
-    );
-    for (const type of ["keyDown", "keyUp"]) {
-        await send("Input.dispatchKeyEvent", {
-            type,
-            key: "Enter",
-            code: "Enter",
-            windowsVirtualKeyCode: 13,
-            nativeVirtualKeyCode: 13,
-            modifiers: 10, // Ctrl + Shift: evaluate the whole document
-        });
-    }
-    await sleep(2500);
+    // The examples must actually run: they are a step-by-step demonstration,
+    // and an example that does not work is worse than none. Each one is
+    // loaded from its chip and evaluated through the real editor path.
+    const runExample = async (name) => {
+        // Start from an empty document: the chip *inserts* the example, so
+        // whatever was in the editor before would be evaluated with it.
+        await evaluate(`window.webdronSetCode("")`);
+        await sleep(300);
+        const found = await evaluate(`(() => {
+            const chip = [...document.querySelectorAll(".chip")]
+                .find((candidate) => candidate.textContent.trim() === ${JSON.stringify(name)});
+            if (!chip) return false;
+            chip.click();
+            return true;
+        })()`);
+        assert(found, `the "${name}" example chip was not found`);
+        await sleep(600);
+        await evaluate(
+            `[...document.querySelectorAll(".cm-content")]
+                .find((pane) => (pane.innerText || "").length > 0)?.focus()`,
+        );
+        for (const type of ["keyDown", "keyUp"]) {
+            await send("Input.dispatchKeyEvent", {
+                type,
+                key: "Enter",
+                code: "Enter",
+                windowsVirtualKeyCode: 13,
+                nativeVirtualKeyCode: 13,
+                modifiers: 10, // Ctrl + Shift: evaluate the whole document
+            });
+        }
+        await sleep(2500);
+    };
+
+    // The session keeps its last error, so an example is blamed only when it
+    // changes it: the error that is already there came from an earlier one.
+    const readError = () => evaluate("foxy.session()?.status().lastError?.message ?? null");
+    let previousError = await readError();
+
+    await runExample("foxy relock");
     const relockState = await evaluate(`(() => {
         const session = foxy.session();
         const player = session?.player("p1");
@@ -653,6 +667,32 @@ async function run() {
     assert(relockState.transport === true, `the example did not start the transport: ${JSON.stringify(relockState)}`);
     assert(relockState.policy?.small === "join", `the example did not set the policy: ${JSON.stringify(relockState)}`);
     assert(relockState.playing === true, `the example did not play the voice: ${JSON.stringify(relockState)}`);
+    const relockError = await readError();
+    assert(
+        relockError === previousError,
+        `the "foxy relock" example left an error behind: ${relockError}\n` +
+            `      console: ${JSON.stringify(consoleLines.slice(-8))}`,
+    );
+    previousError = relockError;
+
+    // Every Foxy example must run. One of them had a line that did not exist
+    // (`foxy.setQuantise`), and only running them found it.
+    for (const name of foxyChips) {
+        consoleLines.length = 0;
+        await runExample(name);
+        const error = await readError();
+        if (error !== previousError) {
+            previousError = error;
+            assert(error === null, `the "${name}" example left an error behind: ${error}`);
+        }
+        // A line the editor refuses (a built-in name, a syntax error) never
+        // reaches the session: it shows up in the console.
+        const consoleErrors = consoleLines.filter((text) => !text.includes("regl") && !text.includes("[foxy]"));
+        assert(
+            consoleErrors.length === 0,
+            `the "${name}" example printed errors: ${JSON.stringify(consoleErrors.slice(0, 3))}`,
+        );
+    }
 
     console.log(
         JSON.stringify(

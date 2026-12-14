@@ -230,22 +230,29 @@ describe("live session identity", () => {
         );
     });
 
-    it("takes the re-lock policy from the play options", () => {
-        // The policy is an option of the voice, like `dur` or `room`: it is
-        // written in the play call and it is sticky.
+    it("takes the policies from the play options", () => {
+        // The policies are options of the voice, like `dur` or `room`: they
+        // are written in the play call and they are sticky.
         const r = rig();
-        r.session.play("p", "pads", [0], {dur: 1, relock: {small: "join"}});
+        r.session.play("p", "pads", [0], {dur: 1, "relock-small": "join"});
         assert.deepEqual(r.session.player("p").relock, {small: "join"});
 
-        // A later play call without the option keeps it.
+        r.session.play("q", "pads", [0], {dur: 1, "update-quantise": "bar"});
+        assert.equal(r.session.player("q").updateQuantise, "bar");
+
+        // A later play call without the options keeps them.
         r.session.play("p", "pads", [0], {dur: 1});
         assert.deepEqual(r.session.player("p").relock, {small: "join"});
+        assert.equal(r.session.player("q").updateQuantise, "bar");
 
-        // And the policy never reaches the sink as a sound option.
-        r.session.play("q", "pads", [0], {dur: 1, quantise: false, relock: {when: "now"}});
+        // And the policies never reach the sink as sound options.
+        r.session.play("s", "pads", [0], {dur: 1, quantise: false, "relock-when": "now"});
         r.at(0);
         r.tick(0);
-        assert.equal(r.events[0].relock, undefined);
+        const event = r.events[0];
+        assert.equal(event.relock, undefined);
+        assert.equal(event["relock-when"], undefined);
+        assert.equal(event["update-quantise"], undefined);
     });
 
     it("reports the re-lock and lets a voice choose its own policy", () => {

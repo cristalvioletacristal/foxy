@@ -1,0 +1,12 @@
+// Foxy live set. Ctrl+Shift+Enter evaluates the whole document.
+// Leave a blank line between blocks and use Ctrl+Enter to re-evaluate one voice.
+
+// Drums: one player, each character chooses a sample.
+// x = kick, o = snare, - = closed hat, . = silence.
+p1.play("x.o-x.o-", {dur: 1/4})
+
+p2.play("saw", [0, 0, 3, 5, 3, 0, 5, 3], {dur: 1/2, oct: 2, amp: 0.7})
+
+p3.play("triangle", [0, 4, 2, 5], {dur: 1, oct: 4, amp: 0.35, sus: 2, scale: "minor"})
+
+p4.play("square", [7, 5, 3, 2], {dur: 1/4, oct: 5, amp: 0.25, scale: "minor"})

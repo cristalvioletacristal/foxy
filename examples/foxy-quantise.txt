@@ -1,0 +1,35 @@
+// When a re-evaluation is heard.
+//
+// Read this first, then run it one block at a time: put the cursor in a
+// block and press Ctrl+Enter. Keep the webdron audio on and listen.
+//
+// What to listen for: the voice's pattern has a snare near the end of the
+// bar. When you change the pattern, the question is *when* the change is
+// heard. The default policy swaps at the next step, so the bar is cut short;
+// the "bar" policy lets the old pattern finish the bar and starts the new one
+// on the downbeat, so the phrase survives.
+//
+// "x" is a kick, "o" a snare, and "." a rest. The pattern is sixteen steps,
+// one bar at dur 1/4.
+
+// 1. A voice whose pattern ends with a snare.
+p1.play("x..x..o.......", {dur: 1/4})
+
+// 2. Change the pattern. The default policy is "step" — the swap is heard at
+//    the next step, so the snare arrives early and the bar is cut short.
+//    Listen for the snare moving.
+p1.play("x..x..x.......", {dur: 1/4})
+
+// 3. The same change with the "bar" policy: the old pattern finishes the bar
+//    and the new one starts on the downbeat. Listen for the difference: the
+//    phrase is kept whole.
+foxy.setQuantise("p1", "bar")
+p1.play("x..x..x.......", {dur: 1/4})
+
+// 4. The policy is sticky, and it can be written in the voice's own
+//    declaration, where it applies from the first evaluation. This voice
+//    always waits for the bar.
+p2.play("x..x..o.......", {dur: 1/4, "update-quantise": "bar"})
+
+// 5. And back to the default, the same way.
+foxy.setQuantise("p2", "step")

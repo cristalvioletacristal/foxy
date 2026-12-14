@@ -18,8 +18,8 @@ The `@foxy` alias points at the Foxy source next to this checkout; FOXY_SRC
 overrides it.
 ---
  packages/website/nuxt.config.ts         |  17 +
- packages/website/plugins/foxy.client.js | 526 ++++++++++++++++++++++++++++++++++++++++++
- 2 files changed, 543 insertions(+)
+ packages/website/plugins/foxy.client.js | 533 ++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 550 insertions(+)
  create mode 100644 packages/website/plugins/foxy.client.js
 
 diff --git a/packages/website/nuxt.config.ts b/packages/website/nuxt.config.ts
@@ -59,10 +59,10 @@ index 2498ed8..e614271 100644
        global: "globalThis",
 diff --git a/packages/website/plugins/foxy.client.js b/packages/website/plugins/foxy.client.js
 new file mode 100644
-index 0000000..05864fc
+index 0000000..b87c48d
 --- /dev/null
 +++ b/packages/website/plugins/foxy.client.js
-@@ -0,0 +1,526 @@
+@@ -0,0 +1,533 @@
 +/**
 + * Foxy livecoding bridge for webdron.
 + *
@@ -520,6 +520,13 @@ index 0000000..05864fc
 +    foxy.setBpm = (value, options) => {
 +        ensureSession()
 +            .then((live) => live.setBpm(value, options))
++            .catch(report);
++        return foxy;
++    };
++
++    foxy.setQuantise = (name, policy) => {
++        ensureSession()
++            .then((live) => live.setQuantise(name, policy))
 +            .catch(report);
 +        return foxy;
 +    };

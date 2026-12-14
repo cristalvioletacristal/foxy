@@ -1,0 +1,17 @@
+// The characters of a play string.
+//
+//   x = kick        o = snare       - = closed hat
+//   = = open hat    * = clap        # = crash
+//   ~ = ride        s = shaker      S = tambourine
+//   . = silence     (a space is a silence too)
+//
+// The voice name is not an instrument: p1 is a voice, and the synth is the
+// first argument of play(). These two lines are the same drum machine with
+// different characters.
+
+p1.play("x.o-x.o-", {dur: 1/4})
+
+p2.play("x*o#x~o-", {dur: 1/4})
+
+// A pitched voice is explicit: the synth, then the notes.
+p3.play("saw", [0, 3, 7, 10], {dur: 1/2, oct: 3, amp: 0.4})

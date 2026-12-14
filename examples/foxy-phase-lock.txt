@@ -1,0 +1,23 @@
+// Foxy and the editor share a downbeat.
+//
+// Read this first, then run it one block at a time: put the cursor in a
+// block and press Ctrl+Enter. Keep the webdron audio on and listen.
+//
+// What to listen for: the editor's kick is on the downbeat of every cycle.
+// Foxy's kick should land on it too — one kick, not two.
+
+// 1. The editor's own pattern, on the editor's grid. Evaluating it starts
+//    the transport.
+d1: sd(s("bd ~ ~ ~")).out()
+
+// 2. Foxy's voice. Its bar grid is anchored to the host's cycle grid while
+//    the transport is running (ADR 0005), so this kick lands on the editor's
+//    kick: one kick, not two.
+p1.play("x...x...x...x...", {dur: 1/4})
+
+// 3. Re-evaluate the Foxy line and it stays in phase. Change the tempo with
+//    setcps() and both grids change rate together.
+//
+//    Without a running transport there is no grid to lock to: Foxy then starts
+//    from its own origin, which is the old tempo-sync-only behaviour. Stop
+//    the transport (Ctrl+.) to hear that.

@@ -1,0 +1,13 @@
+// Foxy drums. Start webdron audio first (play/transport button).
+// Each character in a play string picks a sample:
+//   x = kick   o = snare   - = closed hat   = = open hat   . = silence
+// Re-evaluate a block to change that voice in place: no restart, no duplicate.
+
+p1.play("x...x...x...x...", {dur: 1/8, amp: 0.9})
+
+p2.play("..o...o...o...o.", {dur: 1/8, amp: 0.8})
+
+p3.play("-.-.-.-.-.-.-.-.", {dur: 1/16, amp: 0.35})
+
+// One player can also play all three rows at once:
+// p4.play("x.o-x.o-", {dur: 1/4})

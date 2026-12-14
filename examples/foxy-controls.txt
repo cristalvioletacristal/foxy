@@ -1,0 +1,13 @@
+// Foxy controls. Evaluate one block at a time while a set is playing.
+
+foxy.status()
+
+foxy.setBpm(150)
+
+foxy.only("p1")
+
+p1.play("x...x...x...x...", {dur: 1/8, amp: 0.9})
+
+p2.play("..o...o...o...o.", {dur: 1/8, amp: 0.8})
+
+foxy.hush()

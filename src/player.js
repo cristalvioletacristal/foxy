@@ -87,13 +87,29 @@ const CORE_OPTIONS = new Set([
     "delay",
 ]);
 
+/**
+ * The options that are policies rather than sound.
+ *
+ * `quantise` says where *this* update is heard; `update-quantise` is the
+ * sticky policy for later ones. The `relock-*` options are the voice's
+ * re-lock policy: when it joins a new grid, whether it keeps its place in
+ * the pattern, and what a sub-bar correction does (ADR 0006).
+ */
+const POLICY_OPTIONS = new Set([
+    "quantise",
+    "update-quantise",
+    "relock-small",
+    "relock-when",
+    "relock-phase",
+]);
+
 /** Turn a play() call into a definition that can be installed now or staged. */
 function buildDefinition(synth, value, options) {
     const parsedOptions = {};
     for (const [key, option] of Object.entries(options)) {
         // These are policies, not sound options: they are read by the player
         // and never reach the sink.
-        if (key === "quantise" || key === "relock") continue;
+        if (POLICY_OPTIONS.has(key)) continue;
         parsedOptions[key] = asOption(option, {arrayAsPattern: key !== "scale"});
     }
     return {
@@ -205,8 +221,11 @@ export class Player {
      * @param {string} synth  synth/sample-player name, e.g. "pads" or "play"
      * @param {*} value       number, array, Pattern, PGroup, or play string
      * @param {object} options dur/sus/amp/oct/root/scale/rate/pan/sample/delay,
-     *                         `relock`: the voice's re-lock policy
-     *                         (`{when, phase, small}`),
+     *                         plus the policy options `quantise` (where this
+     *                         update is heard), `update-quantise` (the sticky
+     *                         policy for later ones) and `relock-small`,
+     *                         `relock-when`, `relock-phase` (the voice's
+     *                         re-lock policy),
      *                         plus `quantise`: "now"|"step"|"beat"|"bar"|<beat>
      */
     play(synth, value = 0, options = {}) {
@@ -219,9 +238,14 @@ export class Player {
                     `Pass the pattern as the second argument, or use session.voice(name).play(pattern, options) for drums.`,
             );
         }
-        // A re-lock policy in the options is a policy, like `quantise`: it is
-        // merged into the voice's sticky one and never reaches the sink.
-        if (options.relock !== undefined) this.setRelock(options.relock);
+        // The policy options are read here, like `quantise`: they are merged
+        // into the voice's own and never reach the sink.
+        if (options["update-quantise"] !== undefined) {
+            this.setQuantise(options["update-quantise"]);
+        }
+        if (options["relock-small"] !== undefined) this.setRelock({small: options["relock-small"]});
+        if (options["relock-when"] !== undefined) this.setRelock({when: options["relock-when"]});
+        if (options["relock-phase"] !== undefined) this.setRelock({phase: options["relock-phase"]});
         const definition = buildDefinition(synth, value, options);
         const quantise =
             options.quantise !== undefined
