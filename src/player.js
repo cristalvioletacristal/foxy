@@ -91,7 +91,9 @@ const CORE_OPTIONS = new Set([
 function buildDefinition(synth, value, options) {
     const parsedOptions = {};
     for (const [key, option] of Object.entries(options)) {
-        if (key === "quantise") continue;
+        // These are policies, not sound options: they are read by the player
+        // and never reach the sink.
+        if (key === "quantise" || key === "relock") continue;
         parsedOptions[key] = asOption(option, {arrayAsPattern: key !== "scale"});
     }
     return {
@@ -203,6 +205,8 @@ export class Player {
      * @param {string} synth  synth/sample-player name, e.g. "pads" or "play"
      * @param {*} value       number, array, Pattern, PGroup, or play string
      * @param {object} options dur/sus/amp/oct/root/scale/rate/pan/sample/delay,
+     *                         `relock`: the voice's re-lock policy
+     *                         (`{when, phase, small}`),
      *                         plus `quantise`: "now"|"step"|"beat"|"bar"|<beat>
      */
     play(synth, value = 0, options = {}) {
@@ -215,6 +219,9 @@ export class Player {
                     `Pass the pattern as the second argument, or use session.voice(name).play(pattern, options) for drums.`,
             );
         }
+        // A re-lock policy in the options is a policy, like `quantise`: it is
+        // merged into the voice's sticky one and never reaches the sink.
+        if (options.relock !== undefined) this.setRelock(options.relock);
         const definition = buildDefinition(synth, value, options);
         const quantise =
             options.quantise !== undefined

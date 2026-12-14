@@ -413,3 +413,12 @@ and that the voice is playing.
 The principles for writing examples (a short guide: the header says what to
 listen for, the steps are numbered, each line is the line to evaluate, and the
 example is executed by the smoke) are worth writing down properly later.
+
+The example ends with a cluster of tempo changes to run one at a time, because
+"feel the difference" needs a fast A/B: flip the policy with
+`foxy.setRelock("p1", {small: "shift"})`, change the tempo, then flip it to
+"join" and change the tempo again.
+
+The owner also asked for the policy to be settable in the player declaration,
+like `dur` or `room`. It is: `p1.play("x...", {dur: 1/4, relock: {small:
+"join"}})` — a policy like `quantise`, sticky, and never passed to the sink.

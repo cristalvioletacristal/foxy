@@ -1,4 +1,4 @@
-From 427e1caba983629bc70f07ca921a3deea498ad96 Mon Sep 17 00:00:00 2001
+From 620c06944245da7c7678b485296a8195874838bc Mon Sep 17 00:00:00 2001
 From: violeta <violetapadilha@proton.me>
 Date: Mon, 14 Dec 2026 02:29:59 -0300
 Subject: [PATCH] feat(website): add Foxy editor examples
@@ -11,17 +11,17 @@ Each one is written to be read and then run, one block at a time: the comment
 above a block says what it is for and what to listen for, and the block below
 it is the line to evaluate.
 ---
- packages/website/examples/foxy-characters.txt | 17 ++++++++
- packages/website/examples/foxy-controls.txt   | 13 +++++++
- packages/website/examples/foxy-drums.txt      | 13 +++++++
- packages/website/examples/foxy-live-set.txt   | 12 ++++++
- packages/website/examples/foxy-patterns.txt   | 21 ++++++++++
- packages/website/examples/foxy-phase-lock.txt | 23 +++++++++++
- packages/website/examples/foxy-quantise.txt   | 16 ++++++++
- packages/website/examples/foxy-relock.txt     | 39 +++++++++++++++++++
- packages/website/examples/foxy-synth.txt      |  9 +++++
- packages/website/examples/foxy-timevar.txt    | 17 ++++++++
- 10 files changed, 180 insertions(+)
+ packages/website/examples/foxy-characters.txt | 17 +++++++
+ packages/website/examples/foxy-controls.txt   | 13 +++++
+ packages/website/examples/foxy-drums.txt      | 13 +++++
+ packages/website/examples/foxy-live-set.txt   | 12 +++++
+ packages/website/examples/foxy-patterns.txt   | 21 +++++++++
+ packages/website/examples/foxy-phase-lock.txt | 23 +++++++++
+ packages/website/examples/foxy-quantise.txt   | 16 +++++++
+ packages/website/examples/foxy-relock.txt     | 47 +++++++++++++++++++
+ packages/website/examples/foxy-synth.txt      |  9 ++++
+ packages/website/examples/foxy-timevar.txt    | 17 +++++++
+ 10 files changed, 188 insertions(+)
  create mode 100644 packages/website/examples/foxy-characters.txt
  create mode 100644 packages/website/examples/foxy-controls.txt
  create mode 100644 packages/website/examples/foxy-drums.txt
@@ -192,10 +192,10 @@ index 0000000..9772298
 +p1.play("x.o-x.o-x.o-x.o-", {dur: 1/4})
 diff --git a/packages/website/examples/foxy-relock.txt b/packages/website/examples/foxy-relock.txt
 new file mode 100644
-index 0000000..545a266
+index 0000000..7c76a83
 --- /dev/null
 +++ b/packages/website/examples/foxy-relock.txt
-@@ -0,0 +1,39 @@
+@@ -0,0 +1,47 @@
 +// Shift or join? The phase lock, with two answers.
 +//
 +// Read this first, then run it one block at a time: put the cursor in a
@@ -206,8 +206,8 @@ index 0000000..545a266
 +// Foxy's kick, in step 2, is not — it starts in the middle of a bar on
 +// purpose, so it flames against the editor's kick. The phase lock is what
 +// decides what happens when the grids have to be corrected: the voices can
-+// move with the grid ("shift"), or they can join it and land on the
-+// downbeat ("join").
++// move with the grid ("shift"), or they can join it and land on the downbeat
++// ("join").
 +
 +// 1. The editor's own pattern, on the editor's grid. Evaluating it starts the
 +//    transport; its kick is on the downbeat of every cycle.
@@ -216,23 +216,31 @@ index 0000000..545a266
 +// 2. A Foxy voice, started in the middle of a bar on purpose, so its hits are
 +//    deliberately off the downbeat. The grids are locked to each other now,
 +//    but this voice is not on them: it flames against the editor's kick.
-+p1.play("x...x...x...x...", {dur: 1/4, quantise: false})
++//
++//    The re-lock policy is an option of the voice, like dur or room: it says
++//    what happens to this voice when the grids have to be corrected.
++p1.play("x...x...x...x...", {dur: 1/4, quantise: false, relock: {small: "shift"}})
 +
 +// 3. Change the tempo. The host's grid moves, and Foxy follows it. The
 +//    correction is a fraction of a beat, so it is inaudible on its own — but
-+//    watch what it does to the voice: with the default "shift" policy the
-+//    voices move with the grid, so the flam is still there. Listen: the two
-+//    kicks are still apart.
++//    watch what it does to the voice: with the "shift" policy the voices move
++//    with the grid, so the flam is still there. Listen: the two kicks are
++//    still apart.
 +setcps(1)
 +
-+// 4. Ask Foxy for the other answer. This voice should join the grid instead
-+//    of sliding with it.
-+foxy.setRelock("p1", {small: "join"})
++// 4. Feel the difference, one block at a time. Each of these blocks is a
++//    tempo change; run them one after the other and listen to what the voice
++//    does. With "shift" it slides with the grid and stays where it is; with
++//    "join" it puts itself on the downbeat, and you hear it move.
++foxy.setRelock("p1", {small: "shift"})
++setcps(1)
 +
-+// 5. Change the tempo again. This time the voice joins the grid: its hits
-+//    land on the downbeat, and the flam against the editor's kick is gone.
-+//    The console prints the correction either way.
 +setcps(0.5)
++
++setcps(0.99)
++
++foxy.setRelock("p1", {small: "join"})
++setcps(1)
 +
 +// To hear the difference again: Ctrl+. stops everything, then run from step 1.
 diff --git a/packages/website/examples/foxy-synth.txt b/packages/website/examples/foxy-synth.txt

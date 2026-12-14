@@ -74,7 +74,9 @@ wrappers over it and must not keep their own registries.
 - `options`: `dur`, `sus`, `amp`, `oct`, `root`, `scale`, `rate`, `pan`,
   `sample`, `delay`, plus effect/backend options such as `room` or `verb`. Each
   may be a scalar, array, `Pattern`, or `TimeVar`. Unknown options are resolved
-  per event and passed through to the sink.
+  per event and passed through to the sink. Two are policies rather than sound
+  options and never reach the sink: `quantise` (when a re-evaluation is heard)
+  and `relock` (the voice's re-lock policy: `{when, phase, small}`).
 
 `session.voice(name)` is the live-facing handle. Its short form
 `voice.play(value, options)` uses synth `"play"`; `voice.play(synth, value,

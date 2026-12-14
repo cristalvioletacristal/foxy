@@ -17,7 +17,9 @@ and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2
   with the grid, a bigger one makes them join the new bar. The policy is
   live and sticky, per voice and per session, like `quantise`: `when`
   ("bar" | "step" | "now"), `phase` ("preserve" | "restart") and `small`
-  ("shift" | "join"). Every re-lock is reported in `status().relock` and
+  ("shift" | "join"). The policy is also an option of the voice, so it can be
+  written in the play call: `p1.play("x...", {dur: 1/4, relock: {small:
+  "join"}})`. Every re-lock is reported in `status().relock` and
   through the `relock` event (ADR 0006).
 
 ## [0.4.0] - 2026-12-13
