@@ -21,6 +21,10 @@ const URL_TO_TEST = process.env.WEBDRON_URL || "http://localhost:3000/";
 const CHROME = process.env.CHROME || "chromium";
 const PORT = Number(process.env.CDP_PORT || 9334);
 const profile = `/tmp/foxy-webdron-smoke-${Date.now()}`;
+// FOXY_SMOKE_SOUND=1 lets the run be heard, for checking what the smoke
+// actually plays. It proves nothing extra: the smoke never claimed to prove
+// audibility.
+const SOUND = process.env.FOXY_SMOKE_SOUND === "1";
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -59,9 +63,11 @@ const chrome = spawn(
         "--disable-gpu",
         // The smoke plays the examples, and a headless browser renders to the
         // system audio device like any other: without this, a test run is
-        // audible in the room. Muting the output does not stop the audio clock,
-        // which is what the test actually measures.
-        "--mute-audio",
+        // audible in the room. Muting the output does not stop the audio
+        // clock, which is what the test actually measures — every assertion
+        // here is about scheduling (events played, the clock advancing, the
+        // phase arithmetic), never about sound, which is a human's job.
+        ...(SOUND ? [] : ["--mute-audio"]),
         "--autoplay-policy=no-user-gesture-required",
         `--remote-debugging-port=${PORT}`,
         `--user-data-dir=${profile}`,
