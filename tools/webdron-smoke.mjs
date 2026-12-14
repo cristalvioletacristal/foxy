@@ -57,6 +57,11 @@ const chrome = spawn(
         "--headless=new",
         "--no-sandbox",
         "--disable-gpu",
+        // The smoke plays the examples, and a headless browser renders to the
+        // system audio device like any other: without this, a test run is
+        // audible in the room. Muting the output does not stop the audio clock,
+        // which is what the test actually measures.
+        "--mute-audio",
         "--autoplay-policy=no-user-gesture-required",
         `--remote-debugging-port=${PORT}`,
         `--user-data-dir=${profile}`,
