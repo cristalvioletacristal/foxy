@@ -202,3 +202,84 @@ entry is a session, an ADR is a decision. The journal stays.
 The release: `v0.4.0`, tagged on `main` after CI, with the changelog section
 as the release note. npm stays unpublished — the trigger is a consumer, not a
 date (see `docs/PUBLISHING.md`).
+
+## 9. The grilling
+
+The re-lock decision (issue #2) was put through a **grilling**: an interview
+over a design tree, in rounds. The method, for the record:
+
+- the tree's leaves are *decisions*; the trunk is the question being asked;
+- the **frontier** is every decision whose prerequisites are settled — the
+  questions that can be asked now without guessing;
+- each round asks the whole frontier, numbered, each with a recommended answer
+  the owner can accept with one word;
+- **facts are the agent's job** (looked up here with a sub-agent, never asked
+  of the owner), **decisions are the owner's**;
+- the session ends when the frontier is empty — every branch visited, every
+  fact looked up, nothing silently assumed.
+
+### The facts that shaped the tree
+
+A fact-finding pass (a sub-agent with a fresh context) established:
+
+1. **Moving the clock's origin mid-session is unsafe in three places.** The
+   scheduler's `_lastSeconds` lives in the origin-relative domain, so the
+   `Math.max(now, previous)` clamp pins it to the old grid (the session goes
+   silent); the clock's tempo segments are measured from the origin, so the
+   beat↔seconds mapping goes wrong; and the superdough sink freezes its audio
+   origin at construction, so every later deadline desyncs.
+2. **The pattern's phase and its timing are separate fields.** The cursor is
+   `step` (an absolute counter; the pattern index is `step % length`), the
+   timing is `nextBeat` (an absolute beat). So "the voice jumps onto the grid
+   but keeps its place in the pattern" and "the voice jumps and restarts" are
+   one-line differences — and they sound different.
+3. **A staged update also carries an absolute beat** (`pending.atBeat`), so
+   any re-lock has to move it too, or a staged update lands at the wrong time.
+
+### Round 1 — trigger, moment, layer, visibility
+
+| Question | Decision |
+| --- | --- |
+| What counts as "the host grid now exists"? | **Start, restart, and tempo change.** The owner tested `setcps` and heard the mismatch, which overturned the recommendation to ignore tempo changes. |
+| When does the snap happen? | **All three, live** (immediately / next bar / next step) — a policy, not a constant. |
+| Where does the mechanism live? | **Foxy's core.** A host adapter that reached into the clock's segments, the scheduler's baseline and the sink's origin would break the thin-adapter rule. |
+| Should the snap be visible? | **Yes**, in `status()` and the log: a silent snap is untestable. |
+
+### Round 2 — what moves, and how big a correction
+
+| Question | Decision |
+| --- | --- |
+| What moves when the host's grid moves? | **The grid and the voices together** — one coordinated rebase. Moving only the voices would leave `status().bar` describing a grid the sound is not on. |
+| Is a tempo change the same kind of event as a transport start? | **No.** A small shift is corrected by a small shift (the grid and the voices move together by that fraction of a beat); a large one is a join at the next bar. The correction is proportional to the error. |
+| Who chooses *when* the voices join? | **A session default plus a per-voice override**, like `quantise`. |
+| Who chooses *what* the voice plays when it joins? | **Both, per voice, defaulting to preserve** — the owner: "the default should be preserving a loop that was mid-bar". |
+
+The owner also asked whether a live choice like this already exists. It does:
+`quantise` is the same shape (a sticky per-voice policy with a session-level
+default), so the re-lock policies are built like that and use the same
+vocabulary.
+
+### Why the tempo change moves the host's grid
+
+`@strudel/core/cyclist.mjs` resets `num_ticks_since_cps_change` on a cps
+change, so the next tick takes a new checkpoint and the host's placement
+mapping restarts from there: its grid shifts by up to a tick or two
+(~40–90 ms). Foxy kept its own origin and only changed rate, so the two
+grids ended up offset by exactly that much — the mismatch heard in the
+browser.
+
+### The transport-start event
+
+The owner offered to ask webdron's developer for one. The useful shape is a
+generic lifecycle hook in `@webdron/core` (`onTransportStart`/`onTransportStop`
+or one `onTransportChange`), with no mention of Foxy, like the silence hook in
+patch 6. It is not needed to start: polling `transportPosition()` already
+detects start, stop, restart and a tempo change, and the plugin polls
+already. The build goes on polling; the event would be a one-line upgrade and
+another upstreamable patch (issue #6).
+
+### Still open
+
+The default moment (when no policy is set), the shape of the core API, and
+what happens to a staged update or a stopped voice during a re-lock. Then the
+ADR, and the implementation.
