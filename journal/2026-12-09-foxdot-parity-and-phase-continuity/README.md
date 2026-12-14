@@ -107,7 +107,7 @@ cycle-based: no beat time, no per-player session semantics. The architect's
 verdict was that Strudel would not have avoided Foxy's problems - they are about
 phase, lateness and the clock domain, not pattern algebra. It did not change the
 open decision in
-[docs/REQUIREMENTS.md](../../docs/REQUIREMENTS.md#open-decisions), which still
+[docs/REQUIREMENTS.md](../../docs/REQUIREMENTS.md#decisions), which still
 weighs a Strudel-backed engine on its merits.
 
 ## 9. ADR 0004: the tick source, lateness and tempo
