@@ -227,7 +227,67 @@ is to run it.
   to the pinned base and reproduces the checkout byte-for-byte.
 - The only long-lived process is the dev server on `:3000`.
 
-## 11. What is open, and what waits for the owner
+## 11. The session's commits, one line each
+
+The 13th and the 14th. `main` is clean and pushed; `v0.4.0` is the last tag.
+
+| commit | what it did |
+| --- | --- |
+| `f6967b1` | **Ctrl+. stops Foxy.** New core patch 6 exports `onSilence` (and returns a release function); the plugin subscribes and hushes the session; the smoke presses the real key and asserts every voice stopped. The phase-lock example was rewritten at the same time. |
+| `fc17faa` | the journal: what the first real session found (the phase lock worked only when the transport was already running). |
+| `25b3987` | **the sink's latency term removed.** An event is now scheduled at its musical time; before, every Foxy event sat a constant `latency` (0.1 s) behind a host pattern. |
+| `8174373` | **the lock aligns to where the transport *plays*.** `transportPosition().origin` returned the transport's cycle *grid*; it now returns its *placement* (the instant its events sound), which is 50 ms earlier. |
+| `5870356` | the tracker (GitHub issues), the lanes in CONTRIBUTING, the `v0.4.0` release, and the journal. |
+| `c8b0af1` | the grilling recorded; `TODO.md` retired to a pointer (a task list is what the tracker is for). |
+| `3d11795` | the roadmap's milestones link to the issues that carry them. |
+| `c942a74` | **the re-lock** (ADR 0006): `Clock#reanchor`, `Scheduler#rebase`, the sink's live origin, `Player#rebase`, and the session's shift-or-join. |
+| `1f42a99` | the smoke asserts the re-lock's surface (`foxy.phaseLock`, `status().relock`, the policy setters). |
+| `de7eed0` | **the correction is measured, not copied** from the host's origin — the bug that put Foxy 200 beats (100 s) away. |
+| `9489aab` | **the phase error within a bar**, and the map moves with the origin — the bug that corrected by nine seconds and changed Foxy's rate. |
+| `1c87d75` | the `foxy relock` example (the A/B cluster), and the smoke running it — which found the broken `foxy.setQuantise` line. |
+| `ea8a91f` | the re-lock policy as an option of the voice, and the faster A/B in the example. |
+| `e1ebecd` | the uniform policy options; the examples in `examples/` with the check that keeps them in sync with the patch; the new quantise example; the timevar example's `cutoff` fixed. |
+| `6ce1de6` | the smoke is muted by default. |
+| `4a8274c` | `FOXY_SMOKE_SOUND=1` to hear it. |
+| `87c668f` | the pedagogy entry — written in the forked session. |
+| `41ac528` | this handover. |
+
+## 12. The method, and the two sessions
+
+**Two opencode sessions** did this work, and both are in the journal:
+
+- **the build session** (the thread this entry summarises): the cleanup, the
+  phase lock, the two bugs, the knobs, the examples, the tracker, the release —
+  recorded chronologically in
+  [`2026-12-13-phase-lock-and-cleanup/`](../2026-12-13-phase-lock-and-cleanup/).
+- **the forked session**: the owner's pedagogy remarks, the decisions taken from
+  them, and the tasks — recorded in
+  [`2026-12-14-pedagogy-knobs-and-examples/`](../2026-12-14-pedagogy-knobs-and-examples/).
+  It added issues #12–#17 and folded the owner's five answers into #11.
+
+**The agents that were used**, and what each was for:
+
+| agent | what it did |
+| --- | --- |
+| `explorer` | the fact pass for the grilling: exactly what a re-anchor would have to move in the clock, the scheduler, the sink and the player, with file:line facts — so the questions could be about decisions and never about facts. |
+| `reviewer` | two passes over the whole change. The first found the three places a moved origin breaks, the missing `origin` guard, and that the *whole* beat difference is the wrong error to measure. The second checked the fixes and the map's consistency. |
+| `docs` | the audit of whether the documentation covers the session's commits, and whether the two journal entries contradict each other. |
+
+**The method that came out of it** — worth keeping, because the next decisions
+want it too:
+
+> **Facts are the agent's job; decisions are the owner's.** The grilling asks
+> the whole frontier of a decision tree in one round, numbered, each with a
+> recommended answer the owner can accept with one word. Each answer reshapes
+> the tree and opens the next round. Nothing is coded until the frontier is
+> empty and the owner has confirmed a shared understanding.
+
+The session's own evidence for that rule: the fact pass found the three places
+a moved origin breaks *before* the first question was asked ✓, and the owner's
+ears found the two re-lock bugs that every test had missed ✓ — because only a
+human was listening ✓.
+
+## 13. What is open, and what waits for the owner
 
 | issue | what it is | whose call |
 | --- | --- | --- |
@@ -241,7 +301,7 @@ is to run it.
 | #16 | the examples' musical content (Pernambuco, maracatu, frevo, carimbó, côco de roda) | owner |
 | #17 | `foxy-doctor`: a command that reports stray servers, browsers and profiles | agent, when wanted |
 
-## 12. What the next session should do first
+## 14. What the next session should do first
 
 1. Read **both** entries from 2026-12-14 and the owner's remarks in them.
 2. Open the dev server (`cd webdron && pnpm dev`) and try the two phase

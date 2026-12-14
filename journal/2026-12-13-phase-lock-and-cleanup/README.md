@@ -382,7 +382,7 @@ In webdron, with the transport running:
 Whether a small correction should shift or join is the owner's call, and the
 knob is live so both can be heard.
 
-## 9. Writing examples: read first, then run
+## 10. Writing examples: read first, then run
 
 The owner asked for an example that makes the difference between "shift" and
 "join" audible, and said the thing that matters about examples: they are read
@@ -423,7 +423,7 @@ The owner also asked for the policy to be settable in the player declaration,
 like `dur` or `room`. It is: `p1.play("x...", {dur: 1/4, relock: {small:
 "join"}})` — a policy like `quantise`, sticky, and never passed to the sink.
 
-## 10. The knobs, the examples, and what the examples found
+## 11. The knobs, the examples, and what the examples found
 
 The owner asked for the knobs to be uniform and for the examples to live in
 the repository rather than inside a patch.
