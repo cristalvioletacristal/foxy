@@ -87,6 +87,7 @@ const pending = new Map();
 let nextId = 1;
 const exceptions = [];
 const foxyErrors = [];
+const consoleLines = [];
 
 async function waitForJson(path, {method = "GET"} = {}) {
     for (let attempt = 0; attempt < 100; attempt += 1) {
@@ -152,6 +153,7 @@ async function run() {
             const text = payload.params.args
                 .map((arg) => arg.value ?? arg.description ?? arg.type)
                 .join(" ");
+            if (text.includes("[foxy]")) consoleLines.push(text);
             if (payload.params.type === "error" && text.includes("[foxy]")) foxyErrors.push(text);
         }
         if (payload.method === "Runtime.exceptionThrown") {
@@ -554,6 +556,63 @@ async function run() {
         `facade error did not reach status().lastError: ${JSON.stringify(lastError)}`,
     );
     assert(lastError.player === "p1", `facade error lost the player key: ${JSON.stringify(lastError)}`);
+
+    // ── The phase lock, with the host transport actually running ──
+    // The Foxy voice exists before the transport does — the case the owner
+    // found by ear. Loading a webdron pattern and evaluating it starts the
+    // transport; only then does the host have a grid to lock to.
+    await evaluate(`p1.play("x...x...x...x...", {dur: 1/4})`);
+    await sleep(500);
+    await evaluate(`window.webdronSetCode('d1: sd(s("bd ~ ~ ~")).out()')`);
+    await sleep(1500);
+
+    const phaseProbe = `(() => {
+        const transport = foxy.transportPosition();
+        const clock = foxy.session()?.clock;
+        const audio = foxy.audioStatus();
+        if (!transport || !clock || !audio) return {error: "no transport or session"};
+        // The host's grid in Foxy's terms: the host's placement origin and its
+        // rate in beats per second.
+        const reference = transport.cps * 4 * (audio.currentTime - transport.origin);
+        const bar = clock.barLength();
+        const raw = ((clock.now() - reference) % bar + bar) % bar;
+        return {
+            running: transport.running === true,
+            locked: foxy.phaseLock?.locked === true,
+            relocked: foxy.status().relock,
+            deltaBeats: Math.min(raw, bar - raw),
+            foxyBeat: Number(clock.now().toFixed(3)),
+            foxyOrigin: Number(clock.origin.toFixed(3)),
+            foxyBpm: Number(clock.bpm.toFixed(2)),
+            hostOrigin: Number((transport.origin ?? NaN).toFixed(3)),
+            hostCps: transport.cps,
+            reference: Number(reference.toFixed(3)),
+            audioTime: Number(audio.currentTime.toFixed(3)),
+        };
+    })()`;
+
+    const lock = await evaluate(phaseProbe);
+    assert(lock.running === true, `the host transport did not start: ${JSON.stringify(lock)}`);
+    assert(lock.locked === true, `Foxy did not lock to the host grid: ${JSON.stringify(lock)}`);
+    assert(lock.relocked, `the re-lock was not reported: ${JSON.stringify(lock)}`);
+    assert(
+        lock.deltaBeats < 0.1,
+        `the grids are not aligned after the transport started: ${JSON.stringify(lock)}\n` +
+            `      console: ${JSON.stringify(consoleLines.slice(-12))}`,
+    );
+
+    // A tempo change moves the host's grid. Foxy must follow it: the re-lock
+    // used to copy the host's origin, which is a hundred seconds off after a
+    // cps change — the owner heard that as a Foxy bar at a multiple of the
+    // editor's cycle.
+    await evaluate("setcps(2)");
+    await sleep(1500);
+    const afterTempo = await evaluate(phaseProbe);
+    assert(
+        afterTempo.deltaBeats < 0.1,
+        `a tempo change broke the alignment: ${JSON.stringify(afterTempo)}`,
+    );
+    console.log("phase lock:", JSON.stringify({lock, afterTempo}));
 
     console.log(
         JSON.stringify(

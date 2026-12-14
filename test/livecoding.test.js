@@ -199,25 +199,35 @@ describe("live session identity", () => {
     });
 
     it("catches up with a transport that started after the session", () => {
-        // Foxy's session exists; the transport starts a minute later, so the
-        // host's grid is a minute away from Foxy's own. The correction is that
-        // whole minute, and the voices join the bar rather than following the
-        // grid a minute into the future.
+        // Foxy's session exists; the transport starts later, so the host's grid
+        // is a minute away from Foxy's own. Only the *phase* matters: a whole
+        // number of bars is the same grid, so the correction is the fraction of
+        // a bar that is left — not the whole minute.
         let seconds = 0;
         const clock = new Clock({bpm: 120, meter: [4, 4], time: () => seconds});
         const scheduler = new Scheduler({clock, sink: () => {}});
         const session = createSession({clock, scheduler});
         session.play("p", "pads", [0], {dur: 1, quantise: false});
 
-        seconds = 60;
-        const hostOrigin = 60; // the transport's cycle 0 is now
+        seconds = 60.25;
+        const hostOrigin = 60.25; // the transport's cycle 0 is now
         const report = session.alignTo({origin: hostOrigin, rate: 0.5 * 4, at: seconds});
         assert.ok(report, "the transport start was not corrected");
-        assert.ok(Math.abs(report.deltaSeconds - 60) < 1e-6, `corrected by ${report.deltaSeconds} s`);
-        assert.equal(report.small, false, "a minute is not a small correction");
-        const player = session.player("p");
-        assert.equal(player.nextBeat % 4, 0, `the voice did not join the bar grid: ${player.nextBeat}`);
-        assert.ok(player.nextBeat <= 4, `the voice is still a minute away: ${player.nextBeat}`);
+        // 0.25 s at 120 bpm is half a beat: the half bar the two grids were
+        // apart. Correcting the whole minute would move the set a minute into
+        // the future.
+        assert.ok(
+            Math.abs(report.deltaSeconds - 0.25) < 1e-6,
+            `corrected by ${report.deltaSeconds} s, expected 0.25 s`,
+        );
+        // The grids agree afterwards: the difference is a whole number of bars.
+        const reference = 0.5 * 4 * (seconds - hostOrigin);
+        const difference = clock.now() - reference;
+        assert.ok(
+            Math.abs(difference % clock.barLength()) < 1e-6 ||
+                Math.abs(difference % clock.barLength() - clock.barLength()) < 1e-6,
+            `the grids are ${difference} beats apart`,
+        );
     });
 
     it("reports the re-lock and lets a voice choose its own policy", () => {

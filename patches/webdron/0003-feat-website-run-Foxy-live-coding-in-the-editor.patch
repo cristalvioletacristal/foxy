@@ -18,8 +18,8 @@ The `@foxy` alias points at the Foxy source next to this checkout; FOXY_SRC
 overrides it.
 ---
  packages/website/nuxt.config.ts         |  17 +
- packages/website/plugins/foxy.client.js | 525 ++++++++++++++++++++++++++++++++++++++++++
- 2 files changed, 542 insertions(+)
+ packages/website/plugins/foxy.client.js | 526 ++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 543 insertions(+)
  create mode 100644 packages/website/plugins/foxy.client.js
 
 diff --git a/packages/website/nuxt.config.ts b/packages/website/nuxt.config.ts
@@ -59,10 +59,10 @@ index 2498ed8..e614271 100644
        global: "globalThis",
 diff --git a/packages/website/plugins/foxy.client.js b/packages/website/plugins/foxy.client.js
 new file mode 100644
-index 0000000..c49d296
+index 0000000..c4cf063
 --- /dev/null
 +++ b/packages/website/plugins/foxy.client.js
-@@ -0,0 +1,525 @@
+@@ -0,0 +1,526 @@
 +/**
 + * Foxy livecoding bridge for webdron.
 + *
@@ -372,7 +372,8 @@ index 0000000..c49d296
 +            // keep the poll only as a fallback for a build without it.
 +            const applyTempo = (cps) => {
 +                try {
-+                    foxyModule.syncClockBpm(liveSession.clock, cps, beatsPerCycle);
++                    const bpm = foxyModule.syncClockBpm(liveSession.clock, cps, beatsPerCycle);
++                    console.log(`[foxy] tempo: ${cps} cps -> ${bpm} bpm`);
 +                } catch (error) {
 +                    console.error("[foxy] tempo sync:", error?.message ?? error);
 +                }

@@ -454,7 +454,15 @@ export class FoxySession {
         if (Math.abs(this.clock.bpm / 60 - beatsPerSecond) > 0.01 * beatsPerSecond) return null;
         const when = at === null ? this.clock.time() : Number(at);
         const reference = offset + beatsPerSecond * (when - value);
-        const errorBeats = this.clock.now() - reference;
+        // The grids agree when the difference is a whole number of bars: a
+        // numbering offset (the session and the host's transport started at
+        // different times) is not a phase error, and correcting it would move
+        // the grid by minutes. The correction is the smallest one that aligns
+        // them — the phase error within the bar.
+        const bar = this.clock.barLength();
+        const raw = this.clock.now() - reference;
+        let errorBeats = ((raw % bar) + bar) % bar;
+        if (errorBeats > bar / 2) errorBeats -= bar;
         if (Math.abs(errorBeats) < tolerance) return null;
         const deltaSeconds = errorBeats / beatsPerSecond;
         // The origin cannot be in the future: musical time would start before

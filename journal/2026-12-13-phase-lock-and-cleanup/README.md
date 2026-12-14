@@ -345,6 +345,27 @@ in beats per second). The test "corrects a tempo change by the phase error, not
 by adopting the host origin" pins both numbers: the correction is 43 ms, and
 Foxy's origin becomes 43 ms — not 100 s.
 
+### The second bug: the phase error was not a phase error
+
+The first correction was right in principle and wrong in two details, and the
+owner heard both.
+
+- **It measured the whole beat difference, not the phase.** The two grids
+  agree when their difference is a whole number of bars — a numbering offset
+  (Foxy's session and the host's transport started at different moments) is
+  not a phase error. The smoke measured a difference of 36 beats and "corrected"
+  it by nine seconds, which moved Foxy's playhead across its own tempo change
+  and silently changed the rate it ran at (120 bpm against the host's 240).
+  The correction is now the smallest one that aligns the bars.
+- **The map did not move with the origin.** The tempo history is a model of
+  the host's tempo, and the host moves its own history when it re-anchors.
+
+After both: the smoke asserts the lock for the first time — it starts the
+host's transport (a webdron pattern, `d1: sd(s("bd ~ ~ ~")).out()`, evaluated
+through the editor), checks that Foxy locked, that the re-lock was reported,
+and that the two grids are within a tenth of a beat — then changes the tempo
+and checks it again. Both read `deltaBeats: 0`.
+
 ### How to hear it
 
 In webdron, with the transport running:

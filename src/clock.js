@@ -110,6 +110,10 @@ export class Clock {
         }
         const before = this.now();
         const deltaSeconds = value - this.origin;
+        // The whole map moves with the origin: the tempo history is a model of
+        // the host's tempo, and the host moves its own history when it
+        // re-anchors. The playhead's beat number shifts by the same amount,
+        // so it stays in the same segment and keeps its rate.
         this.origin = value;
         return {deltaSeconds, shiftBeats: before - this.now()};
     }

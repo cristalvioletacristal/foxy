@@ -90,6 +90,19 @@ origin wholesale was the first implementation, and it was wrong by two orders
 of magnitude; the test in `test/livecoding.test.js` ("corrects a tempo change
 by the phase error, not by adopting the host origin") pins the difference.
 
+Two refinements the first measurement missed:
+
+- **The phase error is the error within a bar.** The two grids agree when
+  their difference is a whole number of bars, so a numbering offset (the
+  session and the host's transport started at different moments) is not a phase
+  error. Correcting it would move the grid by minutes — a minute of silence
+  for a set that started a minute before the transport. The correction is the
+  smallest one that aligns the bars.
+- **The map moves with the origin.** The tempo history is a model of the
+  host's tempo, and the host moves its own history when it re-anchors; the
+  playhead's beat number shifts with it and stays in the same segment, so the
+  rate it runs at does not change under the correction.
+
 ### The voices
 
 For a **small** shift nothing else is needed: the voices move with the grid.
