@@ -59,6 +59,10 @@ function createVoice(player) {
             player.setQuantise(policy);
             return voice;
         },
+        setRelock(policy) {
+            player.setRelock(policy);
+            return voice;
+        },
     };
     for (const key of ["clock", "scheduler", "playing", "synth", "nextBeat", "eventsPlayed", "errored"]) {
         Object.defineProperty(voice, key, {
@@ -110,6 +114,9 @@ export class FoxySession {
         this.clock = providedClock ?? new Clock({bpm, meter, time, latency, origin});
         this.defaultQuantise = defaultQuantise;
         this.updateQuantise = updateQuantise;
+        // The default re-lock policy: when a voice joins a new grid, what it
+        // plays when it joins, and what a sub-bar correction does (ADR 0006).
+        this.defaultRelock = {when: "bar", phase: "preserve", small: "shift", ...(options.relock ?? {})};
         this.onPlayerError = onPlayerError;
         this.players = new Map();
         this._voices = new WeakMap();
@@ -215,6 +222,15 @@ export class FoxySession {
      */
     setQuantise(name, policy) {
         this.player(name).setQuantise(policy);
+        return this;
+    }
+
+    /**
+     * Sticky per-player re-lock policy: when the voice joins a new grid, what
+     * it plays when it joins, and what a sub-bar correction does (ADR 0006).
+     */
+    setRelock(name, policy) {
+        this.player(name).setRelock(policy);
         return this;
     }
 
@@ -349,6 +365,64 @@ export class FoxySession {
         this._reportError(error, player);
     }
 
+    /**
+     * Move the session's grid to a new origin.
+     *
+     * The clock's origin *is* the grid: moving it moves every beat's audio
+     * time with it, so the voices follow (ADR 0006). The scheduler's baseline
+     * is rebased into the new domain and the sink reads the clock's origin
+     * live, so nothing is left on the old grid.
+     *
+     * A voice can also *join* the grid: its next step is placed on the new bar
+     * grid, keeping its place in the pattern (`phase: "preserve"`) or starting
+     * the pattern again (`phase: "restart"`).
+     *
+     * Options override the session default and a voice's own policy:
+     * - `when`: "bar" | "step" | "now" — when a voice joins
+     * - `phase`: "preserve" | "restart" — what it plays when it joins
+     * - `small`: "shift" | "join" — what a sub-bar correction does
+     */
+    reanchor(origin, options = {}) {
+        const previousOrigin = this.clock.origin;
+        const {deltaSeconds, shiftBeats} = this.clock.reanchor(origin);
+        this.scheduler.rebase(deltaSeconds);
+        const bar = this.clock.barLength();
+        const now = this.clock.now();
+        // A correction smaller than a beat is a shift: the voices move with
+        // the grid. A bigger one means the voices have to catch up and join.
+        const isSmall = Math.abs(shiftBeats) < 1;
+        const voices = [];
+        for (const player of this.players.values()) {
+            const policy = {...this.defaultRelock, ...(player.relock ?? {}), ...options};
+            const join = !isSmall || policy.small === "join";
+            if (!join || !player.playing) continue;
+            // Where the voice would be if it had followed the grid: its beat
+            // number minus the shift the playhead took.
+            const caughtUp = player.nextBeat - shiftBeats;
+            let target = Math.max(caughtUp, now);
+            if (policy.when === "bar") {
+                target = Math.ceil(target / bar) * bar;
+            } else if (policy.when === "step") {
+                const step = player.currentStepDuration();
+                if (step > 0) target = caughtUp + Math.ceil((target - caughtUp) / step) * step;
+            }
+            player.rebase({target, restart: policy.phase === "restart"});
+            voices.push({name: player.name, beat: target, restart: policy.phase === "restart"});
+        }
+        const report = {
+            at: now,
+            from: previousOrigin,
+            origin,
+            shiftBeats,
+            deltaSeconds,
+            small: isSmall,
+            voices,
+        };
+        this._lastRelock = report;
+        this._emit("relock", report);
+        return report;
+    }
+
     status() {
         const beat = this.clock.now();
         const barLength = this.clock.barLength();
@@ -371,6 +445,7 @@ export class FoxySession {
                       player: this._lastError.player,
                   }
                 : null,
+            relock: this._lastRelock ?? null,
         };
     }
 }

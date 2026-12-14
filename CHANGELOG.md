@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html) while pre-1.0.
 
+## [Unreleased]
+
+### Added
+
+- **The re-lock.** When the host's grid moves — a tempo change re-anchors the
+  host's own checkpoint, and a transport that starts later defines a new
+  cycle 0 — Foxy follows it instead of drifting away from it.
+  `session.reanchor(origin, options)` moves the clock, rebases the scheduler
+  and re-times the voices; a correction smaller than a beat shifts the voices
+  with the grid, a bigger one makes them join the new bar. The policy is
+  live and sticky, per voice and per session, like `quantise`: `when`
+  ("bar" | "step" | "now"), `phase` ("preserve" | "restart") and `small`
+  ("shift" | "join"). Every re-lock is reported in `status().relock` and
+  through the `relock` event (ADR 0006).
+
 ## [0.4.0] - 2026-12-13
 
 The live session, the voice facade, and a host that can line up with Foxy:
@@ -13,6 +28,7 @@ stops Foxy with the editor's own patterns, and the sink schedules an event at
 its musical time instead of a latency later.
 
 ### Added
+
 
 - `new Clock({origin})` — musical zero can be anchored to a host's grid instead
   of the moment the clock was created. A host with a running transport passes

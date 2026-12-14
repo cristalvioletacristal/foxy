@@ -158,6 +158,17 @@ work element-wise with patterns (`p.add(P([0, 1]))`).
   `tickSource`, `lateGrace` and `resumeAfter` options and pass them to the
   session, so a host using the documented adapters is not stuck with a
   throttled `setInterval`.
+- A **host grid** can be adopted and followed. `Clock#reanchor(origin)` moves
+  the grid: the tempo map is relative to the origin, so moving it moves every
+  beat's audio time with it and the players follow. `Scheduler#rebase(delta)`
+  moves the scheduler's baseline into the new domain, and the sink reads the
+  clock's origin live, so nothing is left on the old grid.
+  `session.reanchor(origin, options)` does all of it for a session and reports
+  what it did (`status().relock`, the `relock` event). A correction smaller than
+  a beat is a *shift*: the voices move with the grid. A bigger one makes the
+  voices *join* the new bar grid — the policy says when (`when`: "bar" |
+  "step" | "now") and whether the pattern keeps its place (`phase`: "preserve" |
+  "restart"), per voice and per session, like `quantise` (ADR 0006).
 - A sink's deadline lives in the **clock's** time domain: `createSuperdoughSink`
   defaults its audio origin to the audio time of the clock's origin, and clamps
   a deadline already in the past to "now", so a slightly late step still sounds.

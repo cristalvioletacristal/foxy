@@ -278,8 +278,40 @@ detects start, stop, restart and a tempo change, and the plugin polls
 already. The build goes on polling; the event would be a one-line upgrade and
 another upstreamable patch (issue #6).
 
+### Round 3 — the last decisions
+
+| Question | Decision |
+| --- | --- |
+| Should a small shift ignore the moment policy? | **Configurable, defaulting to exempt.** The owner wants to hear it before fixing the default, so the knob is live (`small`: "shift" \| "join"). |
+| What does the core API look like? | **(b)** — a mechanical operation plus sticky policies: `session.reanchor(origin, options)`, `session.setRelock(name, policy)`, `voice.setRelock(policy)`, with a session default. |
+| What happens to the voices that are not simply playing? | **(a)** — they all move with the grid: a staged update is re-timed, a stopped voice keeps its definition and re-times when it next starts, a voice that never played is untouched. |
+
+### What was built
+
+- `Clock#reanchor(origin)` moves the grid and reports how far it moved
+  (seconds) and how much the playhead's beat number changed. The tempo map is
+  relative to the origin, so moving it moves every beat's audio time with it —
+  the players keep their beat numbers and follow. That is the whole of the
+  small correction.
+- `Scheduler#rebase(deltaSeconds)` moves the scheduler's baseline into the new
+  domain; without it the "never rewind" clamp pins the scheduler to the old
+  grid and the session goes silent.
+- The superdough sink reads the clock's origin **live** (the offset between
+  the sink's audio time and the clock's is measured once), so deadlines follow
+  a moved grid instead of being frozen at construction.
+- `session.reanchor(origin, options)` does all of it for a session: the grid,
+  the scheduler, and the voices. A correction smaller than a beat is a
+  *shift*; a bigger one makes the voices *join* the new bar grid — the policy
+  decides when (`when`) and whether the pattern keeps its place (`phase`).
+- `player.rebase({target, restart})` moves a voice (and its staged update) onto
+  the new grid; `player.setRelock(policy)` is the sticky per-voice policy,
+  `session.setRelock(name, policy)` the session's spelling of it.
+- The webdron plugin watches the host's grid on every tick and asks the session
+  to follow, logging one line when it does.
+- Everything is reported: `status().relock` and the `relock` event.
+
 ### Still open
 
-The default moment (when no policy is set), the shape of the core API, and
-what happens to a staged update or a stopped voice during a re-lock. Then the
-ADR, and the implementation.
+The `small` default, which the owner will settle by ear. And the upstream
+transport lifecycle event, which is an optimisation rather than a dependency:
+polling already detects every trigger.

@@ -209,6 +209,10 @@ Changes inside `webdron/` are allowed **only** for Foxy support.
     player's next bar is the host's next bar, and its sink deadlines sit at the
     host origin. A constant offset on the `time` provider is **not** an anchor
     (it cancels in `timestamp`).
+15. A clock whose origin moves (`reanchor`) takes everything with it: the
+    scheduler keeps ticking, no step is replayed or dropped, and the voices
+    either move with the grid (a sub-bar correction) or join the new bar grid
+    (a bigger one). The re-lock is reported in `status().relock`.
 
 ## Decisions confirmed for v0.4
 

@@ -153,7 +153,8 @@ it to the editor.
   new tempo (the tempo event already does this) — but a *phase* change in the
   host (a transport restart, or a transport that starts *after* the Foxy
   session was created) would move the host's cycle 0 under Foxy's feet. The
-  lock is read once, at session creation, so it would be stale.
+  lock is read once, at session creation, so it would be stale. (The re-lock
+  is designed in [ADR 0006](0006-re-lock-when-the-host-grid-moves.md).)
   - Re-reading it is not a one-line change: every player's `nextBeat` is an
     absolute beat number, so moving the clock's origin under a playing session
     would leave the players scheduled in the future (silence) or in the past.

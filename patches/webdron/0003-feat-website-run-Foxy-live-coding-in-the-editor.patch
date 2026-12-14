@@ -18,8 +18,8 @@ The `@foxy` alias points at the Foxy source next to this checkout; FOXY_SRC
 overrides it.
 ---
  packages/website/nuxt.config.ts         |  17 +
- packages/website/plugins/foxy.client.js | 464 ++++++++++++++++++++++++++++++++++++++++++
- 2 files changed, 481 insertions(+)
+ packages/website/plugins/foxy.client.js | 518 ++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 535 insertions(+)
  create mode 100644 packages/website/plugins/foxy.client.js
 
 diff --git a/packages/website/nuxt.config.ts b/packages/website/nuxt.config.ts
@@ -59,10 +59,10 @@ index 2498ed8..e614271 100644
        global: "globalThis",
 diff --git a/packages/website/plugins/foxy.client.js b/packages/website/plugins/foxy.client.js
 new file mode 100644
-index 0000000..343432d
+index 0000000..acc18c3
 --- /dev/null
 +++ b/packages/website/plugins/foxy.client.js
-@@ -0,0 +1,464 @@
+@@ -0,0 +1,518 @@
 +/**
 + * Foxy livecoding bridge for webdron.
 + *
@@ -279,6 +279,37 @@ index 0000000..343432d
 +                origin: hostOrigin,
 +            });
 +
++            // Follow the host's grid when it moves (ADR 0006). The correction
++            // is the session's business: a small move shifts the voices with
++            // the grid, a big one makes them join the bar.
++            const watchHostGrid = () => {
++                const transport =
++                    typeof core.transportPosition === "function" ? core.transportPosition() : null;
++                const value = transport?.origin;
++                if (!transport?.running || typeof value !== "number" || !Number.isFinite(value)) return;
++                const delta = value - clock.origin;
++                if (Math.abs(delta) < 1e-6) return;
++                try {
++                    const report = liveSession.reanchor(value);
++                    foxy.phaseLock = {
++                        locked: true,
++                        originAtLock: report.origin,
++                        hostRunning: true,
++                        relocked: {
++                            at: report.at,
++                            shiftBeats: report.shiftBeats,
++                            deltaSeconds: report.deltaSeconds,
++                        },
++                    };
++                    console.log(
++                        `[foxy] re-locked to the host grid: ${report.deltaSeconds.toFixed(3)} s, ` +
++                            `${report.shiftBeats.toFixed(2)} beats`,
++                    );
++                } catch (error) {
++                    console.error("[foxy] re-lock:", error?.message ?? error);
++                }
++            };
++
 +            const liveSession = foxyModule.createSession({
 +                clock,
 +                lookahead: 0.1,
@@ -287,7 +318,16 @@ index 0000000..343432d
 +                // Drive the scheduler from webdron's audio-thread clock. A
 +                // setInterval tick is throttled in a background tab; the
 +                // worklet keeps ticking on the real-time thread.
-+                tickSource: (callback) => core.onClockTick(callback),
++                //
++                // The host's grid can move under Foxy: a tempo change
++                // re-anchors the host's own checkpoint, and a transport that
++                // starts (or restarts) later defines a new cycle 0. Watch it
++                // on every tick and ask the session to follow (ADR 0006).
++                tickSource: (callback) =>
++                    core.onClockTick(() => {
++                        watchHostGrid();
++                        callback();
++                    }),
 +                onError: (payload) => {
 +                    console.error(`[foxy] ${payload?.player ?? "session"}:`, payload?.error?.message ?? payload?.error);
 +                },
@@ -430,6 +470,9 @@ index 0000000..343432d
 +            setQuantise(policy) {
 +                return onSession((live) => live.voice(key).setQuantise(policy));
 +            },
++            setRelock(policy) {
++                return onSession((live) => live.voice(key).setRelock(policy));
++            },
 +        };
 +        facades.set(key, api);
 +        return api;
@@ -469,6 +512,13 @@ index 0000000..343432d
 +    foxy.setBpm = (value, options) => {
 +        ensureSession()
 +            .then((live) => live.setBpm(value, options))
++            .catch(report);
++        return foxy;
++    };
++
++    foxy.setRelock = (name, policy) => {
++        ensureSession()
++            .then((live) => live.setRelock(name, policy))
 +            .catch(report);
 +        return foxy;
 +    };
@@ -515,6 +565,10 @@ index 0000000..343432d
 +            },
 +            setQuantise(policy) {
 +                foxy(name).setQuantise(policy);
++                return player;
++            },
++            setRelock(policy) {
++                foxy(name).setRelock(policy);
 +                return player;
 +            },
 +        };

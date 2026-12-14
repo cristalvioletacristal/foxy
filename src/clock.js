@@ -86,6 +86,34 @@ export class Clock {
         return this.secondsToBeats(this.timestamp);
     }
 
+    /**
+     * Move the clock's origin to a new grid.
+     *
+     * The tempo map is relative to the origin, so moving the origin moves
+     * every beat's audio time with it: the players keep their beat numbers
+     * and follow the grid. That is what makes a small correction small
+     * (ADR 0006).
+     *
+     * Returns how far the grid moved, in seconds, and how much the playhead's
+     * beat number changed. The scheduler's baseline and the players have to
+     * be told about the first; the second is what a voice that has to *join*
+     * the grid is measured against.
+     */
+    reanchor(origin) {
+        const value = Number(origin);
+        if (typeof origin !== "number" || !Number.isFinite(value)) {
+            throw new RangeError(`clock origin must be a finite time, got ${origin}`);
+        }
+        const now = this.time();
+        if (value > now + EPSILON) {
+            throw new RangeError("clock origin cannot be later than now; musical time would start before zero");
+        }
+        const before = this.now();
+        const deltaSeconds = value - this.origin;
+        this.origin = value;
+        return {deltaSeconds, shiftBeats: before - this.now()};
+    }
+
     secondsToBeats(seconds) {
         const value = Number(seconds);
         const segment = this._segmentAtSeconds(value);
@@ -340,6 +368,21 @@ export class Scheduler {
         const unsubscribe = this._unsubscribe;
         this._unsubscribe = null;
         if (unsubscribe) unsubscribe();
+        return this;
+    }
+
+    /**
+     * Move the scheduler's baseline after the clock's origin moved.
+     *
+     * The baseline lives in the origin-relative domain (`clock.timestamp`), so
+     * moving the origin by `deltaSeconds` moves that domain by the same
+     * amount. Without this the "never rewind" clamp would pin the scheduler
+     * to the old grid and the session would go silent (ADR 0006).
+     */
+    rebase(deltaSeconds) {
+        const delta = Number(deltaSeconds);
+        if (!Number.isFinite(delta)) throw new TypeError("Scheduler.rebase needs a finite delta");
+        if (Number.isFinite(this._lastSeconds)) this._lastSeconds -= delta;
         return this;
     }
 }

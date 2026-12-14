@@ -117,6 +117,9 @@ export class Player {
         this.playing = false;
         this.stopping = false;
         this.eventsPlayed = 0;
+        // This player's own re-lock policy (when it joins a new grid, what it
+        // plays when it joins). Null means the session default applies.
+        this.relock = null;
         this.pending = null;
         this.errored = null;
         // Raw players keep the historical "start now" default. A session sets
@@ -153,6 +156,39 @@ export class Player {
      */
     currentStepDuration() {
         return this._duration(this.step, this.nextBeat);
+    }
+
+    /**
+     * Move this player onto a new grid.
+     *
+     * `target` is the beat the next step should land on. `null` means the
+     * player keeps its beat number: when the clock's origin moves, the beat
+     * numbers stay and the audio time moves with the grid (ADR 0006) — that is
+     * the small correction.
+     *
+     * A staged update carries an absolute beat too, so it moves with the
+     * player.
+     */
+    /**
+     * This player's re-lock policy, merged into the given one.
+     *
+     * `when`: "bar" | "step" | "now" — when the voice joins a new grid.
+     * `phase`: "preserve" | "restart" — whether it keeps its place in the
+     * pattern or starts it again.
+     * `small`: "shift" | "join" — what a sub-bar correction does.
+     */
+    setRelock(policy) {
+        this.relock = {...(this.relock ?? {}), ...(policy ?? {})};
+        return this.relock;
+    }
+
+    rebase({target = null, restart = false} = {}) {
+        if (target === null) return this;
+        const delta = target - this.nextBeat;
+        this.nextBeat = target;
+        if (restart) this.step = 0;
+        if (this.pending) this.pending.atBeat += delta;
+        return this;
     }
 
     /**

@@ -236,14 +236,32 @@ export function createSuperdoughSink(options = {}) {
   // "when the sink was created" is not added to every deadline. A clock
   // without a `timestamp` cannot be placed in that domain and falls back to
   // the sink's own creation time.
-  const clockTimestamp = Number(clock.timestamp);
-  const originAudio =
-    options.originAudio === undefined
-      ? getTime() - (Number.isFinite(clockTimestamp) ? clockTimestamp : 0)
-      : Number(options.originAudio);
-  if (!Number.isFinite(originAudio)) {
+  //
+  // The origin is read *live* (the clock's own), not frozen at construction:
+  // a clock whose origin moves (a host re-locking the grid, ADR 0006) must
+  // take its deadlines with it.
+  const explicitOriginAudio =
+    options.originAudio === undefined ? null : Number(options.originAudio);
+  if (explicitOriginAudio !== null && !Number.isFinite(explicitOriginAudio)) {
     throw new TypeError("createSuperdoughSink needs a finite originAudio");
   }
+  // The offset between the sink's audio time and the clock's own, measured
+  // once: in one domain it is zero, and it bridges a sink whose getTime is
+  // offset from the clock's time provider.
+  const clockOriginAtCreation = Number(clock.origin);
+  const clockTimestampAtCreation = Number(clock.timestamp);
+  const originOffset =
+    getTime() -
+    (Number.isFinite(clockTimestampAtCreation) ? clockTimestampAtCreation : 0) -
+    (Number.isFinite(clockOriginAtCreation) ? clockOriginAtCreation : 0);
+  const originAudio = () => {
+    if (explicitOriginAudio !== null) return explicitOriginAudio;
+    // The clock's origin is read live, not frozen at construction: a clock
+    // whose origin moves (a host re-locking the grid, ADR 0006) must take
+    // its deadlines with it.
+    const clockOrigin = Number(clock.origin);
+    return originOffset + (Number.isFinite(clockOrigin) ? clockOrigin : 0);
+  };
   const beatsPerCycle = options.beatsPerCycle === undefined ? 4 : Number(options.beatsPerCycle);
   if (!Number.isFinite(beatsPerCycle) || beatsPerCycle <= 0) {
     throw new RangeError("createSuperdoughSink needs a positive beatsPerCycle");
@@ -274,7 +292,7 @@ export function createSuperdoughSink(options = {}) {
           ? clock.beatDuration(beats, event.beat ?? 0)
           : clock.beatsToSeconds(beats);
       const delaySeconds = durationAt(event.delay ?? 0);
-      const deadline = originAudio + (event.seconds ?? 0) + delaySeconds;
+      const deadline = originAudio() + (event.seconds ?? 0) + delaySeconds;
       // A step that is slightly late still sounds: clamp its deadline to now
       // instead of handing the audio backend a time in the past.
       const when = Math.max(getTime(), deadline);

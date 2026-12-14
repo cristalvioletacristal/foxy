@@ -103,6 +103,80 @@ describe("live session identity", () => {
         assert.equal(events[0].beat, 24);
     });
 
+    it("moves the voices with the grid when the host grid moves a little", () => {
+        // A tempo change moves the host's grid by a fraction of a beat. The
+        // voices follow it: their beat numbers stay, so their audio time moves
+        // with the grid (ADR 0006).
+        let seconds = 0;
+        const clock = new Clock({bpm: 120, meter: [4, 4], time: () => seconds});
+        const events = [];
+        const scheduler = new Scheduler({clock, sink: (event) => events.push(event)});
+        const session = createSession({clock, scheduler});
+        session.play("p", "pads", [0], {dur: 1, quantise: false});
+        scheduler.tick(0);
+        assert.equal(events.length, 1);
+        assert.equal(events[0].beat, 0);
+
+        seconds = 0.1;
+        const report = session.reanchor(0.1);
+        assert.equal(report.small, true);
+        assert.ok(Math.abs(report.shiftBeats - 0.2) < 1e-9, `shift was ${report.shiftBeats}`);
+        assert.equal(clock.origin, 0.1);
+
+        // The next step keeps its beat number, so it lands a tenth of a second
+        // later: the grid moved, and the voice moved with it.
+        seconds = 1;
+        scheduler.tick();
+        const player = session.player("p");
+        assert.equal(player.nextBeat, 3);
+        // Beat 3 was at audio time 1.5 before the move and 1.6 after it: the
+        // grid moved, and the voice moved with it.
+        assert.ok(Math.abs(clock.origin + clock.beatsToSeconds(player.nextBeat) - 1.6) < 1e-9);
+    });
+
+    it("joins a voice to the new bar grid when the host grid moves a long way", () => {
+        // The transport started after Foxy: the host's cycle 0 is now, and the
+        // voices have to catch up and join the bar grid instead of following
+        // the grid ten seconds into the future.
+        let seconds = 0;
+        const clock = new Clock({bpm: 120, meter: [4, 4], time: () => seconds});
+        const events = [];
+        const scheduler = new Scheduler({clock, sink: (event) => events.push(event)});
+        const session = createSession({clock, scheduler});
+        session.play("p", "pads", [0], {dur: 1, quantise: false});
+        scheduler.tick(0);
+
+        seconds = 10;
+        const report = session.reanchor(10);
+        assert.equal(report.small, false);
+        const player = session.player("p");
+        assert.equal(player.nextBeat % 4, 0, `the voice did not join the bar grid: ${player.nextBeat}`);
+        assert.ok(player.nextBeat <= 4, `the voice is still ten seconds away: ${player.nextBeat}`);
+    });
+
+    it("reports the re-lock and lets a voice choose its own policy", () => {
+        let seconds = 0;
+        const clock = new Clock({bpm: 120, meter: [4, 4], time: () => seconds});
+        const scheduler = new Scheduler({clock, sink: () => {}});
+        const session = createSession({clock, scheduler});
+        const seen = [];
+        session.on("relock", (payload) => seen.push(payload));
+
+        session.play("p", "pads", [0], {dur: 1, quantise: false});
+        // This voice wants to restart its pattern when it joins.
+        session.setRelock("p", {phase: "restart"});
+
+        seconds = 10;
+        const report = session.reanchor(10);
+        assert.equal(seen.length, 1);
+        assert.equal(seen[0].origin, 10);
+        assert.equal(seen[0].from, 0);
+        assert.equal(seen[0].voices.length, 1);
+        assert.equal(seen[0].voices[0].restart, true);
+        assert.equal(session.player("p").step, 0, "the pattern did not restart");
+        assert.equal(session.status().relock.origin, 10);
+    });
+
     it("honours quantise:false for an immediate start", () => {
         const r = rig();
         r.session.play("p", "pads", [0], {dur: 1, quantise: false});

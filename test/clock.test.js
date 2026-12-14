@@ -115,6 +115,53 @@ describe("Clock", () => {
         assert.ok(Math.abs(hostBeat - foxyBeat) < 1e-9, `phase drifted: ${foxyBeat} vs ${hostBeat}`);
     });
 
+    it("moves the whole grid when the origin moves", () => {
+        let seconds = 500;
+        const clock = new Clock({bpm: 120, time: () => seconds, origin: 490});
+        // Beat 20 is at audio time 500 (the origin plus ten seconds).
+        assert.equal(clock.beatsToSeconds(20), 10);
+        seconds = 500.1;
+        const report = clock.reanchor(490.1);
+        // The grid moved a tenth of a second later, so every beat's audio time
+        // moved with it, and the playhead's beat number shrank by the same
+        // amount (a tenth of a second at 120 bpm is a fifth of a beat).
+        assert.ok(Math.abs(report.deltaSeconds - 0.1) < 1e-9, `delta was ${report.deltaSeconds}`);
+        assert.ok(Math.abs(report.shiftBeats - 0.2) < 1e-9, `shift was ${report.shiftBeats}`);
+        assert.equal(clock.origin, 490.1);
+        assert.equal(clock.beatsToSeconds(20), 10);
+        assert.equal(clock.origin + clock.beatsToSeconds(20), 500.1);
+    });
+
+    it("refuses to re-anchor into the future", () => {
+        const clock = new Clock({bpm: 120, time: () => 10, origin: 0});
+        assert.throws(() => clock.reanchor(11), RangeError);
+        assert.throws(() => clock.reanchor("soon"), RangeError);
+        assert.equal(clock.origin, 0);
+    });
+
+    it("keeps the scheduler ticking after the clock is re-anchored", () => {
+        let seconds = 0;
+        const clock = new Clock({bpm: 120, meter: [4, 4], time: () => seconds});
+        const events = [];
+        const scheduler = new Scheduler({clock, sink: (event) => events.push(event)});
+        const player = new Player("p1", {clock, scheduler});
+        player.play("play", "xxxx", {dur: 1});
+
+        scheduler.tick(0);
+        assert.equal(events.length, 1);
+
+        // The host's grid moves a tenth of a second later. Without a rebased
+        // baseline the scheduler's "never rewind" clamp would pin it to the
+        // old grid and the session would go silent.
+        seconds = 0.1;
+        const {deltaSeconds} = clock.reanchor(0.1);
+        scheduler.rebase(deltaSeconds);
+        seconds = 1;
+        scheduler.tick();
+        assert.equal(events.length, 3, "the scheduler stopped after a re-anchor");
+        assert.equal(events[1].beat, 1);
+    });
+
     it("rejects an origin that is not a finite time in the past", () => {
         assert.throws(() => new Clock({time: () => 10, origin: 11}), RangeError);
         assert.throws(() => new Clock({time: () => 10, origin: Number.NaN}), RangeError);
