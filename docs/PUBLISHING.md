@@ -99,7 +99,7 @@ wiring. Run it by hand before a release.
 
 ## Release checklist
 
-1. `npm test` — 155 tests, 0 fail.
+1. `npm test` — 199 tests, 0 fail.
 2. `npm run test:webdron` — needs the webdron dev server and Chromium.
    Wiring evidence only; the audible check stays human.
 3. Update `CHANGELOG.md`: fold `[Unreleased]` into the new version, and bump

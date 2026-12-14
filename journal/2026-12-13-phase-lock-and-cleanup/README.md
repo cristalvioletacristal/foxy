@@ -30,9 +30,10 @@ smoke now removes it in `finally`, and the 97 were deleted.
 
 Cleaned: the HTTP server and its wrapper were killed, the dev stack was
 restarted from a fresh build of the patch series (twice, see §4), the scratch
-directories and Chrome profiles were deleted (`/tmp/opencode` → 1.7 GB, keeping
-the Strudel clone that `docs/REQUIREMENTS.md` cites). `webdron.bak/` stays for
-now.
+directories and Chrome profiles were deleted (`/tmp/opencode` → 1.7 GB at the
+time, keeping the Strudel clone that `docs/REQUIREMENTS.md` cites; it is
+larger again after the series rebuilds, which is the cost of checking the
+series). `webdron.bak/` stays for now.
 
 ## 2. ADR 0005's mechanism was a no-op
 
@@ -72,7 +73,7 @@ The real mechanism is an explicit origin option: `new Clock({origin})`, where
   SPEC clock contract, RUNNING phase-lock rules and smoke caveat, LIVECODING
   contract item 14, REQUIREMENTS R13, ROADMAP, TODO, CHANGELOG.
 
-## 4. Verification
+## 4. Verification (as of the phase-lock pass — the smoke grew afterwards)
 
 - `npm test` → **189 pass, 0 fail** (181 before; eight new).
 - New tests: an origin anchors the playhead; a time-provider offset does not
@@ -190,11 +191,16 @@ The project had a journal and a roadmap but no place to *ask for work*. GitHub
 issues are now the tracker:
 
 - the stray "." issue was deleted;
-- seven issues carry the backlog (re-lock on transport start, the audible
-  rehearsal, synth mapping, packaging and the npm decision, the upstream
-  Codeberg proposal, Flok, and the tracker/journal/ADR split itself);
-- seven labels describe the kind of work (`live-coding`, `audio`,
-  `phase-lock`, `webdron-host`, `release`, `needs-audible-check`, `decision`).
+- the tracker carries the backlog: at the close of the day sixteen issues were
+  open (#2–#17) — the re-lock, the audible rehearsal, synth mapping, packaging
+  and the npm decision, the upstream Codeberg proposal, Flok, the host seam,
+  the sample map, the tracker/journal/ADR split, and the pedagogy work (the
+  example guidelines, the knob documentation, the `cue` rename, the knobs'
+  form, the interactive documentation, the examples' musical content and
+  `foxy-doctor`);
+- eight labels describe the kind of work (`live-coding`, `audio`,
+  `phase-lock`, `webdron-host`, `release`, `needs-audible-check`, `decision`,
+  `tooling`).
 
 The split is written down in `CONTRIBUTING.md`: an issue is a task, a journal
 entry is a session, an ADR is a decision. The journal stays.

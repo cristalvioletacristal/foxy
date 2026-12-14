@@ -207,7 +207,7 @@ rebuild found that the series had been missing the `@foxy` alias the plugin
 imports; that is fixed in the website patch
 ([HOST-SEAMS.md](HOST-SEAMS.md#checkout-vs-patch-series)).
 
-**Source of truth.** `patches/webdron/` (all five patches and its `README.md`);
+**Source of truth.** `patches/webdron/` (all six patches and its `README.md`);
 [HOST-SEAMS.md](HOST-SEAMS.md); [WEBDRON-INTEGRATION.md](WEBDRON-INTEGRATION.md).
 
 **Status.** partially met.
@@ -454,6 +454,22 @@ the clock's `time` provider (the ADR's first draft) is a no-op, because
 change, no playhead jump), `test/livecoding.test.js` (the next host bar) and
 `test/superdough-sink.test.js` (one time domain), plus the audible A/B still
 listed as open under R13.
+
+### 5. Re-locking when the host grid moves (settled)
+
+**Settled:** the session follows the host's grid —
+[ADR 0006](adr/0006-re-lock-when-the-host-grid-moves.md), decided by a
+grilling and recorded in
+[the journal](../journal/2026-12-13-phase-lock-and-cleanup/README.md).
+
+The correction is *measured* (the phase error within a bar) and never copied
+from the host's origin — a host whose tempo changed has a piecewise map, so
+its origin is not its grid. A voice can move with the grid (`small: "shift"`)
+or join it and land on the downbeat (`small: "join"`); the policy is sticky
+per voice, like `quantise`.
+
+**What is still open:** the `small` default, which the owner settles by ear
+(issue #2), and the form of the option (issue #14).
 
 ---
 

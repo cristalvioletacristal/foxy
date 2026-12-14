@@ -149,22 +149,12 @@ it to the editor.
 
 ## Follow-ups
 
-- If the host's tempo changes while Foxy is locked, the bar grid follows the
-  new tempo (the tempo event already does this) — but a *phase* change in the
-  host (a transport restart, or a transport that starts *after* the Foxy
-  session was created) would move the host's cycle 0 under Foxy's feet. The
-  lock is read once, at session creation, so it would be stale. (The re-lock
-  is designed in [ADR 0006](0006-re-lock-when-the-host-grid-moves.md).)
-  - Re-reading it is not a one-line change: every player's `nextBeat` is an
-    absolute beat number, so moving the clock's origin under a playing session
-    would leave the players scheduled in the future (silence) or in the past.
-    A re-lock therefore needs a session-level rebase (move `origin` *and*
-    shift every player's cursor by the same delta), or a deliberate
-    stop-and-recreate on transport restart.
-  - Until that exists: start the host transport before the first Foxy
-    evaluation. `foxy.transportPosition().running` tells a performer whether a
-    transport exists; it does **not** tell them whether Foxy locked to it (a
-    session created before the transport keeps its own origin).
+- A *phase* change in the host — a transport restart, or a transport that
+  starts after the Foxy session was created — moves the host's cycle 0 under
+  Foxy's feet, and the lock read at session creation goes stale. This is
+  implemented in [ADR 0006](0006-re-lock-when-the-host-grid-moves.md): the
+  session follows the host's grid, the voices are re-timed onto it, and the
+  correction is reported in `status().relock`.
 - The lock is currently a host-adapter decision. If Foxy is to be
   synchronisable with Strudel in *any* host — not only webdron — the phase
   concept belongs in Foxy's core as something a host can set, with webdron as

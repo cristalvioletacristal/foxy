@@ -116,7 +116,7 @@ call is declared to take plain strings.
 
 `patches/webdron/` is the source of truth. `webdron/` is a gitignored local
 build produced by `tools/setup-webdron.sh`. It has now been rebuilt from the
-series (upstream at the pinned base, all five patches, submodules, then
+series (upstream at the pinned base, all six patches, submodules, then
 `pnpm install`, `pnpm build:core`, `pnpm dev`), so it no longer carries
 webdron's pre-series fork history. The previous checkout is kept aside as
 `webdron.bak/`; whether to keep it is still open.
@@ -125,8 +125,8 @@ Before that rebuild the checkout had drifted from the series:
 
 | Concern | Old checkout `webdron/` | Patch series `patches/webdron/` (authoritative) |
 | --- | --- | --- |
-| orbit → master wiring | keeps a helper `connectOrbitToMaster` (`webdron/packages/core/audio.mjs:185-189`) | Foxy reserves and wires its own orbit (`0001-*:44-45`, `0003-*:172-173`) |
-| play-argument interpretation | plugin-local `normalizePlayArgs` (`webdron/packages/website/plugins/foxy.client.js:155-171`) | removed; delegates to Foxy's `session.voice(name).play(...)` (`0003-*:241-246,259`) |
+| orbit → master wiring | keeps a helper `connectOrbitToMaster` (`webdron/packages/core/audio.mjs:185-189`) | Foxy reserves and wires its own orbit (`0001-*:44-45`, `0003-*:235-238`) |
+| play-argument interpretation | plugin-local `normalizePlayArgs` (`webdron/packages/website/plugins/foxy.client.js:155-171`) | removed; delegates to Foxy's `session.voice(name).play(...)` (`0003-*:467`) |
 
 Read the patch series, not the checkout, when the two disagree.
 
@@ -134,20 +134,23 @@ Read the patch series, not the checkout, when the two disagree.
 
 `tools/webdron-smoke.mjs` drives Chromium over CDP:
 
-- It dispatches real key events (`tools/webdron-smoke.mjs:131-144`) and
+- It dispatches real key events (`tools/webdron-smoke.mjs:202-214`) and
   `Ctrl+Shift+Enter` to evaluate the document through the real editor/compiler
-  path (`tools/webdron-smoke.mjs:331-390`).
+  path (`tools/webdron-smoke.mjs:476-489`, and `650-669` for the examples).
 - It defines `schedulingVerified` as `eventsPlayed > 0`
-  (`tools/webdron-smoke.mjs:188`).
-- It reports the ADR 0005 phase lock (`tools/webdron-smoke.mjs:296-325`): when
-  the host transport is running it asserts the lock's bar-phase delta; headless
-  Chromium never starts the transport, so in practice it reports
-  `phaseLock.verified: "fallback"` and asserts nothing about the lock. Neither
-  outcome is audible evidence.
-- It also checks the teaching example chips (`foxy characters`, `foxy
-  patterns`, `foxy quantise`, `foxy timevar`, `foxy phase lock`) and that the
-  editor globals expose `foxy.V`, `foxy.P`, `foxy.TimeVar` and
-  `foxy.parsePlayString`.
+  (`tools/webdron-smoke.mjs:270`).
+- It asserts the **phase lock** (`tools/webdron-smoke.mjs:572-641`): it starts
+  webdron's own transport (a webdron pattern evaluated through the editor),
+  then checks that Foxy locked, that the re-lock was reported, and that the
+  two grids are within a tenth of a beat — and again after a tempo change.
+  Both read `deltaBeats: 0`.
+- It loads **every** example chip (`foxy characters`, `foxy controls`, `foxy
+  drums`, `foxy live set`, `foxy patterns`, `foxy phase lock`, `foxy quantise`,
+  `foxy relock`, `foxy synth`, `foxy timevar`), evaluates each through the
+  real editor path (`tools/webdron-smoke.mjs:691-724`) and fails if one
+  leaves an error in the session or prints one to the console.
+- It checks that the editor globals expose `foxy.V`, `foxy.P`, `foxy.TimeVar`
+  and `foxy.parsePlayString`, and that `Ctrl+.` silences Foxy's voices.
 
 It **cannot** verify audibility, timing accuracy, drift, or worklet tick
 behaviour. Headless Chromium can freeze `AudioContext.currentTime` when no audio

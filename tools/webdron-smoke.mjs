@@ -99,6 +99,13 @@ let nextId = 1;
 const exceptions = [];
 const foxyErrors = [];
 const consoleLines = [];
+// Every console error the page printed, not only Foxy's own. A line the
+// editor refuses (a built-in name, a syntax error) is reported this way and
+// never reaches the session, so this is the only place it can be caught.
+const consoleErrors = [];
+// The editor's own canvas throws these on a headless machine; they are
+// webdron's noise, not the example's fault.
+const IGNORED_CONSOLE_NOISE = ["regl", "hydra"];
 
 async function waitForJson(path, {method = "GET"} = {}) {
     for (let attempt = 0; attempt < 100; attempt += 1) {
@@ -164,8 +171,13 @@ async function run() {
             const text = payload.params.args
                 .map((arg) => arg.value ?? arg.description ?? arg.type)
                 .join(" ");
-            if (text.includes("[foxy]")) consoleLines.push(text);
-            if (payload.params.type === "error" && text.includes("[foxy]")) foxyErrors.push(text);
+            if (payload.params.type === "error") {
+                consoleErrors.push(text);
+                if (!IGNORED_CONSOLE_NOISE.some((noise) => text.includes(noise))) {
+                    if (text.includes("[foxy]")) foxyErrors.push(text);
+                }
+            }
+            consoleLines.push(text);
         }
         if (payload.method === "Runtime.exceptionThrown") {
             const details = payload.params.exceptionDetails;
@@ -554,7 +566,6 @@ async function run() {
     );
     console.log("Ctrl+. silenced Foxy:", JSON.stringify(afterStop));
 
-    assert(exceptions.length === 0, `page exceptions: ${exceptions.join("; ")}`);
     assert(foxyErrors.length === 0, `[foxy] errors: ${foxyErrors.join("; ")}`);
 
     // A bad facade call must reach the session error channel, not disappear.
@@ -688,6 +699,7 @@ async function run() {
 
     // Every Foxy example must run. One of them had a line that did not exist
     // (`foxy.setQuantise`), and only running them found it.
+    let previousConsoleErrors = consoleErrors.length;
     for (const name of foxyChips) {
         consoleLines.length = 0;
         await runExample(name);
@@ -696,14 +708,18 @@ async function run() {
             previousError = error;
             assert(error === null, `the "${name}" example left an error behind: ${error}`);
         }
-        // A line the editor refuses (a built-in name, a syntax error) never
-        // reaches the session: it shows up in the console.
-        const consoleErrors = consoleLines.filter((text) => !text.includes("regl") && !text.includes("[foxy]"));
+        // A line the editor refuses never reaches Foxy: it is a console error.
+        const fresh = consoleErrors.slice(previousConsoleErrors);
+        previousConsoleErrors = consoleErrors.length;
         assert(
-            consoleErrors.length === 0,
-            `the "${name}" example printed errors: ${JSON.stringify(consoleErrors.slice(0, 3))}`,
+            fresh.length === 0,
+            `the "${name}" example printed an error: ${JSON.stringify(fresh.slice(0, 2))}`,
         );
     }
+
+    // The page exceptions are checked last: the examples run after the other
+    // checks, and an exception during one of them must fail the run too.
+    assert(exceptions.length === 0, `page exceptions: ${exceptions.join("; ")}`);
 
     console.log(
         JSON.stringify(

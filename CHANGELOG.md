@@ -18,9 +18,38 @@ and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2
   live and sticky, per voice and per session, like `quantise`: `when`
   ("bar" | "step" | "now"), `phase` ("preserve" | "restart") and `small`
   ("shift" | "join"). The policy is also an option of the voice, so it can be
-  written in the play call: `p1.play("x...", {dur: 1/4, relock: {small:
-  "join"}})`. Every re-lock is reported in `status().relock` and
-  through the `relock` event (ADR 0006).
+  written in the play call, flat like the other options:
+  `p1.play("x...", {dur: 1/4, "relock-small": "join"})` (the nested
+  `relock: {small: "join"}` is accepted too). Every re-lock is reported in
+  `status().relock` and through the `relock` event (ADR 0006).
+- **The policy options are uniform.** `quantise` is where *this* update is
+  heard (one call only); `update-quantise` is the sticky policy for later
+  ones; `relock-when`, `relock-phase` and `relock-small` are the voice's
+  re-lock policy. They are written flat in the play call and are never
+  passed to the sink as sound options.
+- `foxy.setQuantise(name, policy)` and `foxy.setRelock(name, policy)` on the
+  global facade, next to `voice.setQuantise(policy)` and
+  `voice.setRelock(policy)`.
+- The editor examples live in `examples/` in this repository, one plain text
+  file each; the webdron patch series carries the same files, and
+  `tools/check-examples.mjs` (with a test) keeps the two in sync.
+- **The smoke test starts webdron's transport** and asserts the phase lock:
+  that Foxy locked, that the re-lock was reported, and that the two grids are
+  within a tenth of a beat — then changes the tempo and asserts it again. It
+  also loads every example, evaluates it through the real editor path and
+  fails if one prints an error. `FOXY_SMOKE_SOUND=1` lets a run be heard;
+  by default it is muted, so a test run is silent in the room.
+
+### Fixed
+
+- The re-lock corrects the phase error **within a bar**, and the tempo map
+  moves with the clock's origin. Before, it measured the whole beat
+  difference and copied the host's origin: a host that had changed tempo has a
+  piecewise map, so its origin is not its grid, and the correction was two
+  orders of magnitude too large (Foxy ended up 200 beats — 100 seconds — away).
+- An event is scheduled at its musical time. The superdough sink no longer
+  adds a `latency` term to deadlines, which had put every Foxy event a
+  constant 0.1 s behind a host pattern.
 
 ## [0.4.0] - 2026-12-13
 

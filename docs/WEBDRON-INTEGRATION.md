@@ -59,7 +59,7 @@ tools/setup-webdron.sh
 cd webdron && pnpm install && pnpm build:core && pnpm dev
 ```
 
-Two of the four patches touch webdron's core and are written to be
+Four of the six patches touch webdron's core and are written to be
 upstreamable on their own: a host may allocate a superdough orbit, and a
 host may declare calls that take plain strings. The other two add the Foxy
 editor integration itself.
@@ -147,7 +147,8 @@ p4.play("x.o-x.o-")           // all of it in one player
 Use separate players when each row needs different `amp`, `rate` or effects.
 Use a synth name plus note values for pitched voices: `p2.play("saw", [0, 3, 7])`.
 
-Tempo follows webdron's live `cps` (`1 cycle = 4 beats`), polled every 250 ms.
+Tempo follows webdron's live `cps` (`1 cycle = 4 beats`) on the tempo event
+(`onTempoChange`); a 250 ms poll is only the fallback for a build without it.
 The Foxy clock is beat-continuous, so a tempo change never jumps the playhead.
 Foxy's own quantized tempo API is available too:
 
@@ -198,6 +199,8 @@ voice-name methods are registered explicitly too:
 registerPlainStringCall("foxy", "player");
 registerPlainStringCall("foxy", "stop");
 registerPlainStringCall("foxy", "only");
+registerPlainStringCall("foxy", "setQuantise");
+registerPlainStringCall("foxy", "setRelock");
 ```
 
 Without those, an editor block such as `foxy.only("p1")` receives a lazy
@@ -216,11 +219,13 @@ leaves single-quoted text alone.
 | `patches/webdron/0001-*.patch` | webdron core: export the orbit counter so a host can allocate one. |
 | `patches/webdron/0002-*.patch` | webdron core: `registerPlainStringCall()` so a host can declare calls that take literal strings. |
 | `patches/webdron/0003-*.patch` | webdron website: the Foxy Nuxt plugin and the `@foxy` alias / `server.fs.allow`. |
-| `patches/webdron/0004-*.patch` | webdron website: the four `foxy-*` editor examples. |
+| `patches/webdron/0004-*.patch` | webdron website: the ten `foxy-*` editor examples (the files live in Foxy's `examples/`, and this patch carries the same text). |
+| `patches/webdron/0005-*.patch` | webdron core: `transportPosition()`, `getCps()`, `onTempoChange()` — a host reads and follows the transport. |
+| `patches/webdron/0006-*.patch` | webdron core: `onSilence()` — a host hears when the editor stops everything. |
 | `packages/core/compile.mjs` | `registerPlainStringCall()` seam so host globals receive literal strings. |
 | `packages/website/plugins/foxy.client.js` | Creates one `FoxySession`, installs `foxy`/`p1..p9`, registers their plain-string calls, routes its orbit, follows cps. |
 | `packages/website/nuxt.config.ts` | Vite alias `@foxy` → Foxy `src` and `server.fs.allow` for the enclosing repo. |
-| `packages/website/examples/foxy-*.txt` | Auto-discovered editor examples: drums, live set, synth, controls. |
+| `packages/website/examples/foxy-*.txt` | Auto-discovered editor examples (carried by patch 4 from Foxy's `examples/`): characters, controls, drums, live set, patterns, phase lock, quantise, relock, synth, timevar. |
 | `src/session.js` | `FoxySession`: registry, quantization, lifecycle, errors. |
 | `src/sinks/superdough.js` | Event → superdough mapping and timing. |
 
@@ -284,9 +289,12 @@ const session = createSession({
 
 ## Gaps / next steps
 
-- Phase lock: Foxy's bar grid is anchored to the host's cycle origin when the
-  transport is running (ADR 0005). A transport started after the Foxy session
-  is not re-locked; that needs a session-level cursor rebase.
+- Phase lock: Foxy's bar grid is anchored to the host's cycle grid when the
+  transport is running (ADR 0005), and it *follows* the grid when the host's
+  grid moves — a tempo change, a transport that starts or restarts (ADR 0006).
+  The correction is measured, never copied from the host's origin.
+- The `small` default of the re-lock (does a sub-bar correction move the voices
+  with the grid, or join the downbeat?) is still open: issue #2.
 - Pitched Foxy synth names are passed through as `s`; they only sound if the
   backend has that synth/sample name registered.
 - No packaged ESM build or type definitions yet.

@@ -98,6 +98,7 @@ const CORE_OPTIONS = new Set([
 const POLICY_OPTIONS = new Set([
     "quantise",
     "update-quantise",
+    "relock",
     "relock-small",
     "relock-when",
     "relock-phase",
@@ -243,9 +244,14 @@ export class Player {
         if (options["update-quantise"] !== undefined) {
             this.setQuantise(options["update-quantise"]);
         }
+        // The re-lock policy, written either flat (`relock-small`) or nested
+        // (`relock: {small}`). Both are policies; neither reaches the sink.
         if (options["relock-small"] !== undefined) this.setRelock({small: options["relock-small"]});
         if (options["relock-when"] !== undefined) this.setRelock({when: options["relock-when"]});
         if (options["relock-phase"] !== undefined) this.setRelock({phase: options["relock-phase"]});
+        if (options.relock !== undefined && typeof options.relock === "object") {
+            this.setRelock(options.relock);
+        }
         const definition = buildDefinition(synth, value, options);
         const quantise =
             options.quantise !== undefined

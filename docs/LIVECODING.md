@@ -1,4 +1,4 @@
-# Foxy live-coding contract (v0.4, unreleased)
+# Foxy live-coding contract (v0.4.0 released; the re-lock of ADR 0006 is on `main`, unreleased)
 
 **Status:** implemented. This is the contract the implementation and tests must satisfy.
 **Audience:** Foxy core, webdron adapter, and anyone building an editor host.
@@ -21,9 +21,9 @@ The clock never restarts; a bad block never stops the music.
 - No JavaScript `eval`/REPL inside Foxy core. The host (webdron) evaluates code;
   Foxy exposes a session API the host calls.
 - No Flok adapter, collab sync, distributed clocks, or persisted sessions.
-- No re-locking after a host transport restart. The host's cycle origin is read
-  once, when the session is created (ADR 0005); re-locking a playing session
-  would move every player's cursor and needs a session-level rebase.
+- No host that cannot describe its grid. The re-lock is a session-level
+  rebase (ADR 0006): a host that publishes a grid — an origin and a rate — can
+  be followed, whatever the grid does afterwards.
 - No full FoxDot surface (`>>`, `PlayerKey`, `follow`, `solo`, `Pvar`).
 - No change to the event object contract unless an ADR amends it.
 - `foxdot-style-sugar` is not merged. Its `session()` registry is superseded by
@@ -39,11 +39,13 @@ const session = createSession({
   bpm: 120,
   meter: [4, 4],
   time: () => audio.currentTime, // seconds; omit for wall clock
+  origin: undefined,          // audio time of musical zero (a host's grid)
   lookahead: 0.1,             // scheduler lookahead (seconds)
   tickSource: (cb) => () => {}, // host clock tick; default is setInterval
   lateGrace: null,           // seconds; caps each step's own-length window
   defaultQuantise: "bar",     // new players
   updateQuantise: "step",     // players that are already playing
+  relock: undefined,          // the default re-lock policy: {when, phase, small}
   onError: (payload) => {},   // {error, player, time, event}
 });
 
@@ -65,7 +67,7 @@ session.setBpm(140, {at: "now"});     // immediate, beat-continuous
 
 session.status();
 // {running, bpm, beat, bar, players: [{name, playing, synth, nextBeat,
-//  eventsPlayed, errored}], lastError}
+//  eventsPlayed, errored}], lastError, relock}
 ```
 
 `session.voice(name)` is the live-coding handle: it is stable for a name, and
@@ -161,6 +163,16 @@ Changes inside `webdron/` are allowed **only** for Foxy support.
   character selects a sample (`x` kick, `o` snare, `-` closed hat, `.` rest), so
   `p1.play("x.o-x.o-")` is one drum machine, not a kick-only player.
 - `foxy.hush()`, `foxy.stop(name)`, `foxy.status()` delegate to the session.
+- `foxy.setQuantise(name, policy)` and `foxy.setRelock(name, policy)` set a
+  voice's sticky policies; the voice facades (`p1.setQuantise(...)`,
+  `p1.setRelock(...)`) set the same policies on their own voice. The voice
+  name is a plain string in the editor, so these methods are registered as
+  plain-string calls: without that, the name arrives as a mini-notation
+  pattern and the call fails.
+- The plugin follows the host's tempo on the tempo event and **watches the
+  host's grid**: when the grid moves — a tempo change, a transport that starts
+  or restarts — it asks the session to follow and logs one line. The re-lock is
+  reported in `status().relock`.
 - `p(name)` returns the same facade as `foxy(name)`.
 - The plugin's `foxy(name)` has the same short `play(...)` call shape as
   `session.voice(name)`, plus `stop`; it is asynchronous while the session

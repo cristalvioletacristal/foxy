@@ -1,7 +1,7 @@
 # ADR 0006 — Re-locking Foxy's bar grid when the host grid moves
 
-- **Status:** accepted (the first half — the small correction — is implemented;
-  the transport-start join is designed but not built)
+- **Status:** accepted and implemented (the small correction and the
+  transport-start join; the `small` default still waits for an ear)
 - **Date:** 2026-12-14
 - **Requirement:** [R13 in docs/REQUIREMENTS.md](../REQUIREMENTS.md), and the
   follow-up of [ADR 0005](0005-host-phase-lock.md)
@@ -133,16 +133,21 @@ Defaults: `when: "bar"`, `phase: "preserve"`, `small: "shift"`.
   `transportPosition()`) and asks the session to re-anchor when it moves.
 - A correction is reported: `status()` carries it, and the plugin logs one
   line, so the smoke test can assert it and a performer can see it.
-- The transport-start case is not built yet. Until it is, a host grid that
-  moves by more than a beat is **reported and left alone** rather than applied,
-  because applying it naively would delay the set.
+- A host grid that moves by more than a beat — a transport that starts (or
+  restarts) after the session — is a **join**: the voices are renumbered so
+  they do not follow the grid a minute into the future, and then rotated onto
+  the new bar, at the moment the policy names (`when`: "bar", "step", "now").
+- The correction is always *measured* against the host's grid, never copied
+  from the host's origin: a host whose tempo changed has a piecewise map, so
+  its origin is not its grid.
 - The transport lifecycle event the owner may ask webdron's developer for
   (`onTransportStart`/`onTransportStop`, generic, no mention of Foxy) is an
   optimisation, not a dependency: polling already detects every trigger.
 
 ## Follow-ups
 
-- Build the transport-start join (the large-shift path).
+- Decide the `small` default by ear (the owner asked to hear it first).
 - Propose the transport lifecycle hook upstream if webdron's developer wants
   to add it (issue #6).
-- Decide the `small` default by ear (the owner asked to hear it first).
+- The knobs' form — flat and dashed (`relock-small`) or short and nested
+  (`relock: {small}`) — is still open (issue #14); both are accepted today.

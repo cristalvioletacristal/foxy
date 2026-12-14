@@ -1,7 +1,7 @@
 From bf68d774c685e2746fe5a7e0f49eacb54208f942 Mon Sep 17 00:00:00 2001
 From: violeta <violetapadilha@proton.me>
 Date: Wed, 9 Dec 2026 02:58:33 -0300
-Subject: [PATCH 5/5] feat(core): let hosts read the transport position
+Subject: [PATCH 5/6] feat(core): let hosts read the transport position
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
 Content-Transfer-Encoding: 8bit

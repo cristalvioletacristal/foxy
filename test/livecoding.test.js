@@ -253,6 +253,13 @@ describe("live session identity", () => {
         assert.equal(event.relock, undefined);
         assert.equal(event["relock-when"], undefined);
         assert.equal(event["update-quantise"], undefined);
+
+        // The nested form works too, and is a policy like the flat one.
+        r.session.play("t", "pads", [0], {dur: 1, relock: {small: "join"}});
+        assert.deepEqual(r.session.player("t").relock, {small: "join"});
+        r.at(0);
+        r.tick(0);
+        assert.equal(r.events.at(-1).relock, undefined, "the nested policy reached the sink");
     });
 
     it("reports the re-lock and lets a voice choose its own policy", () => {

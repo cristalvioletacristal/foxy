@@ -16,7 +16,8 @@ patch series carries the same files, and a test checks that the two agree.
 
 ## Status
 
-v0.4 (unreleased) is implemented and tested: patterns, play strings, scales, clock,
+v0.4.0 is released, and the re-lock that follows a moving host grid is on
+`main` and not yet released. Implemented and tested: patterns, play strings, scales, clock,
 scheduler, `TimeVar`, players, `FoxySession`, and the `voice` live facade — the
 live-coding layer that keeps one player per name and applies edits on musical
 boundaries. Audio rendering is deliberately outside this package (the webdron
@@ -167,6 +168,13 @@ Rules that matter live:
 - New players start at `nextBar()`. Existing players keep `nextBeat` and their
   pattern cursor (the new pattern continues at `step % newLength`); use
   `{quantise: "bar"}` to restart from the top on the bar.
+- **The policy options** are the knobs, and they are policies rather than
+  sounds: `quantise` is where *this* update is heard (one call only),
+  `update-quantise` is the sticky policy for later ones, and
+  `relock-when` / `relock-phase` / `relock-small` are the voice's re-lock
+  policy (when it joins a new grid, whether it keeps its place in the pattern,
+  and what a sub-bar correction does). They can also be set at runtime:
+  `voice.setQuantise(policy)`, `voice.setRelock(policy)`.
 - `session.bpm = x` / `session.setBpm(x)` are quantized by default; the playhead
   never jumps when bpm changes. The low-level `clock.bpm = x` setter is
   immediate and beat-continuous.
@@ -326,7 +334,7 @@ Foxy was built with heavy AI assistance: an agent wrote most of the code and
 the owner directed, reviewed and tested it. The repository carries the
 evidence rather than asking you to take that on trust.
 
-- `npm test` — 181 cases, including the live-coding contract gate.
+- `npm test` — 199 cases, including the live-coding contract gate.
 - `npm run test:webdron` — drives the real webdron editor and its compiler.
 - Audible playback was confirmed by ear in a real browser for v0.3. The v0.4
   voice-facade change is verified through the real editor/compiler path and the
@@ -351,6 +359,7 @@ The agent skills vendored under `.agents/skills/` come from
 ## Non-goals for v0.4
 
 Python `>>` syntax, the FoxDot IDE, OSC/SuperCollider transport, MIDI, FoxDot
-sample banks, Strudel phase/cycle lock, and 1:1 SuperCollider synth/effect
-parity. `FoxDot/` and `sc3-plugins/` are untouched by this package. Changes
+sample banks, and 1:1 SuperCollider synth/effect parity. (The Strudel
+phase/cycle lock is **not** a non-goal: Foxy's bar grid follows the host's
+cycle grid — ADR 0005 and ADR 0006.) `FoxDot/` and `sc3-plugins/` are untouched by this package. Changes
 inside `webdron/` are limited to adding Foxy support.

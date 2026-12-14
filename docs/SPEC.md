@@ -5,7 +5,8 @@ discrete event model and vocabulary, and renders through a pluggable sink so it
 can sit on top of WebAudio (and webdron's superdough backend). It does not embed
 SuperCollider, Python, or a second audio engine.
 
-**Status:** v0.4 (unreleased). The event core, the live `FoxySession`, and the `voice` live
+**Status:** v0.4.0 is released; the re-lock that follows a moving host grid
+(ADR 0006) is on `main` and not yet released. The event core, the live `FoxySession`, and the `voice` live
 facade are implemented and covered by the test suite. Audio rendering is still a
 sink concern; the bundled webdron plugin wires the sink to superdough.
 
@@ -84,6 +85,9 @@ wrappers over it and must not keep their own registries.
   | `relock-when` | when the voice joins a new grid: "now" \| "bar" \| "step" |
   | `relock-phase` | whether it keeps its place in the pattern: "preserve" \| "restart" |
   | `relock-small` | what a sub-bar correction does: "shift" \| "join" |
+
+  The re-lock policy may also be written nested (`relock: {small: "join"}`);
+  both forms are accepted, and neither reaches the sink.
 
   The policy options are flat and dashed, like the other options, so they read
   the same way in a voice declaration. (A dashed key needs quotes in the
@@ -183,6 +187,13 @@ work element-wise with patterns (`p.add(P([0, 1]))`).
   voices *join* the new bar grid — the policy says when (`when`: "bar" |
   "step" | "now") and whether the pattern keeps its place (`phase`: "preserve" |
   "restart"), per voice and per session, like `quantise` (ADR 0006).
+- **The correction is measured, not copied.** `session.alignTo({origin, rate,
+  at})` compares the session's beat with a reference grid — the audio time of
+  its beat zero (`origin`) and its rate in beats per second (`rate`) — and
+  corrects the difference *within a bar*. A host whose tempo changed has a
+  piecewise map, so its origin is not its grid: copying it would put Foxy
+  hundreds of beats away. This is the method a host adapter calls when it
+  watches the host's grid.
 - A sink's deadline lives in the **clock's** time domain: `createSuperdoughSink`
   defaults its audio origin to the audio time of the clock's origin, and clamps
   a deadline already in the past to "now", so a slightly late step still sounds.

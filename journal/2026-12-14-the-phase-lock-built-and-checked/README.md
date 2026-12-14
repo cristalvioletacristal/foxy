@@ -122,6 +122,9 @@ A sticky per-voice policy, three fields:
 
 ## 5. The two bugs the owner's ears found
 
+(The numbers are measured from `test/livecoding.test.js`; the chronological
+version is in the 13th entry, §11.)
+
 The first implementation of the re-lock **copied the host's origin**. That is
 wrong by two orders of magnitude, because a host that has changed tempo has a
 *piecewise* map: its origin jumps by the whole elapsed time, while its *grid*
@@ -222,7 +225,12 @@ is to run it.
 
 ## 10. Where the code stands
 
-- **199 tests pass**, the smoke passes, `main` is pushed and clean.
+- **199 tests pass**, the smoke passes, `main` is pushed and clean (the tree
+  was verified clean at the close, after the review passes).
+- **`v0.4.0` = `5870356`** (the phase lock, Ctrl+., the sink's latency, the
+  tracker and the release). The **re-lock, the uniform knobs, the examples in
+  `examples/` and the muted smoke are on `main` only** — unreleased, and the
+  `small` default still wants an ear.
 - The webdron checkout is a clean build of the series; the series still applies
   to the pinned base and reproduces the checkout byte-for-byte.
 - The only long-lived process is the dev server on `:3000`.

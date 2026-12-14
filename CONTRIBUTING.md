@@ -6,7 +6,7 @@ makes its contract narrow and strict. Read this before changing anything.
 ## Run the tests first
 
 ```bash
-npm test              # 189 cases, including the live-coding contract gate
+npm test              # 199 cases, including the live-coding contract gate
 npm run test:watch    # while working
 ```
 
