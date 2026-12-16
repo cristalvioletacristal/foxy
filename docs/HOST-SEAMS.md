@@ -118,8 +118,8 @@ call is declared to take plain strings.
 build produced by `tools/setup-webdron.sh`. It has now been rebuilt from the
 series (upstream at the pinned base, all six patches, submodules, then
 `pnpm install`, `pnpm build:core`, `pnpm dev`), so it no longer carries
-webdron's pre-series fork history. The previous checkout is kept aside as
-`webdron.bak/`; whether to keep it is still open.
+webdron's pre-series fork history. The previous checkout, which held that
+history, was deleted on 2026-12-16; the journal records what it contained.
 
 Before that rebuild the checkout had drifted from the series:
 
