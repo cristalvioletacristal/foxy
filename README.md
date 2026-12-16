@@ -8,6 +8,118 @@ embedding Python, SuperCollider, or a second audio engine.
 The core is pure ESM with no runtime dependencies. A sink turns events into
 WebAudio notes. A webdron plugin is included for live coding in the browser.
 
+[Run the editor](#run-the-editor) · [Examples](#examples) · [Status](#status) ·
+[Install](#install) · [Quick start](#quick-start) ·
+[Live coding](#live-coding) ·
+[Embedding Foxy](#embedding-foxy-low-level-api) · [Patterns](#patterns) ·
+[Scales and time](#scales-and-time) · [Event contract](#event-contract) ·
+[Verification](#verification) · [Documents](#documents) ·
+[The editor host](#the-editor-host) ·
+[How this was built](#how-this-was-built) · [Licence](#licence) ·
+[Non-goals](#non-goals-for-v04)
+
+## Run the editor
+
+Foxy runs in the [webdron](https://codeberg.org/ndr0n/webdron) browser editor.
+webdron is **not** part of this repository: `tools/setup-webdron.sh` clones
+upstream at a pinned commit, applies Foxy's patch series from
+`patches/webdron/`, and creates `./webdron/`. That directory is gitignored, so
+a fresh clone does not contain it — the setup script is a required step, not an
+optional one.
+
+### Prerequisites
+
+| Need | Why | Check |
+| --- | --- | --- |
+| git | clones this repo and the editor host | `git --version` |
+| Node >= 20.19 or >= 22.12 | the editor host (Nuxt); Foxy's own core needs >= 20 | `node -v` |
+| pnpm >= 11 | the webdron workspace (its `pnpm-workspace.yaml` uses pnpm-11 fields) | `pnpm -v` |
+| a browser with a sound device | the only real proof of audibility | manual |
+
+Foxy core has no runtime dependencies and no lockfile, so `npm install` is not
+needed for it. The `pnpm install` below belongs to the webdron workspace.
+
+### Clone, build, start
+
+```bash
+# 1. clone Foxy
+git clone https://github.com/cristalvioletacristal/foxy.git
+cd foxy
+
+# 2. build the editor host: clones webdron at the pinned commit and applies
+#    Foxy's patch series into ./webdron
+tools/setup-webdron.sh
+
+# 3. install and build the webdron workspace
+cd webdron
+pnpm install
+pnpm build:core
+
+# 4. serve the editor
+pnpm dev                        # -> http://localhost:3000/
+```
+
+Both steps need network access: the script clones webdron from codeberg.org
+and `pnpm install` pulls the workspace from the npm registry.
+
+If `webdron/` is already there, `tools/setup-webdron.sh` stops and prints the
+command to move it aside; a fresh clone has none.
+
+`pnpm build:core` generates the worklet and WASM bundle
+(`packages/core/build/asset-urls.mjs`) that `@webdron/core` imports when it
+loads, and patches superdough and kabelsalat. Without it the editor does not
+load at all, so run it once after the first `pnpm install` in a new checkout
+(and again after `pnpm run clear`). `pnpm dev` serves the
+editor on <http://localhost:3000/>.
+
+### In the browser
+
+1. Open <http://localhost:3000/> and click once in the page, or press a key.
+   The browser keeps audio suspended until a real user gesture, and that
+   gesture is what unlocks it.
+2. Open the sidebar — the arrow button on the right edge of the window, or
+   `Ctrl+B` — and click the gear (⚙) tab. Under **examples**, click the
+   `foxy drums` chip (or `foxy live set`, `foxy synth`, `foxy controls`).
+   Clicking a chip replaces the editor content with that example.
+3. Put the caret on the `p1.play(...)` line and press `Ctrl+Enter` (or click ▶
+   in the transport bar at the bottom). That evaluates the block at the caret
+   and starts the sound — a new voice joins on the next bar. `Ctrl+Shift+Enter`
+   (or ▶▶) evaluates the whole document.
+4. Edit the block and evaluate it again, for example
+   `p1.play("x.o-x.o-x.o-x.o-", {dur: 1/8})`. The voice is updated in place,
+   not duplicated.
+5. `Ctrl+.` (or `Ctrl+h`, or the ■ button in the same bar) is webdron's
+   stop-all. It silences the editor's patterns *and* Foxy's voices.
+
+The plugin installs `p1..p9`, `p(name)` and `foxy(name)`, plus
+`foxy.status()`, `foxy.setBpm(150)`, `foxy.only("p1")`, `foxy.hush()` and
+`foxy.audioStatus()`.
+
+### No sound?
+
+Evaluate `foxy.audioStatus()`. It returns `null` until a Foxy voice has been
+started (a block calling `p1.play(...)`); after that it must report
+`state: "running"` and a
+`currentTime` that keeps increasing. A `currentTime` stuck near 0 means the
+audio context never started — a browser or gesture problem, not a Foxy bug.
+
+### Things that bite
+
+- Play strings must be plain strings. Double quotes work because the patch
+  series registers those calls with webdron's compiler; single quotes always
+  work.
+- webdron registers the waveform synths `sine`, `triangle`, `square` and
+  `sawtooth` (aliases `sin`, `tri`, `sqr`, `saw`) plus `supersaw` (and a few
+  more superdough sounds). A name like
+  `pads` is a valid Foxy synth but is not registered there, so the voice fails
+  with a reported error (`sound pads not found! Is it loaded?`) instead of
+  sounding.
+- Tempo follows webdron's live `cps`.
+- Foxy's bar grid follows the host's cycle grid (ADR 0005, ADR 0006).
+
+The full run book — the headless smoke test, the standalone demos, and how to
+shut down — is [`docs/RUNNING.md`](docs/RUNNING.md).
+
 ## Examples
 
 The editor examples live in [`examples/`](examples/) — plain text files, one per
@@ -30,7 +142,9 @@ is taken on npm by an unrelated project — and the repository is at
 ## Install
 
 Foxy is not on npm yet; see [`docs/PUBLISHING.md`](docs/PUBLISHING.md) for
-when it will be and why. Install it from the repository for now:
+when it will be and why. The clone is the supported path to the editor — see
+[Run the editor](#run-the-editor). To embed the library in another project,
+install it from the repository:
 
 ```bash
 npm install --allow-git=all github:cristalvioletacristal/foxy
@@ -50,7 +164,8 @@ The core is pure ESM with no runtime dependencies and ships as source.
 ## Quick start
 
 Live coding is a long-lived session you re-evaluate, not a script that runs
-once. In the webdron editor, start audio and evaluate:
+once. In the webdron editor, click once in the page to unlock audio and
+evaluate:
 
 ```js
 p1.play("x.o-x.o-", {dur: 1/4});
@@ -319,14 +434,17 @@ This script only reads `FoxDot/`, which is not part of this repository.
 ## The editor host
 
 Foxy runs in the [webdron](https://codeberg.org/ndr0n/webdron) browser
-editor. webdron is not vendored here: the changes it needs to host Foxy live
-in `patches/webdron/` as a patch series, and `tools/setup-webdron.sh` builds
-the checkout from upstream plus that series.
+editor. webdron is not vendored here and this is not a fork of it: the
+changes webdron needs to host Foxy live in `patches/webdron/` as a
+reviewable patch series over a pinned upstream commit, and
+`tools/setup-webdron.sh` builds the checkout from upstream plus that series.
 
-```bash
-tools/setup-webdron.sh
-cd webdron && pnpm install && pnpm build:core && pnpm dev
-```
+`webdron/` is gitignored. It is a local build product and must never be
+committed.
+
+For the commands, see [Run the editor](#run-the-editor); for the full run
+book, [`docs/RUNNING.md`](docs/RUNNING.md); for the series itself,
+[`patches/webdron/README.md`](patches/webdron/README.md).
 
 ## How this was built
 

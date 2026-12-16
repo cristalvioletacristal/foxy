@@ -51,6 +51,14 @@ and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2
   adds a `latency` term to deadlines, which had put every Foxy event a
   constant 0.1 s behind a host pattern.
 
+### Docs
+
+- **The README now leads with the editor.** A reader can clone the repository, build the webdron host and start the editor from one copy-pasteable block: `git clone` → `tools/setup-webdron.sh` → `pnpm install` → `pnpm build:core` → `pnpm dev` → <http://localhost:3000/>. The section says that `webdron/` is not part of the clone — the setup script creates it — lists the prerequisites, and gives the browser steps that produce the first sound.
+- **The browser steps describe one flow** in `README.md`, `docs/RUNNING.md`, `docs/PERFORMANCE-CHECKLIST.md` and `docs/WEBDRON-INTEGRATION.md`: a click or keypress unlocks the audio context, the examples sit under the sidebar's gear (⚙) tab, and `Ctrl+Enter` evaluates the block at the caret. The earlier text pointed at a "transport/play" button that the editor does not have, and at a tab whose label is a gear rather than the word "Settings".
+- **The synth list was wrong.** `docs/RUNNING.md` said that only `sin`, `tri`, `sqr`, `saw` and `supersaw` are registered in webdron. webdron registers `sine`, `triangle`, `square`, `sawtooth` (aliases `sin`, `tri`, `sqr`, `saw`) and `supersaw`, and a name that is not registered fails with a reported error instead of falling silent. The README's new list matches.
+- **The `foxy drums` example** no longer tells the reader to press a transport button the editor does not have; the patch series carries the same text, and `tools/check-examples.mjs` keeps the two in sync.
+- A table of contents links the README's sections, and the "The editor host" section points at the new steps instead of repeating them.
+
 ## [0.4.0] - 2026-12-13
 
 The live session, the voice facade, and a host that can line up with Foxy:

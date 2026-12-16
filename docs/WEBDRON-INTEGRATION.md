@@ -66,11 +66,13 @@ editor integration itself.
 
 ## Try it in the editor (2 minutes)
 
-1. Start webdron: `tools/setup-webdron.sh`, then `cd webdron && pnpm dev`,
-   open `http://localhost:3000/`.
-2. Click once in the page or press a key, then click the play/transport button.
-   Browsers keep audio suspended until a real user gesture.
-3. Open **Settings → examples** and click **foxy drums** (or **foxy live set**).
+1. Start webdron: `tools/setup-webdron.sh`, then `cd webdron && pnpm install && pnpm build:core && pnpm dev`, open `http://localhost:3000/`.
+2. Click once in the page or press a key. Browsers keep audio suspended until a
+   real user gesture, and that gesture is what unlocks it.
+3. Open the sidebar (the arrow button on the right edge of the window, or
+   `Ctrl+B`), click the gear (**⚙**) tab and click the **foxy drums** chip
+   under **examples** (or **foxy live set**). Clicking a chip replaces the
+   editor content with that example.
 4. Press `Ctrl+Shift+Enter` to evaluate the whole document, or put the cursor in
    one blank-line-separated block and press `Ctrl+Enter`. Only that voice is
    evaluated.
@@ -79,7 +81,9 @@ editor integration itself.
    player is updated in place, not duplicated.
 6. **foxy controls** has `foxy.status()`, `foxy.setBpm(150)`, `foxy.only("p1")`,
    `p1.play(...)` and `foxy.hush()` blocks to try while playing.
-7. If you hear nothing, evaluate `foxy.audioStatus()`. It should report
+7. If you hear nothing, evaluate `foxy.audioStatus()`. It returns `null` until
+   a Foxy voice has been started (a block calling `p1.play(...)`); after that
+   it should report
    `state: "running"`, a `currentTime` that keeps increasing and the `orbit`
    wired into webdron's master.
 
@@ -101,7 +105,8 @@ still prove scheduling and routing, not audibility — the last mile is human.
 
 ## Usage (inside webdron)
 
-Open webdron, start audio, then evaluate blocks in the editor:
+Open webdron, click once in the page to unlock the audio, then evaluate blocks
+in the editor:
 
 ```js
 p1.play("x.o-x.o-", {dur: 1/4})              // one player, chars pick samples
@@ -161,9 +166,11 @@ foxy.setBpm(140, {at: "now"})    // immediate, beat-continuous
 
 Foxy passes a pitched synth name through as superdough's `s`. webdron registers
 `sine`, `triangle`, `square`, `sawtooth` (aliases `sin`, `tri`, `sqr`, `saw`)
-and `supersaw`. Names like `pads` are valid Foxy synth names but are silent in
-webdron unless the host registered them; use a waveform name in the examples
-while testing.
+and `supersaw` (and a few more superdough sounds). Names like `pads` are valid
+Foxy synth names but are not
+registered in webdron, so the voice fails with a reported error (`sound pads
+not found! Is it loaded?`) instead of sounding; use a waveform name in the
+examples while testing.
 
 ### Play argument shapes
 

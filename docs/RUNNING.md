@@ -9,8 +9,8 @@ All commands are written relative to the repository root.
 
 | Need | Why | Notes |
 | --- | --- | --- |
-| Node >= 20 | test runner, smoke script | `node -v` |
-| pnpm | webdron workspace (webdron only) | `pnpm -v` |
+| Node >= 20 (>= 20.19 or >= 22.12 for the editor host) | test runner, smoke script, the webdron editor host | `node -v` |
+| pnpm >= 11 | webdron workspace (webdron only) | `pnpm -v` |
 | Chromium or Chrome | headless smoke test only | `chromium --version` |
 | Browser with a sound device | the only real audibility proof | manual |
 
@@ -53,26 +53,35 @@ pnpm dev                          # → http://localhost:3000/
 
 In the browser:
 
-1. Click once in the page or press a key, then click the transport/play
-   button. Browsers keep audio suspended until a real user gesture.
-2. **Settings → examples → `foxy drums`** (or `foxy live set`, `foxy synth`,
-   `foxy controls`).
-3. `Ctrl+Enter` evaluates the block at the cursor; `Ctrl+Shift+Enter`
-   evaluates the whole document.
+1. Open <http://localhost:3000/> and click once in the page, or press a key.
+   The browser keeps audio suspended until a real user gesture, and that
+   gesture is what unlocks it.
+2. Open the sidebar — the arrow button on the right edge of the window, or
+   `Ctrl+B` — and click the gear (⚙) tab. Under **examples**, click the
+   `foxy drums` chip (or `foxy live set`, `foxy synth`, `foxy controls`).
+   Clicking a chip replaces the editor content with that example.
+3. Put the caret on the `p1.play(...)` line and press `Ctrl+Enter` (or click ▶
+   in the transport bar at the bottom). That evaluates the block at the caret
+   and starts the sound. `Ctrl+Shift+Enter` (or ▶▶) evaluates the whole
+   document.
 4. Edit the drum block and evaluate it again, e.g.
    `p1.play("x.o-x.o-x.o-x.o-", {dur: 1/8})`. The voice is updated in place,
    not duplicated.
 5. Try `foxy controls`: `foxy.status()`, `foxy.setBpm(150)`,
-   `foxy.only("p1")`, `foxy.hush()`. **Ctrl+.** (or Ctrl+h) is webdron's
-   stop-all: it silences the editor's patterns *and* Foxy's voices, the same
-   key FoxDot and Strudel use.
+   `foxy.only("p1")`, `foxy.hush()`. **Ctrl+.** (or Ctrl+h, or the ■ button in
+   the same bar) is webdron's stop-all: it silences the editor's patterns *and*
+   Foxy's voices, the same key FoxDot and Strudel use.
 
 Rules that bite:
 
 - `p1.play("saw", [0, 3, 7])` is a pitched voice. `p1.play("saw")` alone is a
   *play string* of the letters `s`, `a`, `w`.
-- Only `sin`, `tri`, `sqr`, `saw`, `supersaw` are registered synths. `pads` is
-  a valid Foxy synth name but silent in webdron until synth mapping exists.
+- webdron registers the waveform synths `sine`, `triangle`, `square` and
+  `sawtooth` (aliases `sin`, `tri`, `sqr`, `saw`) plus `supersaw` (and a few
+  more superdough sounds). A name like
+  `pads` is a valid Foxy synth but is not registered there: the voice fails
+  with a reported error (`sound pads not found! Is it loaded?`) until the host
+  maps it.
 - Play strings must be plain strings. Patch 2 of the series declares
   `p1..p9`, `p` and `foxy` as plain-string calls, so double quotes survive
   webdron's mini-notation compiler. Without that patch, single quotes
@@ -91,7 +100,9 @@ Rules that bite:
   (`{locked, originAtLock, hostRunning}`) and `foxy.status().relock` shows the
   last correction. Without a running transport Foxy keeps its own origin.
 
-**No sound?** Evaluate `foxy.audioStatus()`. It must report
+**No sound?** Evaluate `foxy.audioStatus()`. It returns `null` until a Foxy
+voice has been started (a block calling `p1.play(...)`); after that it must
+report
 `state: "running"`, a `currentTime` that keeps increasing, and an `orbit`
 wired into webdron's master. A `currentTime` stuck near 0 means the audio
 context never started — that is a browser/gesture problem, not a Foxy bug.
