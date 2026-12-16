@@ -1,4 +1,4 @@
-From bf68d774c685e2746fe5a7e0f49eacb54208f942 Mon Sep 17 00:00:00 2001
+From 6a6db68786f567249086004e6b2b3746b936e2f7 Mon Sep 17 00:00:00 2001
 From: violeta <violetapadilha@proton.me>
 Date: Wed, 9 Dec 2026 02:58:33 -0300
 Subject: [PATCH 5/6] feat(core): let hosts read the transport position
@@ -15,7 +15,7 @@ That is not where the transport's own clock says cycle 0 is. Its cycle grid (wha
 `running` matters: a scheduler that has not started reports cycle 0 at whatever "now" is, so the origin is not a cycle-0 landmark until the transport runs. It never throws.
 ---
  packages/core/index.mjs     |  1 +
- packages/core/transport.mjs | 38 ++++++++++++++++++++++++++++++++++++++++++
+ packages/core/transport.mjs | 38 +++++++++++++++++++++++++++++++++++++
  2 files changed, 39 insertions(+)
 
 diff --git a/packages/core/index.mjs b/packages/core/index.mjs
@@ -79,5 +79,6 @@ index 50fdb29..7b9f5dd 100644
  // The time-sign rule, in one place: a time-shaped setting above 0 is a
  // multiple of the hap's length, and at or below 0 is that many seconds.
  export const seconds = (time, hapSeconds) => (time > 0 ? time * hapSeconds : -time);
+-- 
+2.56.1
 
-diff --git
