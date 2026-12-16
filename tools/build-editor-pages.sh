@@ -53,8 +53,18 @@ if [[ ! -f "${SITE}/index.html" ]]; then
 fi
 
 echo "==> copying the site to ${OUT_DIR}"
+# Start from an empty directory: a build that renames an asset would otherwise
+# leave the old one behind, and the published tree would carry files no page
+# asks for.
+rm -rf "${OUT_DIR}"
 mkdir -p "${OUT_DIR}"
 cp -r "${SITE}/." "${OUT_DIR}/"
+
+# GitHub Pages runs Jekyll over a branch deployment, and Jekyll ignores every
+# directory whose name starts with an underscore — which is where the built
+# assets live (_nuxt). Without this marker the page is served and every
+# script and stylesheet under it 404s.
+touch "${OUT_DIR}/.nojekyll"
 
 echo
 echo "The site is in ${OUT_DIR}."
