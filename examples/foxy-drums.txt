@@ -1,4 +1,4 @@
-// Foxy drums. Start webdron audio first (play/transport button).
+// Foxy drums. Click once in the page to unlock audio, then evaluate a block with Ctrl+Enter.
 // Each character in a play string picks a sample:
 //   x = kick   o = snare   - = closed hat   = = open hat   . = silence
 // Re-evaluate a block to change that voice in place: no restart, no duplicate.
