@@ -27,6 +27,12 @@ upstream at a pinned commit, applies Foxy's patch series from
 a fresh clone does not contain it — the setup script is a required step, not an
 optional one.
 
+The editor is also published online at
+<https://cristalvioletacristal.github.io/foxy/>.
+[`docs/DEPLOYING.md`](docs/DEPLOYING.md) covers how that site is built and
+what a session there can and cannot do; the section below stays the local
+path.
+
 ### Prerequisites
 
 | Need | Why | Check |
@@ -423,6 +429,7 @@ This script only reads `FoxDot/`, which is not part of this repository.
 ## Documents
 
 - `docs/RUNNING.md` — how to run the tests, the webdron editor, the demos and the headless smoke test.
+- `docs/DEPLOYING.md` — how the editor is published online, and what a session there can and cannot do.
 - `docs/PUBLISHING.md` — how the repository and the npm package are published.
 - `docs/SPEC.md` — core contract and error model.
 - `docs/LIVECODING.md` — live session semantics, quantization and errors.

@@ -39,6 +39,7 @@ and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2
   also loads every example, evaluates it through the real editor path and
   fails if one prints an error. `FOXY_SMOKE_SOUND=1` lets a run be heard;
   by default it is muted, so a test run is silent in the room.
+- **The editor is online.** The webdron editor with the Foxy plugin is published as a static site at <https://cristalvioletacristal.github.io/foxy/>: `tools/build-editor-pages.sh` builds it from the patch series, and `.github/workflows/pages.yml` pushes the result to the `gh-pages` branch that GitHub Pages serves, on every push to `main` or by hand. The room shares code over WebRTC, not sound — see `docs/DEPLOYING.md`.
 
 ### Fixed
 

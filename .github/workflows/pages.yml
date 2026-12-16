@@ -1,0 +1,60 @@
+name: deploy the editor pages
+
+# Publishes the editor (webdron with Foxy) as a static site to GitHub Pages:
+# https://cristalvioletacristal.github.io/foxy/
+#
+# The same shape as webdron's own Codeberg Pages workflow
+# (webdron/.forgejo/workflows/deploy.yaml): build the website, then push the
+# output to a separate pages branch, which is what the host serves. The Foxy
+# part is the patch series — the checkout is webdron at the pinned base with
+# patches/webdron/ applied, and FOXY_SRC points the build at this repository's
+# source.
+#
+# The site can also be published by hand: build it with
+# tools/build-editor-pages.sh and push dist/pages to the gh-pages branch.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Foxy
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      # Builds the webdron checkout (clone + patch series), installs the
+      # workspace and runs the static build. Needs network access.
+      - name: Build the site
+        run: tools/build-editor-pages.sh
+
+      # The pages branch is the site's source of truth for the host, so it is
+      # replaced wholesale on every run.
+      - name: Publish to the gh-pages branch
+        run: |
+          cd dist/pages
+          git init
+          git config user.name "GitHub Actions"
+          git config user.email "actions@github.com"
+          git add -A
+          git commit -m "Deploy the editor to GitHub Pages"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" HEAD:gh-pages
