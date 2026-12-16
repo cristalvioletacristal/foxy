@@ -20,13 +20,17 @@ against the source. Checking the prose turned up two defects in the webdron
 patch series itself — an example that pointed at a button the editor does not
 have, and a truncated patch file. Nobody listened to the result.
 
+The session grew a second half: the owner asked for the editor online, and it
+is now published on GitHub Pages (§12).
+
 ## 2. The ask
 
 > the readme should explain how i run the editor. The priority is that common
 > people know how to clone the repo and execute the editor to use foxy right
 > away.
 
-One deliverable, one priority: the path from a fresh clone to sound.
+One deliverable, one priority: the path from a fresh clone to sound. The
+second ask — the editor online — is in §12.
 
 ## 3. The state it started from
 
@@ -157,6 +161,10 @@ evidence.
 | `fc9dae7` | **fix(webdron): the drums example pointed at a button that is not there.** The example's first line, and patch 4 regenerated to carry it. |
 | `3611f8a` | **fix(webdron): the patch 0005 in the series was truncated.** The patch regenerated. |
 | `ca0f4ef` | **chore: the kept-aside webdron checkout is gone.** The deletion recorded, the ignore rule kept with its reason. |
+| `a3ba1c1` | **feat(deploy): publish the editor online on GitHub Pages.** The build script, the workflow, the deployment runbook and the pointers to it. |
+| `c0dbf67` | **fix(tools): give the webdron checkout an identity to apply the series with.** The first CI run failed on a missing committer identity. |
+| `aa6364a` | **fix(deploy): publish the assets GitHub Pages was dropping.** The `.nojekyll` marker, so the built assets are served at all, and a clean output directory. |
+| `e75a95d` | **docs(deploy): the two things that break a GitHub Pages deployment.** The `.nojekyll` rule, the service worker, and how the deployment was checked. |
 | (this entry) | the journal. |
 
 ## 11. The agents
@@ -166,12 +174,141 @@ evidence.
 | `docs` | the README rewrite and the corrections to it, and the changelog entry |
 | `fixer` | the mechanical alignment of the three run-book documents, and the corrections the second review forced in them |
 | `reviewer` | two passes over the whole change: the first found the false synth list, the button that does not exist, the missing sidebar cue, the wrong Node and pnpm floors, what `pnpm build:core` really does, and the `null` from `foxy.audioStatus()`; the second checked every fix and verified the patch series itself |
+| `explorer` | the recon that decided it: the collaboration transport, the signalling, the build output, the static-host 404s, the worklet inlining, the ICE servers — read out of the webdron checkout, file and line |
+| `fixer` | the two doc edits that followed the review passes (the `FOXY_SRC` row and the publishing section) |
 
-## 12. What is open
+## 12. The editor, online
+
+### 12.1 The ask
+
+The owner's next question, after the README:
+
+> i want to put it online, like webdron does in codeberg pages, so i can
+> collaborate with people on a session (webdron supports remote collaborative
+> coding, in local (lan) or global (web))
+
+and then:
+
+> cant we copy what webdron does in codeberg pages, but in github pages?
+
+### 12.2 What is deployed
+
+Foxy is a plugin *inside* webdron, so the deployable is not a Foxy
+application: it is a static build of the patched webdron website. It is
+published at **https://cristalvioletacristal.github.io/foxy/**.
+
+### 12.3 The mechanism: webdron's own, transplanted
+
+webdron publishes itself the same way. Its Codeberg workflow
+(`webdron/.forgejo/workflows/deploy.yaml`) builds the website and pushes the
+output to a `pages` branch that the host serves. The GitHub Pages version does
+the same thing:
+
+- `tools/build-editor-pages.sh` builds the site;
+- `.github/workflows/pages.yml` — on a push to `main`, or by hand — builds and
+  force-pushes `dist/pages` to the `gh-pages` branch;
+- the repository's Pages source points at that branch.
+
+The patch series stays the source of truth: no webdron fork is vendored.
+
+### 12.4 The build
+
+The setup script clones webdron at the pinned base, applies the patch series
+and inits the submodules; then `pnpm install --frozen-lockfile`; then
+`FOXY_SRC=<repo>/src NUXT_APP_BASE_URL=/foxy/ pnpm build:website`; and the
+site is copied to `dist/pages`.
+
+`FOXY_SRC` points webdron's `@foxy` alias at this repository's source, so the
+two checkouts need not be nested.
+
+### 12.5 The recon, and what it decided
+
+The recon is the substance of the decision:
+
+- the site is a genuine **static SPA** (`ssr: false`);
+- the audio worklets and the wasm are **inlined as `data:` URLs** at build
+  time — no cross-origin fetch, no COOP/COEP;
+- the collaboration is **`y-webrtc`**: WebRTC data channels, peer to peer, with
+  a WebSocket signalling relay used only to find peers and exchange SDP/ICE.
+
+So a static host is enough: there is no server component of the collaboration
+to deploy.
+
+### 12.6 The honest limits
+
+These are webdron's limits, not the deployment's:
+
+- the room shares **code, not sound**. Every browser evaluates the synced code
+  and plays its own Foxy session on its own clock, so remote players do not
+  stay in time with each other;
+- there is **no TURN server** — only the public Google and Twilio STUN
+  servers, and no setting to change them — so symmetric NAT and strict
+  firewalls block the peer connection;
+- there is **no room password** and **no persistence**: anyone who knows the
+  room name can join on the public signalling server, and when the last peer
+  leaves, the room is gone;
+- the static host has **no Nitro server**, so `/api/sample-packs` and
+  `/samples-local/…` 404, and the default sample packs are fetched from
+  `raw.githubusercontent.com` at runtime instead;
+- the AudioWorklet needs a **secure context**, and GitHub Pages enforces
+  HTTPS;
+- the editor evaluates user code with `new Function`, so a strict CSP without
+  `unsafe-eval` would break it.
+
+**The LAN mode, for the record.** A local room signals through a server on
+port 4444 of the host you type in, and a static site starts none —
+`node packages/electron/signaling-server.cjs`, the dev server or the packaged
+app does. The deployed site gives the *global* mode; LAN still means someone's
+machine.
+
+### 12.7 The evidence
+
+- **The first deployment attempt failed.** `git am` needs a committer
+  identity, and a CI runner has none: "Committer identity unknown".
+  `tools/setup-webdron.sh` now checks for an identity and, when there is none,
+  sets a local one in the checkout it builds. Verified by running the script
+  with a HOME that has no git configuration — the series applies, the
+  submodules fetch, and the resulting tree is the same one the owner's
+  checkout has.
+- **The first published page came up and did nothing.** The HTML was served,
+  and every script and stylesheet under `/_nuxt/` 404'd. GitHub Pages runs
+  Jekyll over a branch deployment, and Jekyll ignores every directory whose
+  name starts with an underscore — which is where the built assets live. The
+  build now writes an empty `.nojekyll` into the published tree, so the branch
+  is served as it is, and it starts the output directory from empty so a
+  renamed asset cannot leave a stale file behind.
+- **The workflow then ran green**: build and publish in about two minutes,
+  the `gh-pages` branch updated, the site answering 200.
+- **The deployed editor was checked with a headless browser against the
+  public URL**: `window.foxy` is installed and `window.p1` is there. The
+  headless smoke passes against the public URL —
+
+  ```
+  WEBDRON_URL=https://cristalvioletacristal.github.io/foxy/ npm run test:webdron
+  ```
+
+  so the plugin installs, every example compiles and evaluates through the
+  editor's own path, the phase lock is asserted and no page exception is
+  raised. Still wiring evidence, never audibility evidence.
+- **The room links work**: `/foxy/g/<room>` returns the SPA shell (Nuxt
+  prerenders `404.html`, and GitHub Pages serves it for unknown paths).
+- **One trap worth recording**: a browser profile that had already loaded an
+  earlier deployment kept asking for that deployment's asset names and 404'd
+  on all of them, because the site registers a service worker that precaches
+  the assets. A fresh profile loaded the new build. The same can happen to a
+  user after a redeploy, until the worker updates.
+
+The runbook for all of this is [`docs/DEPLOYING.md`](../../docs/DEPLOYING.md).
+
+## 13. What is open
 
 - **The audible pass is still the owner's**: a human, in a real browser,
   hearing the set. These steps have not been followed end to end by anyone who
   was listening.
+- **The deployed page carries no visible source link.** The AGPL offer is
+  satisfied by the two public repositories and the patch series in this one,
+  but the page itself does not point at them. That needs a patch to the
+  webdron website, so it is a series change, not a document.
 - Issue #12 (document every knob option) and #15 (an interactive web
   documentation) are untouched by this session.
 - The series is not uniform: patches 0001–0003 were generated with an older
