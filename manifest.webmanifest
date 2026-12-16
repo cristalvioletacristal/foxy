@@ -1,0 +1,1 @@
+{"name":"webdron","short_name":"webdron","description":"website module for webdron","start_url":"/foxy/","display":"fullscreen","background_color":"#000","theme_color":"#000","lang":"en","scope":"/foxy/","icons":[{"src":"icon-192x192.png","sizes":"192x192","type":"image/png"},{"src":"icon-512x512.png","sizes":"512x512","type":"image/png"}]}
