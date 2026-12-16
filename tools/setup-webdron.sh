@@ -53,6 +53,13 @@ git -C "${TARGET}" checkout --quiet "${BASE_COMMIT}"
 echo "    base commit ${BASE_COMMIT}"
 
 echo "==> applying the Foxy patch series"
+# `git am` needs a committer identity. A machine that has one (the owner's)
+# keeps it; a fresh CI runner does not, so give the checkout one of its own.
+if ! git -C "${TARGET}" config user.email >/dev/null 2>&1; then
+    echo "    no git identity here; using a local one for the patch commits"
+    git -C "${TARGET}" config user.name "Foxy"
+    git -C "${TARGET}" config user.email "foxy@localhost"
+fi
 for patch in "${PATCH_DIR}"/*.patch; do
     echo "    $(basename "${patch}")"
     git -C "${TARGET}" am --quiet --3way "${patch}"
