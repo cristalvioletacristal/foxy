@@ -44,6 +44,14 @@ tools/build-editor-pages.sh
    site is served from.
 5. The static site is copied to `OUT_DIR` (default `dist/pages`).
 
+The script writes an empty `.nojekyll` into the published tree. GitHub Pages
+runs Jekyll over a branch deployment, and Jekyll ignores every directory
+whose name starts with an underscore — which is where the built assets live
+(`_nuxt/`). Without the marker the page is served and every script and
+stylesheet under it 404s: the editor comes up and then nothing works. The
+script also starts the output directory from empty, so a renamed asset cannot
+leave a stale file behind.
+
 The build needs network access: codeberg.org for the clone, the npm registry
 for the install.
 
@@ -76,6 +84,22 @@ git push -f https://github.com/cristalvioletacristal/foxy.git HEAD:gh-pages
 ```
 
 A manual dispatch from the Actions tab does the same thing.
+
+To check a deployment the way it was checked here, run the headless smoke
+against the public URL:
+
+```bash
+WEBDRON_URL=https://cristalvioletacristal.github.io/foxy/ npm run test:webdron
+```
+
+It drives the real editor in a headless browser: the Foxy plugin installs,
+every example compiles and evaluates through the editor's own path, the phase
+lock is asserted and no page exception is raised. It is still wiring
+evidence, never audibility evidence — a headless browser cannot prove that
+anyone heard anything.
+
+This is the same script the local run uses (`npm run test:webdron` against
+`http://localhost:3000/`), pointed at the deployed site instead.
 
 ## Using it with other people
 
@@ -123,6 +147,14 @@ A global room is at `<site>/g/<room-name>`, a local one at
 - **The editor evaluates user code with `new Function`**, so a strict
   Content-Security-Policy without `unsafe-eval` would break it. GitHub
   Pages sets no CSP.
+- **A browser that has the old page cached may serve it for a while.** The
+  site registers a service worker that precaches the assets. After a new
+  deployment the old worker can still answer with the previous build, whose
+  asset names no longer exist, and the page comes up empty until the worker
+  updates. Reloading, or a fresh profile, gets the new build. (Verified: a
+  reused browser profile kept asking for the previous deployment's asset
+  names and 404'd on all of them; a fresh profile loaded the editor and
+  found `window.foxy` installed.)
 
 ## Previewing it locally
 
