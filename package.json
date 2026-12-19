@@ -48,7 +48,8 @@
   "scripts": {
     "test": "node --test test/*.test.js",
     "test:watch": "node --test --watch test/*.test.js",
-    "test:webdron": "node tools/webdron-smoke.mjs"
+    "test:webdron": "node tools/webdron-smoke.mjs",
+    "probe:audio": "node tools/audio-probe.mjs"
   },
   "engines": {
     "node": ">=20"

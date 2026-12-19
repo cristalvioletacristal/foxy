@@ -9,9 +9,9 @@ All commands are written relative to the repository root.
 
 | Need | Why | Notes |
 | --- | --- | --- |
-| Node >= 20 (>= 20.19 or >= 22.12 for the editor host) | test runner, smoke script, the webdron editor host | `node -v` |
+| Node >= 20 (>= 20.19 or >= 22.12 for the editor host; >= 22 for the headless browser tools) | test runner, smoke script, audio probe, the webdron editor host | `node -v`; the headless browser tools need the global `WebSocket` (Node 21: `--experimental-websocket`) |
 | pnpm >= 11 | webdron workspace (webdron only) | `pnpm -v` |
-| Chromium or Chrome | headless smoke test only | `chromium --version` |
+| Chromium or Chrome | headless smoke test and audio timing probe | `chromium --version` |
 | Browser with a sound device | the only real audibility proof | manual |
 
 Foxy core has **no runtime dependencies** — there is nothing to install for
@@ -138,7 +138,45 @@ The run is muted, so it does not play in the room. `FOXY_SMOKE_SOUND=1` turns
 the sound on, which proves nothing extra: the smoke's assertions are about
 scheduling, never about sound.
 
-## D. Standalone demos (no webdron)
+## D. Audio timing probe (rendered timing, not audibility)
+
+`npm run probe:audio` measures Foxy's live-coding timing against rendered
+samples in the real webdron editor: tick cadence, clock origin, tempo and drift,
+phase grid, onset pairing, re-locks, ADR 0004 stalls, and ADR 0006 joins.
+
+Prerequisites: Node >= 22 (global `WebSocket`; Node 21 needs
+`--experimental-websocket`), the webdron dev server on
+`http://localhost:3000/`, and Chromium (`CHROME` optional; defaults to
+`chromium`). It uses the CDP port on `CDP_PORT` (default `9350`) and refuses to
+start if that port is already held by a stale probe browser.
+
+```bash
+npm run probe:audio                 # ~2.5 min, --seconds 60
+node tools/audio-probe.mjs --seconds 8 --out /tmp/probe.json
+```
+
+Exit status is 1 when a check fails, 0 when stable. It prints every check with
+its tolerance and a "What was not measured" section. The verdict names the
+category **and** the first failing check (`VERDICT: tempo: <check>`), so it
+cannot be read as "the tempo is broken" when the failing check is a tick
+tolerance; the full list of failures is in the checks table.
+
+`--simulate-frozen-sink` is the probe's own proof that the ADR 0006 check can
+fail: it measures a sink that kept the audio origin it had before a re-anchor,
+so every note after a re-anchor sounds that re-anchor's correction earlier than
+the grid says. The re-anchor check then has to fail (it does, by the
+correction), and the run exits 1.
+
+**Honest-claims rule:** the probe is **timing evidence, not audibility**. Its
+onsets are samples rendered inside the WebAudio graph on Foxy's superdough orbit
+(before master gain and limiter) — the tap measures the graph, never the
+output — so they are not sound at a speaker, and where there is no audio device
+(a container, or a headless browser) there is nothing behind them at all.
+Physical output latency and the last-mile audible check still belong to a human
+in a real browser. `schedulingVerified`/timing numbers never prove that sound
+came out of speakers.
+
+## E. Standalone demos (no webdron)
 
 ```bash
 python3 -m http.server 8080
@@ -165,7 +203,7 @@ http://localhost:3000/@fs/<absolute-path-to>/foxy/demo/webdron-bridge.html
 The page derives the repository path from its own URL, so it works from any
 checkout.
 
-## E. Shutting down
+## F. Shutting down
 
 ```bash
 # Ctrl+C in the webdron dev-server terminal
@@ -176,7 +214,7 @@ Do **not** run `pnpm run init` inside `webdron/`: it starts with `clear`,
 which deletes `node_modules` and build artifacts before reinstalling. Use it
 only for a fresh clone.
 
-## F. Optional checkouts
+## G. Optional checkouts
 
 These are not part of the repository. Clone them only if you need them:
 
@@ -195,6 +233,7 @@ These are not part of the repository. Clone them only if you need them:
 | `patches/webdron/` | the patch series that adds Foxy support to webdron |
 | `tools/setup-webdron.sh` | builds the webdron checkout from that series |
 | `tools/webdron-smoke.mjs` | headless webdron wiring smoke |
+| `tools/audio-probe.mjs` | audio timing probe (timing evidence, not audibility); page instrumentation is in `tools/audio-probe.instrument.js` |
 | `demo/` | standalone browser demos |
 | `examples/` | the editor examples (plain text, one per topic); the webdron patch series carries the same files, and `tools/check-examples.mjs` keeps them in sync |
 | `tools/check-examples.mjs` | checks that the patch series and `examples/` agree |
