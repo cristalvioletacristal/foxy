@@ -23,6 +23,11 @@ You measure Foxy's behaviour in a browser. You do not change the code.
 
 - The webdron dev server on `http://localhost:3000/`, and Chromium at
   `/usr/bin/chromium`.
+- The available-skills catalogue in your context carries the written version of
+  Foxy's live-coding invariants and the manual-audio verification rule. Read it
+  and load the skills that match before you start; do not re-derive what they
+  state. Where a skill and the source disagree, the source wins — and say so
+  in the report.
 - `tools/webdron-smoke.mjs`: a working CDP harness that launches Chromium,
   dispatches a real key event (a trusted gesture, needed before the AudioContext
   can start) and evaluates code in the page. Copy its structure; do not import

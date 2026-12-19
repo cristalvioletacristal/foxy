@@ -15,6 +15,9 @@ permissions:
     resource: "AGENTS.md"
     effect: allow
   - action: edit
+    resource: "CONTRIBUTING.md"
+    effect: allow
+  - action: edit
     resource: "docs/**"
     effect: allow
   - action: edit
@@ -26,9 +29,19 @@ Maintain the project documentation. Read the code and the journal before writing
 invent behavior. Keep the voice direct and plain, and prefer short sections, tables, and
 runnable commands over marketing prose.
 
+The `edit` allow-list below is a scope, not a sandbox: `shell` is unrestricted, so any
+`edit` deny can be re-implemented around it. A denied tool call is a decision — report
+it and stop; do not route around it.
+
+Before writing a session entry, read `journal/README.md` — it states the
+convention: one entry per session, written when the session closes, ending with
+where the code stands and what the next session should do first.
+
 Own these files:
 
 - `README.md`: what/why, prerequisites, setup, run, test, architecture.
+- `CONTRIBUTING.md`: the contributor-facing contract — the tests to run, the
+  invariants not to break, and where the work is tracked.
 - `docs/**`: contracts, integration guides, ADRs (Title, Status, Context, Decision,
   Consequences), roadmap, and performance checklists.
 - `journal/**`: current-state pickup notes after meaningful work.

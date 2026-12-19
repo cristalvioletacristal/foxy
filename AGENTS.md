@@ -6,7 +6,30 @@ Foxy is a pure-ESM JavaScript FoxDot-style live-coding library. Keep changes sma
 
 - `npm test` — run all tests (`node --test test/`). Requires Node >= 20.
 - `npm run test:webdron` — webdron smoke test. Requires the webdron dev server running at `http://localhost:3000/` (`tools/setup-webdron.sh`, then `cd webdron && pnpm dev`) and Chromium (`CHROME`/`CDP_PORT`/`WEBDRON_URL` env vars optional).
+- `npm run probe:audio` — audio timing probe (`--seconds N`, default 60, ~2.5 min). Requires Node >= 22 (global `WebSocket`), the dev server on `http://localhost:3000/`, and Chromium. Its onsets are rendered samples inside the WebAudio graph, not audibility: timing evidence only, never sound at a speaker.
 - Headless webdron smoke may report `schedulingVerified: false` because headless Chromium can freeze `AudioContext.currentTime` with no audio device. Treat that as wiring-only; do a manual audible check in a real browser before claiming sound works.
+
+## Skills
+
+The available-skills list in your context carries an id, a name and a
+description for each one — the descriptions are written to be matched against
+the task. Before you start work, and before you brief a subagent, read that
+list and load the skills that match. It is one call each, and it hands you the
+body you would otherwise spend the session re-deriving from the source.
+
+Read it every time, not once per session: the skills that fit may be ones you
+did not think of, and more than one may apply to the same task. A subagent's
+context is fresh, so name the skills in its brief — the catalogue is its only
+pointer.
+
+The failure mode is re-deriving what a skill already states — an invariant, a
+convention, a method. The skill is the written version; the source is the slow
+way to the same answer, and the slow way is where the mistakes are.
+
+A skill is the written version of an invariant, not the truth: where the
+source and the skill disagree, the source wins and the skill gets fixed.
+Prefer this project's own skills, and scan a third-party skill with
+`skill-security` before trusting it.
 
 ## Invariants (do not break)
 
@@ -26,6 +49,9 @@ Foxy is a pure-ESM JavaScript FoxDot-style live-coding library. Keep changes sma
 ## Boundaries
 
 - Do not touch `FoxDot/` or `sc3-plugins/`.
+- An `edit` deny in an agent definition is a scope, not a sandbox: `shell` is
+  unrestricted, so the same edit can be made around it. A denied tool call is
+  a decision — report it and stop; do not route around it.
 - `webdron/` is not part of this repository. It is a local checkout built by `tools/setup-webdron.sh` from `patches/webdron/` (a patch series over a pinned upstream commit); it is gitignored. Never commit it, and change webdron itself through the patch series, not by editing the checkout.
 - Two webdron host seams break Foxy if ignored:
   - webdron replaces superdough's destination connection. Calling superdough directly is silent unless you reserve an orbit with `nextOrbitNumber()` and connect it: `sdcontroller.getOrbit(n).output.connect(masterOutput)`.

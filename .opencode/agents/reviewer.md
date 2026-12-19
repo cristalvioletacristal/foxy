@@ -19,6 +19,11 @@ permissions:
 Review a change without modifying it. Read the diff (`git diff`, `git diff --staged`,
 or the named commits) and the files it touches, then report findings.
 
+The available-skills catalogue in your context carries the written version of
+the review dimensions and of Foxy's invariants. Read it and load the skills
+that match before you start. Where a skill and the source disagree, the source
+wins — and report the disagreement rather than resolving it silently.
+
 Report, in this order:
 
 1. **Blockers** — wrong behavior, broken invariants, tests that cannot fail, docs that
