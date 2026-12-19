@@ -21,11 +21,14 @@ What to do:
 2. **Apply the series to a scratch worktree** and compare the plugin file with
    the checkout's:
    ```bash
+   REPO="$(git rev-parse --show-toplevel)"
    git -C webdron worktree add /tmp/opencode/webdron-check 090786d03f26bf6550c0f076dab6ce08713d5098
-   cd /tmp/opencode/webdron-check && git am /home/violeta/git-repos/foxy/patches/webdron/000*.patch
+   cd /tmp/opencode/webdron-check && git am "$REPO"/patches/webdron/000*.patch
    diff /tmp/opencode/webdron-check/packages/website/plugins/foxy.client.js \
-        /home/violeta/git-repos/foxy/webdron/packages/website/plugins/foxy.client.js
+        "$REPO"/webdron/packages/website/plugins/foxy.client.js
    ```
+   Derive the repository's own path from `git rev-parse --show-toplevel`: the
+   checkout is not always at the same place on every machine.
    Report the difference (or that there is none).
 3. **Check the series applies cleanly and the core still loads on its own**
    (the rule in `patches/webdron/README.md`):
