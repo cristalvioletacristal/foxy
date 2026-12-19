@@ -17,6 +17,71 @@ When a session opens a task, the entry links to the issue. When an issue is
 settled, the entry says how. The three do not compete: they are read at
 different times.
 
+## How a session entry is written
+
+**One entry per opencode session** — not one per task, sub-task or commit. A
+session that did three things gets one entry; a session that was one thing
+gets one entry.
+
+**Write it when the session closes**, to open the next one. Not mid-session:
+the entry's job is to hand over, and a half-finished session does not know
+the current state.
+
+The entry covers the session: what was tried, what failed, what was
+measured, and what it cost. The next session reads it instead of
+re-deriving — and it may be you, in a month, with no memory of this
+conversation.
+
+It ends with the current state and the handover:
+
+- **Where the code stands** — the tree, the tests, the release, the
+  processes left running.
+- **The session's commits, one line each** — with a
+  `| (this entry) | the journal. |` row for the entry's own commit, as
+  [`2026-12-16-the-editor-in-the-readme/`](./2026-12-16-the-editor-in-the-readme/README.md)
+  does (line 168). A session that changed no product file says so.
+- **What is open, and what waits for the owner** — the tracker, with a
+  **whose call** column, because some of it is the owner's decision and not
+  the agent's.
+- **What the next session should do first** — the handover.
+
+[`2026-12-14-the-phase-lock-built-and-checked/`](./2026-12-14-the-phase-lock-built-and-checked/README.md)
+is the model to copy: *Where the code stands* (§10), *The session's commits,
+one line each* (§11), *What is open, and what waits for the owner* (§13),
+*What the next session should do first* (§14).
+[`2026-12-16-the-editor-in-the-readme/`](./2026-12-16-the-editor-in-the-readme/README.md)
+is the model for the *shape* of a session that carries its own evidence and
+ends in a deployment: *The evidence* (§8), *What was not verified* (§9).
+
+**Evidence honesty applies to the entry too.** A journal entry must say what
+it did *not* verify, with the same discipline the repo demands of a patch:
+"a metric moved" is not "the metric moved for the right reason", and a
+headless check is wiring, never sound. The entry is the record the next
+session trusts, so an unverified claim written here becomes a false premise
+over there.
+
+**Link, do not repeat.** Reference the ADR, the requirement, the doc — and
+say what it settles. An entry that re-explains the mechanism at length is a
+second copy of the documentation, and the copy goes stale.
+
+**Never paste a credential or a token.** Not in an example, not redacted,
+not "see below". This repository runs inside a credential-scoped container
+that holds a `GITHUB_TOKEN` in the environment, and the credential helper in
+`.git/config` hands that token to GitHub — neither belongs in an entry, and
+neither should be quoted there.
+
+**Not a transcript.** The conversation is not the record; the reasoning is.
+
+**Not documentation.** A property of the system belongs in `docs/`; a
+decision belongs in an ADR under `docs/adr/` (six of them,
+`docs/adr/0001-live-session.md` …
+`docs/adr/0006-re-lock-when-the-host-grid-moves.md`). The journal points at
+them.
+
+**Do not open tasks in the entry.** A task someone could pick up tomorrow is
+an issue; the entry links to it. If the session opened an issue, say so and
+link it.
+
 ## Entries
 
 - [`2026-12-08-foxy-livecoding-webdron-session/`](./2026-12-08-foxy-livecoding-webdron-session/) — first recorded session: real-audio standalone demo fixes, webdron dev recovery, and webdron editor livecoding bridge (`foxy(...)`).
