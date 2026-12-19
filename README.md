@@ -478,8 +478,13 @@ AGPL-3.0-or-later (see [`LICENSE`](LICENSE)). The parity fixtures in
 [`tools/fixtures/README.md`](tools/fixtures/README.md).
 
 The agent skills vendored under `.agents/skills/` come from
-[claude-skills-pro](https://github.com/Hahaknight/claude-skills-pro) (MIT);
-`skills-lock.json` records the exact revisions.
+[claude-skills-pro](https://github.com/Hahaknight/claude-skills-pro) and
+[mattpocock/skills](https://github.com/mattpocock/skills) (both MIT).
+`skills-lock.json` records the revisions of the twelve it pins — the eight
+claude-skills-pro samples and the four mattpocock ones. Eight more come from
+the claude-skills-pro full pack and four have no recorded source; those
+twelve are not pinned, and `geo-audit` is the only skill carrying its own
+`LICENSE` file.
 
 ## Non-goals for v0.4
 

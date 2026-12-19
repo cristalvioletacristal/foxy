@@ -74,6 +74,10 @@ A task someone could pick up tomorrow is an issue, not a journal line, and a
 journal note that opens a task links to the issue. A decision that changes a
 contract gets an ADR, and the issue links to that.
 
+A journal entry is **one per session**, written when the session closes, so
+it can hand over the current state. The procedure is in
+[`journal/README.md`](journal/README.md).
+
 ## Branches, pull requests, releases
 
 - `main` is the integration branch; it is always green.
@@ -142,3 +146,5 @@ FoxDot (CC BY-SA 4.0) — see `tools/fixtures/README.md` — and the vendored
 agent skills under `.agents/skills/` come from
 [claude-skills-pro](https://github.com/Hahaknight/claude-skills-pro) and
 [mattpocock/skills](https://github.com/mattpocock/skills) (both MIT).
+`skills-lock.json` pins the twelve it records; the README's licence section
+says which of the rest are unpinned.
