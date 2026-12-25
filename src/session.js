@@ -460,7 +460,8 @@ export class FoxySession {
         // the grid by minutes. The correction is the smallest one that aligns
         // them — the phase error within the bar.
         const bar = this.clock.barLength();
-        const raw = this.clock.now() - reference;
+        // A second time sample can cross an audio render quantum and look like a phase error.
+        const raw = this.clock.secondsToBeats(when - this.clock.origin) - reference;
         let errorBeats = ((raw % bar) + bar) % bar;
         if (errorBeats > bar / 2) errorBeats -= bar;
         if (Math.abs(errorBeats) < tolerance) return null;

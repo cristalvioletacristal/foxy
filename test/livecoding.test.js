@@ -154,6 +154,21 @@ describe("live session identity", () => {
         assert.ok(player.nextBeat <= 4, `the voice is still ten seconds away: ${player.nextBeat}`);
     });
 
+    it("compares aligned grids at one instant even when the audio clock advances between reads", () => {
+        const quantum = 128 / 44100;
+        for (const bpm of [120, 240, 480]) {
+            const origin = 10.125;
+            let seconds = origin;
+            const clock = new Clock({bpm, origin, time: () => (seconds += quantum)});
+            const session = createSession({clock, sink: () => {}});
+            seconds = 65;
+            const grid = {origin, rate: bpm / 60};
+            assert.equal(session.alignTo({...grid, at: clock.time()}), null);
+            assert.equal(session.alignTo(grid), null);
+            assert.equal(clock.origin, origin);
+        }
+    });
+
     it("corrects a tempo change by the phase error, not by adopting the host origin", () => {
         // The host's own arithmetic after a tempo change: it re-anchors its
         // checkpoint one tick later, so its *origin* jumps by the whole elapsed
